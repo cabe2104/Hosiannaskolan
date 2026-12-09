@@ -15,6 +15,7 @@ const { DEMO, seedDemo } = require('./lib/demo');
 const { t, fmtDate } = require('./lib/i18n');
 
 const PORT = process.env.PORT || 3000;
+const ADMIN_V = crypto.createHash('sha1').update(fs.readFileSync(path.join(__dirname, 'admin', 'admin.js')) + fs.readFileSync(path.join(__dirname, 'admin', 'admin.css'))).digest('hex').slice(0, 6);
 const app = express();
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
@@ -29,7 +30,10 @@ app.use(session({
 }));
 app.use(express.urlencoded({ extended: false, limit: '200kb' }));
 app.use(express.json({ limit: '1mb' }));
-app.use(express.static(path.join(__dirname, 'public'), { maxAge: '1h' }));
+// CSS och JS har versionsnummer i adressen (?v=...) och får cachas länge; allt annat kortare.
+app.use(express.static(path.join(__dirname, 'public'), {
+  setHeaders: (res, file) => res.setHeader('Cache-Control', /.(css|js)$/.test(file) ? 'public, max-age=31536000, immutable' : 'public, max-age=3600'),
+}));
 app.use('/uploads', express.static(db.UPLOAD_DIR, { maxAge: '7d' }));
 
 // Språk: ?lang=en sparas i en cookie, annars svenska.
@@ -225,7 +229,8 @@ function limited(key, max, minutes) {
 
 app.get('/admin', (req, res) => {
   if (!currentAdmin(req)) return res.send(adminLogin(req));
-  res.sendFile(path.join(__dirname, 'admin', 'admin.html'));
+  res.set('Cache-Control', 'no-store');
+  res.type('html').send(fs.readFileSync(path.join(__dirname, 'admin', 'admin.html'), 'utf8').replace(/{{v}}/g, views.ASSET_V + ADMIN_V));
 });
 app.get('/admin/admin.js', requireAdminPage, (req, res) => res.sendFile(path.join(__dirname, 'admin', 'admin.js')));
 app.get('/admin/admin.css', (req, res) => res.sendFile(path.join(__dirname, 'admin', 'admin.css')));
@@ -304,7 +309,7 @@ api.get('/state', (req, res) => {
     demo: DEMO,
     admins: d.admins.map(({ id, email, name, role, status, message, createdAt }) => ({ id, email, name, role, status, message: isOwner ? message : undefined, createdAt })),
     settings: { ...d.settings, smtp: isOwner ? { ...d.settings.smtp, pass: d.settings.smtp.pass ? '********' : '' } : null },
-    packages: d.packages, sections: d.sections, ads: d.ads, posts: d.posts, gallery: d.gallery, mailLog: d.mailLog.slice(0, 100),
+    heroSlides: d.heroSlides, packages: d.packages, sections: d.sections, ads: d.ads, posts: d.posts, gallery: d.gallery, mailLog: d.mailLog.slice(0, 100),
     today: views.today(),
   });
 });
@@ -415,6 +420,30 @@ api.put('/posts/:id', upload.single('image'), async (req, res) => {
 api.delete('/posts/:id', (req, res) => {
   const x = findOr404(db.data.posts, req.params.id, res); if (!x) return;
   removeImage(x.image); db.data.posts = db.data.posts.filter((p) => p !== x); ok(res);
+});
+
+// Startbildspel med bilder från branden
+const heroUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024, files: 20 } });
+const isImage = (f) => /^image\/(png|jpe?g|webp|gif|heic|heif|avif)$/.test(f.mimetype);
+const nextHeroOrder = () => Math.max(0, ...db.data.heroSlides.map((s) => s.order)) + 1;
+api.post('/hero', heroUpload.array('images', 20), async (req, res) => {
+  const files = (req.files || []).filter(isImage);
+  if (!files.length) return res.status(400).json({ error: 'Välj minst en bild.' });
+  for (const f of files) {
+    db.data.heroSlides.push({ id: db.id(), image: await saveImage(f), caption: str(req.body.caption, 200), caption_en: str(req.body.caption_en, 200), order: nextHeroOrder() });
+  }
+  ok(res, { added: files.length });
+});
+api.put('/hero/:id', heroUpload.single('image'), async (req, res) => {
+  const x = findOr404(db.data.heroSlides, req.params.id, res); if (!x) return;
+  if (req.body.orderOnly === '1') x.order = Number(req.body.order) || 0;
+  else { x.caption = str(req.body.caption, 200); x.caption_en = str(req.body.caption_en, 200); }
+  if (req.file && isImage(req.file)) { removeImage(x.image); x.image = await saveImage(req.file); }
+  ok(res);
+});
+api.delete('/hero/:id', (req, res) => {
+  const x = findOr404(db.data.heroSlides, req.params.id, res); if (!x) return;
+  removeImage(x.image); db.data.heroSlides = db.data.heroSlides.filter((s) => s !== x); ok(res);
 });
 
 // Galleri

@@ -12,9 +12,9 @@ document.querySelectorAll('.compare input[type=range]').forEach((r) => {
   r.addEventListener('input', () => r.closest('.compare').style.setProperty('--pos', r.value + '%'));
 });
 
-// Annonsbildspel: byter bild automatiskt, pausar vid hovring/fokus och
+// Bildspel (brandbilder och annonser): byter bild automatiskt, pausar vid hovring/fokus och
 // startar inte av sig själv om besökaren valt minskade animationer.
-document.querySelectorAll('.slideshow').forEach((show) => {
+document.querySelectorAll('[data-carousel]').forEach((show) => {
   const slides = [...show.querySelectorAll('.slide')];
   const dots = [...show.querySelectorAll('.slide-dots button')];
   const pauseBtn = show.querySelector('.slide-pause');
@@ -39,7 +39,7 @@ document.querySelectorAll('.slideshow').forEach((show) => {
   show.querySelector('.slide-next').onclick = () => { go(i + 1); schedule(); };
   dots.forEach((d, n) => (d.onclick = () => { go(n); schedule(); }));
   pauseBtn.onclick = () => setPaused(!paused);
-  const frame = show.querySelector('.slideshow-frame');
+  const frame = show.querySelector('.carousel-frame');
   frame.addEventListener('mouseenter', () => { hover = true; schedule(); });
   frame.addEventListener('mouseleave', () => { hover = false; schedule(); });
   frame.addEventListener('focusin', () => { hover = true; schedule(); });

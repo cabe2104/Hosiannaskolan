@@ -8,8 +8,8 @@
 <link rel="icon" href="/img/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/style.css">
-<link rel="stylesheet" href="/admin/admin.css">
+<link rel="stylesheet" href="/css/style.css?v={{v}}">
+<link rel="stylesheet" href="/admin/admin.css?v={{v}}">
 </head>
 <body class="admin">
 <header class="admin-top">
@@ -17,6 +17,7 @@
   <nav class="tabs" role="tablist">
     <button data-tab="ads" role="tab">Annonser <span class="badge" id="badge-new" hidden></span></button>
     <button data-tab="posts" role="tab">Dagbok</button>
+    <button data-tab="hero" role="tab">Bildspel</button>
     <button data-tab="gallery" role="tab">Galleri</button>
     <button data-tab="sections" role="tab">Texter</button>
     <button data-tab="packages" role="tab">Priser</button>
@@ -28,6 +29,6 @@
 <main class="admin-main" id="view"></main>
 <dialog id="dlg"><form method="dialog" id="dlg-form"></form></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
-<script src="/admin/admin.js"></script>
+<script src="/admin/admin.js?v={{v}}"></script>
 </body>
 </html>

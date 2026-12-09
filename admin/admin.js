@@ -64,7 +64,7 @@ function fieldHtml(f) {
   if (f.type === 'checkbox') return `<label class="check"><input type="checkbox" name="${f.name}" ${f.value ? 'checked' : ''}> ${esc(f.label)}</label>`;
   if (f.type === 'textarea') return `<label class="field">${esc(f.label)}<textarea name="${f.name}" rows="${f.rows || 8}" ${req}>${esc(f.value)}</textarea>${help}</label>`;
   if (f.type === 'select') return `<label class="field">${esc(f.label)}<select name="${f.name}">${f.options.map(([v, l]) => `<option value="${esc(v)}" ${v === f.value ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>${help}</label>`;
-  if (f.type === 'file') return `<label class="field">${esc(f.label)}${f.current ? `<span class="current"><img src="${esc(f.current)}" class="thumb"> Nuvarande bild <label class="check" style="margin:0"><input type="checkbox" name="${f.removeName}" value="1"> ta bort</label></span>` : ''}<input type="file" name="${f.name}" accept="${f.accept || 'image/*'}">${help}</label>`;
+  if (f.type === 'file') return `<label class="field">${esc(f.label)}${f.current ? `<span class="current"><img src="${esc(f.current)}" class="thumb"> Nuvarande bild ${f.removeName ? `<label class="check" style="margin:0"><input type="checkbox" name="${f.removeName}" value="1"> ta bort</label>` : ''}</span>` : ''}<input type="file" name="${f.name}" accept="${f.accept || 'image/*'}"${f.multiple ? ' multiple' : ''}${f.required ? ' required' : ''}>${help}</label>`;
   return `<label class="field">${esc(f.label)}<input type="${f.type || 'text'}" name="${f.name}" value="${esc(f.value)}" ${req} ${f.min !== undefined ? `min="${f.min}"` : ''} ${f.step ? `step="${f.step}"` : ''}>${help}</label>`;
 }
 const confirmDel = (what) => confirm(`Ta bort ${what}? Det går inte att ångra.`);
@@ -77,7 +77,7 @@ function render() {
   document.querySelectorAll('.tabs button').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === tab));
   const n = S.ads.filter((a) => a.status === 'ny').length;
   const badge = $('#badge-new'); badge.hidden = !n; badge.textContent = n;
-  ({ ads: renderAds, posts: renderPosts, gallery: renderGallery, sections: renderSections, packages: renderPackages, mail: renderMail, settings: renderSettings }[tab] || renderAds)();
+  ({ ads: renderAds, posts: renderPosts, hero: renderHero, gallery: renderGallery, sections: renderSections, packages: renderPackages, mail: renderMail, settings: renderSettings }[tab] || renderAds)();
 }
 
 // ---------- Annonser ----------
@@ -219,6 +219,52 @@ function postForm(p) {
     ],
     submit: (fd) => isNew ? api('POST', '/posts', fd) : api('PUT', '/posts/' + p.id, fd),
   });
+}
+
+// ---------- Startbildspel ----------
+function renderHero() {
+  const list = [...S.heroSlides].sort((a, b) => a.order - b.order);
+  $('#view').innerHTML = `
+    <div class="toolbar"><h1>Bildspel på startsidan</h1><div><a class="btn btn-ghost btn-sm" href="/" target="_blank">Visa startsidan</a> <button class="btn btn-sm" id="new-hero">+ Lägg till bilder</button></div></div>
+    <p class="help">Bilderna rullar överst på startsidan (Dagbok) i den ordning de står här. Liggande bilder, minst 1 200 pixlar breda, blir bäst. Kontrollera att ni har rätt att använda bilderna.</p>
+    ${list.length ? `<div class="cards">${list.map((s, i) => `
+      <div class="card">
+        <img src="${esc(s.image)}" alt="" class="hero-thumb">
+        <div class="card-body"><span class="sub muted">Bild ${i + 1} av ${list.length}</span><h3>${esc(s.caption || '(ingen bildtext)')}</h3>${s.caption_en ? `<span class="sub muted">EN: ${esc(s.caption_en)}</span>` : ''}</div>
+        <div class="actions">
+          ${i > 0 ? `<button data-up="${s.id}" title="Flytta tidigare">←</button>` : ''}${i < list.length - 1 ? `<button data-down="${s.id}" title="Flytta senare">→</button>` : ''}
+          <button data-edit="${s.id}">Redigera</button><button class="danger" data-del="${s.id}">Ta bort</button>
+        </div>
+      </div>`).join('')}</div>` : '<div class="panel empty">Inga bilder i bildspelet. Då visas bara rubriken på startsidan.</div>'}`;
+  $('#new-hero').onclick = () => openForm({
+    title: 'Lägg till bilder i bildspelet', submitLabel: 'Ladda upp',
+    fields: [
+      { type: 'file', name: 'images', label: 'Bilder *', multiple: true, required: true, help: 'Du kan välja flera bilder på en gång.' },
+      { name: 'caption', label: 'Bildtext (valfri, gäller alla valda bilder)' },
+      EN_OPEN, { name: 'caption_en', label: 'Caption' }, EN_CLOSE,
+    ],
+    submit: (fd) => api('POST', '/hero', fd),
+  });
+  document.querySelectorAll('[data-edit]').forEach((b) => (b.onclick = () => {
+    const s = S.heroSlides.find((x) => x.id === b.dataset.edit);
+    openForm({
+      title: 'Redigera bild',
+      fields: [
+        { type: 'file', name: 'image', label: 'Byt bild', current: s.image },
+        { name: 'caption', label: 'Bildtext', value: s.caption },
+        EN_OPEN, { name: 'caption_en', label: 'Caption', value: s.caption_en }, EN_CLOSE,
+      ],
+      submit: (fd) => api('PUT', '/hero/' + s.id, fd),
+    });
+  }));
+  document.querySelectorAll('[data-del]').forEach((b) => (b.onclick = async () => { if (!confirmDel('bilden från bildspelet')) return; await api('DELETE', '/hero/' + b.dataset.del); load(); }));
+  const move = async (id, dir) => {
+    const i = list.findIndex((x) => x.id === id), j = i + dir; [list[i], list[j]] = [list[j], list[i]];
+    for (let k = 0; k < list.length; k++) { const f = new FormData(); f.set('orderOnly', '1'); f.set('order', k + 1); await api('PUT', '/hero/' + list[k].id, f); }
+    load();
+  };
+  document.querySelectorAll('[data-up]').forEach((b) => (b.onclick = () => move(b.dataset.up, -1)));
+  document.querySelectorAll('[data-down]').forEach((b) => (b.onclick = () => move(b.dataset.down, 1)));
 }
 
 // ---------- Galleri ----------

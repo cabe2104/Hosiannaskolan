@@ -80,3 +80,5 @@ details.en-fields summary { cursor: pointer; font-size: .88rem; font-weight: 600
 details.en-fields[open] summary { margin-bottom: 12px; }
 .panel h3 { font-family: var(--sans); font-size: .8rem; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); }
 .tag { display: inline-block; border-radius: 4px; }
+.hero-thumb { width: 100%; aspect-ratio: 16/9; object-fit: cover; }
+.toolbar > div { display: flex; gap: 8px; flex-wrap: wrap; }
