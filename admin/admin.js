@@ -1,0 +1,386 @@
+// Adminpanel – hämtar allt från /api/admin/state och renderar flikar.
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const kr = (n) => Number(n || 0).toLocaleString('sv-SE') + ' kr';
+const PAGE_NAMES = { home: 'Startsidan', annonsera: 'Annonsera', dagbok: 'Dagbok', galleri: 'Galleri', nkc: 'Nordanstigs Kristna Center' };
+let S = null;
+let tab = location.hash.slice(1) || 'ads';
+let adFilter = 'aktuella';
+
+async function api(method, url, body) {
+  const opts = { method, headers: { 'X-Requested-With': 'admin' } };
+  if (body instanceof FormData) opts.body = body;
+  else if (body) { opts.body = JSON.stringify(body); opts.headers['Content-Type'] = 'application/json'; }
+  const r = await fetch('/api/admin' + url, opts);
+  if (r.status === 401) { location.href = '/admin'; throw new Error('Inte inloggad'); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'Något gick fel');
+  return j;
+}
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2600); }
+async function load() { S = await api('GET', '/state'); $('#me').textContent = S.me; render(); }
+
+// ---------- Dialog med formulär ----------
+// fields: [{name,label,type,value,options,help,required,accept,current}]
+function openForm({ title, fields, submit, submitLabel = 'Spara', json = false }) {
+  const dlg = $('#dlg'), form = $('#dlg-form');
+  form.innerHTML = `<h2>${esc(title)}</h2>${fields.map(fieldHtml).join('')}
+    <p class="err"></p>
+    <div class="dlg-actions"><button type="button" class="btn btn-ghost btn-sm" value="cancel">Avbryt</button><button class="btn btn-sm" type="submit">${esc(submitLabel)}</button></div>`;
+  form.querySelector('[value=cancel]').onclick = () => dlg.close();
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = form.querySelector('[type=submit]'); btn.disabled = true;
+    try {
+      let data;
+      if (json) {
+        data = {};
+        for (const f of fields) {
+          const el = form.elements[f.name]; if (!el) continue;
+          data[f.name] = f.type === 'checkbox' ? el.checked : el.value;
+        }
+      } else {
+        data = new FormData(form);
+        for (const f of fields) if (f.type === 'checkbox') data.set(f.name, form.elements[f.name].checked ? '1' : '0');
+      }
+      await submit(data);
+      dlg.close(); await load();
+    } catch (err) { form.querySelector('.err').textContent = err.message; }
+    finally { btn.disabled = false; }
+  };
+  dlg.showModal();
+  form.querySelector('input:not([type=hidden]),textarea,select')?.focus();
+}
+function fieldHtml(f) {
+  const req = f.required ? 'required' : '';
+  const help = f.help ? `<small>${esc(f.help)}</small>` : '';
+  if (f.type === 'html') return f.html;
+  if (f.type === 'checkbox') return `<label class="check"><input type="checkbox" name="${f.name}" ${f.value ? 'checked' : ''}> ${esc(f.label)}</label>`;
+  if (f.type === 'textarea') return `<label class="field">${esc(f.label)}<textarea name="${f.name}" rows="${f.rows || 8}" ${req}>${esc(f.value)}</textarea>${help}</label>`;
+  if (f.type === 'select') return `<label class="field">${esc(f.label)}<select name="${f.name}">${f.options.map(([v, l]) => `<option value="${esc(v)}" ${v === f.value ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>${help}</label>`;
+  if (f.type === 'file') return `<label class="field">${esc(f.label)}${f.current ? `<span class="current"><img src="${esc(f.current)}" class="thumb"> Nuvarande bild <label class="check" style="margin:0"><input type="checkbox" name="${f.removeName}" value="1"> ta bort</label></span>` : ''}<input type="file" name="${f.name}" accept="${f.accept || 'image/*'}">${help}</label>`;
+  return `<label class="field">${esc(f.label)}<input type="${f.type || 'text'}" name="${f.name}" value="${esc(f.value)}" ${req} ${f.min !== undefined ? `min="${f.min}"` : ''} ${f.step ? `step="${f.step}"` : ''}>${help}</label>`;
+}
+const confirmDel = (what) => confirm(`Ta bort ${what}? Det går inte att ångra.`);
+
+// ---------- Flikar ----------
+document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.tab; location.hash = tab; render(); }));
+window.addEventListener('hashchange', () => { tab = location.hash.slice(1) || 'ads'; render(); });
+
+function render() {
+  document.querySelectorAll('.tabs button').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === tab));
+  const n = S.ads.filter((a) => a.status === 'ny').length;
+  const badge = $('#badge-new'); badge.hidden = !n; badge.textContent = n;
+  ({ ads: renderAds, posts: renderPosts, gallery: renderGallery, sections: renderSections, packages: renderPackages, mail: renderMail, settings: renderSettings }[tab] || renderAds)();
+}
+
+// ---------- Annonser ----------
+function daysLeft(a) { return Math.round((new Date(a.endDate) - new Date(S.today)) / 864e5); }
+function renderAds() {
+  const groups = {
+    aktuella: (a) => a.status === 'ny' || a.status === 'aktiv',
+    nya: (a) => a.status === 'ny',
+    aktiva: (a) => a.status === 'aktiv',
+    utgångna: (a) => a.status === 'utgången' || a.status === 'avböjd',
+    alla: () => true,
+  };
+  const list = S.ads.filter(groups[adFilter]).sort((a, b) => (a.status === 'ny' ? -1 : 0) - (b.status === 'ny' ? -1 : 0) || a.endDate.localeCompare(b.endDate));
+  const active = S.ads.filter((a) => a.status === 'aktiv');
+  const unpaid = S.ads.filter((a) => !a.paid && a.status !== 'avböjd');
+  const total = S.ads.filter((a) => a.paid).reduce((s, a) => s + a.price, 0);
+  $('#view').innerHTML = `
+    <div class="toolbar"><h1>Annonser</h1><button class="btn btn-sm" id="new-ad">+ Lägg till annons manuellt</button></div>
+    <div class="stat-row">
+      <div class="stat"><span>Aktiva annonser</span><strong>${active.length}</strong></div>
+      <div class="stat"><span>Nya beställningar</span><strong>${S.ads.filter((a) => a.status === 'ny').length}</strong></div>
+      <div class="stat"><span>Obetalda</span><strong>${unpaid.length}</strong></div>
+      <div class="stat"><span>Inbetalt totalt</span><strong>${kr(total)}</strong></div>
+    </div>
+    <div class="filters">${Object.keys(groups).map((k) => `<button data-f="${k}" class="${k === adFilter ? 'on' : ''}">${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}</div>
+    <div class="table-wrap">${list.length ? `<table>
+      <thead><tr><th>#</th><th></th><th>Företag</th><th>Period</th><th>Belopp</th><th>Betalning</th><th>Status</th><th></th></tr></thead>
+      <tbody>${list.map((a) => {
+        const d = daysLeft(a);
+        return `<tr>
+        <td class="num">${a.orderNo}</td>
+        <td>${a.logo ? `<img src="${esc(a.logo)}" class="thumb" alt="">` : ''}</td>
+        <td><strong>${esc(a.company)}</strong><span class="sub">${esc(a.contactName)} · ${esc(a.email)}</span></td>
+        <td class="num">${a.startDate} – ${a.endDate}<span class="sub">${esc(a.packageName)}${a.status === 'aktiv' ? ` · ${d} dagar kvar` : ''}${a.reminderSentAt ? ' · påminnelse skickad' : ''}${a.renewedBy ? ' · förlängd' : ''}</span></td>
+        <td class="num">${kr(a.price)}</td>
+        <td>${a.payment === 'faktura' ? 'Faktura' : 'Swish'}<br><span class="pill ${a.paid ? 'paid' : 'unpaid'}">${a.paid ? 'Betald' : 'Ej betald'}</span></td>
+        <td><span class="pill ${esc(a.status)}">${esc(a.status)}</span>${a.status === 'aktiv' && d <= S.settings.reminderDaysBefore ? ' <span class="pill soon">går snart ut</span>' : ''}</td>
+        <td><div class="actions">
+          ${a.status === 'ny' ? `<button class="primary" data-act="activate" data-id="${a.id}">Betald – publicera</button>` : ''}
+          ${!a.paid && a.status !== 'ny' ? `<button data-act="paid" data-id="${a.id}">Markera betald</button>` : ''}
+          <button data-act="edit" data-id="${a.id}">Redigera</button>
+          ${a.status === 'aktiv' ? `<button data-act="remind" data-id="${a.id}">Skicka påminnelse</button>` : ''}
+          <button class="danger" data-act="del" data-id="${a.id}">Ta bort</button>
+        </div></td></tr>`;
+      }).join('')}</tbody></table>` : '<p class="empty">Inga annonser här.</p>'}</div>
+    <p class="help" style="margin-top:14px">Annonser syns på startsidan när status är <em>aktiv</em> och dagens datum är inom perioden. De försvinner automatiskt efter slutdatum. Påminnelse mejlas ${S.settings.reminderDaysBefore} dagar innan (ändras under Inställningar).</p>`;
+  document.querySelectorAll('.filters button').forEach((b) => (b.onclick = () => { adFilter = b.dataset.f; renderAds(); }));
+  $('#new-ad').onclick = () => adForm();
+  document.querySelectorAll('[data-act]').forEach((b) => (b.onclick = async () => {
+    const a = S.ads.find((x) => x.id === b.dataset.id);
+    const fd = (o) => { const f = new FormData(); for (const [k, v] of Object.entries(o)) f.set(k, v); return f; };
+    try {
+      if (b.dataset.act === 'activate') { await api('PUT', '/ads/' + a.id, fd({ status: 'aktiv', paid: '1' })); toast(`${a.company} är publicerad`); }
+      if (b.dataset.act === 'paid') { await api('PUT', '/ads/' + a.id, fd({ paid: '1' })); toast('Markerad som betald'); }
+      if (b.dataset.act === 'remind') { const r = await api('POST', `/ads/${a.id}/remind`); toast('Påminnelse: ' + r.status); }
+      if (b.dataset.act === 'edit') return adForm(a);
+      if (b.dataset.act === 'del') { if (!confirmDel(`annonsen för ${a.company}`)) return; await api('DELETE', '/ads/' + a.id); toast('Borttagen'); }
+      await load();
+    } catch (e) { alert(e.message); }
+  }));
+}
+function adForm(a) {
+  const isNew = !a;
+  a = a || { startDate: S.today, payment: 'faktura', status: 'aktiv', paid: true };
+  openForm({
+    title: isNew ? 'Ny annons' : `Annons #${a.orderNo} – ${a.company}`,
+    fields: [
+      { name: 'company', label: 'Företag *', value: a.company, required: true },
+      { name: 'website', label: 'Webbplats', value: a.website },
+      { name: 'adText', label: 'Annonstext (kort)', value: a.adText },
+      { type: 'file', name: 'logo', label: 'Logotyp', current: a.logo, removeName: 'removeLogo' },
+      { type: 'html', html: '<div class="grid-2">' },
+      { name: 'startDate', label: 'Startdatum *', type: 'date', value: a.startDate, required: true },
+      { name: 'endDate', label: 'Slutdatum *', type: 'date', value: a.endDate || '', required: true, help: 'Annonsen försvinner automatiskt detta datum.' },
+      { type: 'html', html: '</div><div class="grid-2">' },
+      { name: 'price', label: 'Belopp (kr)', type: 'number', min: 0, value: a.price ?? '' },
+      { name: 'packageName', label: 'Paket/benämning', value: a.packageName || '' },
+      { type: 'html', html: '</div><div class="grid-2">' },
+      { name: 'contactName', label: 'Kontaktperson', value: a.contactName },
+      { name: 'email', label: 'E-post (för påminnelse)', type: 'email', value: a.email },
+      { type: 'html', html: '</div><div class="grid-2">' },
+      { name: 'phone', label: 'Telefon', value: a.phone },
+      { name: 'payment', label: 'Betalsätt', type: 'select', value: a.payment, options: [['swish', 'Swish'], ['faktura', 'Faktura']] },
+      { type: 'html', html: '</div><div class="grid-2">' },
+      { name: 'orgNumber', label: 'Org.nr', value: a.orgNumber },
+      { name: 'invoiceRef', label: 'Fakturareferens', value: a.invoiceRef },
+      { type: 'html', html: '</div>' },
+      { name: 'invoiceAddress', label: 'Fakturaadress', type: 'textarea', rows: 3, value: a.invoiceAddress },
+      { name: 'status', label: 'Status', type: 'select', value: a.status, options: [['ny', 'Ny (ej publicerad)'], ['aktiv', 'Aktiv (syns på sidan)'], ['utgången', 'Utgången'], ['avböjd', 'Avböjd']] },
+      { name: 'paid', label: 'Betald', type: 'checkbox', value: a.paid },
+      { name: 'note', label: 'Intern anteckning', type: 'textarea', rows: 2, value: a.note },
+    ],
+    submit: (fd) => isNew ? api('POST', '/ads', fd) : api('PUT', '/ads/' + a.id, fd),
+  });
+}
+
+// ---------- Dagbok ----------
+function shareLinks(p) {
+  const url = S.settings.baseUrl.replace(/\/$/, '') + '/dagbok/' + p.id;
+  return `<div class="share-row">
+    <a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}">Dela på Facebook</a>
+    <a class="btn btn-ghost btn-sm" target="_blank" href="/dagbok/${p.id}">Öppna (dela till Instagram)</a>
+    <button class="btn btn-ghost btn-sm" data-copy="${esc(url)}">Kopiera länk</button></div>`;
+}
+function renderPosts() {
+  const list = [...S.posts].sort((a, b) => b.date.localeCompare(a.date));
+  $('#view').innerHTML = `
+    <div class="toolbar"><h1>Dagbok</h1><button class="btn btn-sm" id="new-post">+ Nytt inlägg</button></div>
+    <div class="table-wrap">${list.length ? `<table><thead><tr><th></th><th>Rubrik</th><th>Datum</th><th>Visas</th><th>Dela</th><th></th></tr></thead><tbody>
+    ${list.map((p) => `<tr>
+      <td>${p.image ? `<img src="${esc(p.image)}" class="thumb thumb-lg" alt="">` : ''}</td>
+      <td><strong>${esc(p.title)}</strong>${p.org === 'nkc' ? ' <span class="tag">NKC</span>' : ''}<span class="sub">${esc((p.body || '').slice(0, 90))}…</span></td>
+      <td class="num">${p.date}</td>
+      <td><span class="pill ${p.published ? 'aktiv' : 'utgången'}">${p.published ? 'Publicerad' : 'Utkast'}</span></td>
+      <td>${p.published ? shareLinks(p) : '<span class="sub">Publicera först</span>'}</td>
+      <td><div class="actions"><button data-edit="${p.id}">Redigera</button><button class="danger" data-del="${p.id}">Ta bort</button></div></td>
+    </tr>`).join('')}</tbody></table>` : '<p class="empty">Inga inlägg ännu. Skriv det första!</p>'}</div>
+    <p class="help" style="margin-top:14px"><strong>Dela till sociala medier:</strong> Facebook-knappen öppnar Facebooks delningsruta med inläggets rubrik, text och bild. Instagram tillåter inte delning via länk – öppna inlägget på mobilen och tryck <em>Instagram</em> så öppnas delningsmenyn (eller laddas bilden ned och texten kopieras).</p>`;
+  $('#new-post').onclick = () => postForm();
+  document.querySelectorAll('[data-edit]').forEach((b) => (b.onclick = () => postForm(S.posts.find((p) => p.id === b.dataset.edit))));
+  document.querySelectorAll('[data-del]').forEach((b) => (b.onclick = async () => { if (!confirmDel('inlägget')) return; await api('DELETE', '/posts/' + b.dataset.del); load(); }));
+  document.querySelectorAll('[data-copy]').forEach((b) => (b.onclick = async () => { await navigator.clipboard.writeText(b.dataset.copy); toast('Länk kopierad'); }));
+}
+function postForm(p) {
+  const isNew = !p; p = p || { date: S.today, published: true, org: 'hosianna' };
+  openForm({
+    title: isNew ? 'Nytt dagboksinlägg' : 'Redigera inlägg',
+    fields: [
+      { name: 'title', label: 'Rubrik *', value: p.title, required: true },
+      { name: 'body', label: 'Text', type: 'textarea', rows: 12, value: p.body, help: 'Tom rad = nytt stycke. **fet text** för fetstil. Länkar blir klickbara.' },
+      { type: 'file', name: 'image', label: 'Bild (visas även när inlägget delas)', current: p.image, removeName: 'removeImage' },
+      { type: 'html', html: '<div class="grid-2">' },
+      { name: 'date', label: 'Datum', type: 'date', value: p.date },
+      { name: 'org', label: 'Hör till', type: 'select', value: p.org, options: [['hosianna', 'Hosiannaskolan'], ['nkc', 'Nordanstigs Kristna Center']] },
+      { type: 'html', html: '</div>' },
+      { name: 'published', label: 'Publicerad (synlig på webbplatsen)', type: 'checkbox', value: p.published },
+    ],
+    submit: (fd) => isNew ? api('POST', '/posts', fd) : api('PUT', '/posts/' + p.id, fd),
+  });
+}
+
+// ---------- Galleri ----------
+function renderGallery() {
+  const list = [...S.gallery].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  $('#view').innerHTML = `
+    <div class="toolbar"><h1>Galleri</h1><button class="btn btn-sm" id="new-g">+ Lägg till bilder</button></div>
+    ${list.length ? `<div class="cards">${list.map((g) => `
+      <div class="card">
+        <div class="pair">${g.before ? `<img src="${esc(g.before)}" alt="Före">` : '<span>Ingen före-bild</span>'}${g.after ? `<img src="${esc(g.after)}" alt="Efter">` : '<span>Ingen efter-bild</span>'}</div>
+        <div class="card-body"><h3>${esc(g.title)}</h3>${g.org === 'nkc' ? '<span class="tag">NKC</span> ' : ''}<span class="sub muted">${esc(g.date || '')}</span></div>
+        <div class="actions"><button data-edit="${g.id}">Redigera</button><button class="danger" data-del="${g.id}">Ta bort</button></div>
+      </div>`).join('')}</div>` : '<div class="panel empty">Inga bilder ännu. Lägg till ett före/efter-par – eller bara en bild i taget och komplettera med efter-bilden senare.</div>'}`;
+  $('#new-g').onclick = () => galleryForm();
+  document.querySelectorAll('[data-edit]').forEach((b) => (b.onclick = () => galleryForm(S.gallery.find((g) => g.id === b.dataset.edit))));
+  document.querySelectorAll('[data-del]').forEach((b) => (b.onclick = async () => { if (!confirmDel('bilderna')) return; await api('DELETE', '/gallery/' + b.dataset.del); load(); }));
+}
+function galleryForm(g) {
+  const isNew = !g; g = g || { date: S.today, org: 'hosianna' };
+  openForm({
+    title: isNew ? 'Nya bilder' : 'Redigera bilder',
+    fields: [
+      { name: 'title', label: 'Rubrik', value: g.title, help: 'T.ex. ”Matsalen” eller ”Entrén”' },
+      { type: 'file', name: 'before', label: 'Före-bild', current: g.before, removeName: 'remove_before' },
+      { type: 'file', name: 'after', label: 'Efter-bild', current: g.after, removeName: 'remove_after', help: 'Med båda bilderna kan besökarna dra ett reglage för att jämföra.' },
+      { name: 'caption', label: 'Bildtext', type: 'textarea', rows: 3, value: g.caption },
+      { type: 'html', html: '<div class="grid-2">' },
+      { name: 'date', label: 'Datum', type: 'date', value: g.date },
+      { name: 'org', label: 'Hör till', type: 'select', value: g.org, options: [['hosianna', 'Hosiannaskolan'], ['nkc', 'Nordanstigs Kristna Center']] },
+      { type: 'html', html: '</div>' },
+    ],
+    submit: (fd) => isNew ? api('POST', '/gallery', fd) : api('PUT', '/gallery/' + g.id, fd),
+  });
+}
+
+// ---------- Texter ----------
+function renderSections() {
+  $('#view').innerHTML = `<div class="toolbar"><h1>Texter på webbplatsen</h1></div>
+    <p class="help">Den första texten på varje sida blir sidans rubrik och ingress. Lägg till fler textblock för att bygga ut sidan.</p>
+    ${Object.entries(PAGE_NAMES).map(([page, name]) => {
+      const list = S.sections.filter((s) => s.page === page).sort((a, b) => a.order - b.order);
+      return `<div class="page-group"><h2>${esc(name)} <span><a class="btn btn-ghost btn-sm" href="/${page === 'home' ? '' : page}" target="_blank">Visa sidan</a> <button class="btn btn-sm" data-add="${page}">+ Nytt textblock</button></span></h2>
+      ${list.map((s, i) => `<div class="section-row"><div>${i === 0 ? '<span class="first">Sidrubrik & ingress</span>' : ''}<h3>${esc(s.heading || '(utan rubrik)')}</h3><p>${esc((s.body || '').slice(0, 180))}${(s.body || '').length > 180 ? '…' : ''}</p></div>
+        <div class="actions">${i > 0 ? `<button data-up="${s.id}" title="Flytta upp">↑</button>` : ''}${i < list.length - 1 ? `<button data-down="${s.id}" title="Flytta ned">↓</button>` : ''}<button data-edit="${s.id}">Redigera</button><button class="danger" data-del="${s.id}">Ta bort</button></div></div>`).join('') || '<p class="muted">Inga texter.</p>'}</div>`;
+    }).join('')}`;
+  document.querySelectorAll('[data-add]').forEach((b) => (b.onclick = () => sectionForm(null, b.dataset.add)));
+  document.querySelectorAll('[data-edit]').forEach((b) => (b.onclick = () => sectionForm(S.sections.find((s) => s.id === b.dataset.edit))));
+  document.querySelectorAll('[data-del]').forEach((b) => (b.onclick = async () => { if (!confirmDel('textblocket')) return; await api('DELETE', '/sections/' + b.dataset.del); load(); }));
+  const move = async (id, dir) => {
+    const s = S.sections.find((x) => x.id === id);
+    const list = S.sections.filter((x) => x.page === s.page).sort((a, b) => a.order - b.order);
+    const i = list.indexOf(s), j = i + dir; [list[i], list[j]] = [list[j], list[i]];
+    for (let k = 0; k < list.length; k++) { const f = new FormData(); f.set('heading', list[k].heading); f.set('body', list[k].body); f.set('order', k + 1); await api('PUT', '/sections/' + list[k].id, f); }
+    load();
+  };
+  document.querySelectorAll('[data-up]').forEach((b) => (b.onclick = () => move(b.dataset.up, -1)));
+  document.querySelectorAll('[data-down]').forEach((b) => (b.onclick = () => move(b.dataset.down, 1)));
+}
+function sectionForm(s, page) {
+  const isNew = !s; s = s || { page };
+  openForm({
+    title: `${isNew ? 'Nytt textblock' : 'Redigera text'} – ${PAGE_NAMES[s.page]}`,
+    fields: [
+      { type: 'html', html: `<input type="hidden" name="page" value="${esc(s.page)}">` },
+      { name: 'heading', label: 'Rubrik', value: s.heading },
+      { name: 'body', label: 'Text', type: 'textarea', rows: 12, value: s.body, help: 'Tom rad = nytt stycke. **fet text** för fetstil. Länkar blir klickbara.' },
+      { type: 'file', name: 'image', label: 'Bild (valfri)', current: s.image, removeName: 'removeImage' },
+    ],
+    submit: (fd) => isNew ? api('POST', '/sections', fd) : api('PUT', '/sections/' + s.id, fd),
+  });
+}
+
+// ---------- Priser ----------
+function renderPackages() {
+  const list = [...S.packages].sort((a, b) => a.months - b.months);
+  $('#view').innerHTML = `<div class="toolbar"><h1>Priser & perioder</h1><button class="btn btn-sm" id="new-p">+ Nytt alternativ</button></div>
+    <div class="table-wrap"><table><thead><tr><th>Namn</th><th>Längd</th><th>Pris</th><th>Beskrivning</th><th>Visas</th><th></th></tr></thead><tbody>
+    ${list.map((p) => `<tr><td><strong>${esc(p.name)}</strong></td><td class="num">${p.months} mån</td><td class="num">${kr(p.price)}</td><td>${esc(p.description)}</td>
+      <td><span class="pill ${p.active ? 'aktiv' : 'utgången'}">${p.active ? 'Ja' : 'Dold'}</span></td>
+      <td><div class="actions"><button data-edit="${p.id}">Redigera</button><button class="danger" data-del="${p.id}">Ta bort</button></div></td></tr>`).join('')}
+    </tbody></table></div>`;
+  $('#new-p').onclick = () => packageForm();
+  document.querySelectorAll('[data-edit]').forEach((b) => (b.onclick = () => packageForm(S.packages.find((p) => p.id === b.dataset.edit))));
+  document.querySelectorAll('[data-del]').forEach((b) => (b.onclick = async () => { if (!confirmDel('alternativet')) return; await api('DELETE', '/packages/' + b.dataset.del); load(); }));
+}
+function packageForm(p) {
+  const isNew = !p; p = p || { active: true, months: 1 };
+  openForm({
+    title: isNew ? 'Nytt prisalternativ' : 'Redigera prisalternativ', json: true,
+    fields: [
+      { name: 'name', label: 'Namn *', value: p.name, required: true, help: 'T.ex. ”3 månader”' },
+      { type: 'html', html: '<div class="grid-2">' },
+      { name: 'months', label: 'Antal månader *', type: 'number', min: 1, value: p.months, required: true },
+      { name: 'price', label: 'Pris (kr) *', type: 'number', min: 0, value: p.price, required: true },
+      { type: 'html', html: '</div>' },
+      { name: 'description', label: 'Beskrivning', value: p.description },
+      { name: 'active', label: 'Visa på beställningssidan', type: 'checkbox', value: p.active },
+    ],
+    submit: (d) => isNew ? api('POST', '/packages', d) : api('PUT', '/packages/' + p.id, d),
+  });
+}
+
+// ---------- Utskick ----------
+function renderMail() {
+  $('#view').innerHTML = `<div class="toolbar"><h1>Utskick</h1></div>
+    <p class="help">Alla mejl webbplatsen skickat: orderbekräftelser, aviseringar och påminnelser om förlängning.</p>
+    <div class="table-wrap">${S.mailLog.length ? `<table><thead><tr><th>Tid</th><th>Till</th><th>Ämne</th><th>Status</th></tr></thead><tbody>
+    ${S.mailLog.map((m) => `<tr><td class="num">${new Date(m.at).toLocaleString('sv-SE')}</td><td>${esc(m.to)}</td>
+      <td><details><summary>${esc(m.subject)}</summary><div class="mail-text">${esc(m.text)}</div></details></td>
+      <td><span class="pill ${m.status === 'skickat' ? 'aktiv' : 'unpaid'}">${esc(m.status)}</span></td></tr>`).join('')}
+    </tbody></table>` : '<p class="empty">Inga utskick ännu.</p>'}</div>`;
+}
+
+// ---------- Inställningar ----------
+function renderSettings() {
+  const s = S.settings;
+  const inp = (k, label, v = s[k], type = 'text', help = '') => `<label class="field">${label}<input name="${k}" type="${type}" value="${esc(v)}">${help ? `<small>${help}</small>` : ''}</label>`;
+  $('#view').innerHTML = `<div class="toolbar"><h1>Inställningar</h1></div>
+  <form id="set-form">
+    <div class="panel"><h2>Webbplatsen</h2>
+      <div class="grid-2">${inp('siteName', 'Namn')}${inp('tagline', 'Slogan')}</div>
+      <div class="grid-2">${inp('contactEmail', 'Kontakt-e-post', s.contactEmail, 'email', 'Hit skickas aviseringar om nya beställningar.')}${inp('contactPhone', 'Telefon')}</div>
+      <div class="grid-2">${inp('postalAddress', 'Adress/ort')}${inp('orgNumber', 'Organisationsnummer')}</div>
+      <div class="grid-2">${inp('facebookUrl', 'Facebook-sida (länk)')}${inp('instagramUrl', 'Instagram (länk)')}</div>
+      ${inp('baseUrl', 'Webbplatsens adress', s.baseUrl, 'url', 'T.ex. https://hosiannaskolan.se – används i mejl och delningslänkar.')}
+    </div>
+    <div class="panel"><h2>Betalning & annonser</h2>
+      <div class="grid-2">${inp('swishNumber', 'Swishnummer')}${inp('swishPayee', 'Swish-mottagare (namn)')}</div>
+      <div class="grid-2">${inp('invoiceDueDays', 'Betalningsvillkor faktura (dagar)', s.invoiceDueDays, 'number')}${inp('reminderDaysBefore', 'Påminnelse – dagar innan annonsen går ut', s.reminderDaysBefore, 'number')}</div>
+    </div>
+    <div class="panel"><h2>E-post (SMTP)</h2>
+      <p class="help">Krävs för att mejl ska skickas. Uppgifterna får ni från er e-postleverantör (t.ex. Microsoft 365, Google Workspace, One.com, Loopia).</p>
+      <div class="grid-3">
+        <label class="field">Server<input name="smtp.host" value="${esc(s.smtp.host)}" placeholder="smtp.office365.com"></label>
+        <label class="field">Port<input name="smtp.port" type="number" value="${esc(s.smtp.port)}"></label>
+        <label class="field">Avsändare<input name="smtp.from" type="email" value="${esc(s.smtp.from)}" placeholder="info@hosiannaskolan.se"></label>
+      </div>
+      <div class="grid-2">
+        <label class="field">Användarnamn<input name="smtp.user" value="${esc(s.smtp.user)}" autocomplete="off"></label>
+        <label class="field">Lösenord<input name="smtp.pass" type="password" value="${esc(s.smtp.pass)}" autocomplete="new-password"></label>
+      </div>
+      <label class="check"><input type="checkbox" name="smtp.secure" ${s.smtp.secure ? 'checked' : ''}> Använd SSL (port 465)</label>
+      <button type="button" class="btn btn-ghost btn-sm" id="test-mail">Skicka testmejl till kontakt-e-posten</button>
+    </div>
+    <button class="btn" type="submit">Spara inställningar</button>
+  </form>
+  <div class="panel" style="margin-top:32px"><h2>Administratörer</h2>
+    <div class="table-wrap" style="margin-bottom:16px"><table><tbody>${S.admins.map((a) => `<tr><td>${esc(a.username)}${a.username === S.me ? ' <span class="sub" style="display:inline">(du)</span>' : ''}</td><td><div class="actions">${a.username === S.me ? '<button id="pw">Byt lösenord</button>' : `<button class="danger" data-deladm="${a.id}">Ta bort</button>`}</div></td></tr>`).join('')}</tbody></table></div>
+    <button class="btn btn-sm" id="add-admin">+ Lägg till administratör</button>
+  </div>`;
+  $('#set-form').onsubmit = async (e) => {
+    e.preventDefault();
+    const f = e.target, d = { smtp: {} };
+    for (const el of f.elements) {
+      if (!el.name) continue;
+      const v = el.type === 'checkbox' ? el.checked : el.value;
+      if (el.name.startsWith('smtp.')) d.smtp[el.name.slice(5)] = v; else d[el.name] = v;
+    }
+    try { await api('PUT', '/settings', d); toast('Inställningarna är sparade'); load(); } catch (err) { alert(err.message); }
+  };
+  $('#test-mail').onclick = async () => { const r = await api('POST', '/test-mail', {}); toast('Testmejl: ' + r.status); };
+  $('#add-admin').onclick = () => openForm({ title: 'Ny administratör', json: true, fields: [
+    { name: 'username', label: 'Användarnamn', required: true },
+    { name: 'password', label: 'Lösenord (minst 10 tecken)', type: 'password', required: true },
+  ], submit: (d) => api('POST', '/admins', d) });
+  $('#pw')?.addEventListener('click', () => openForm({ title: 'Byt lösenord', json: true, fields: [
+    { name: 'current', label: 'Nuvarande lösenord', type: 'password', required: true },
+    { name: 'password', label: 'Nytt lösenord (minst 10 tecken)', type: 'password', required: true },
+  ], submit: (d) => api('PUT', '/admins/me/password', d) }));
+  document.querySelectorAll('[data-deladm]').forEach((b) => (b.onclick = async () => { if (!confirmDel('administratören')) return; await api('DELETE', '/admins/' + b.dataset.deladm); load(); }));
+}
+
+load();

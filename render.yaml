@@ -1,0 +1,14 @@
+# Render Blueprint: skapar en gratis testversion av webbplatsen.
+# Gratisnivån har ingen beständig disk – demodatan återställs vid varje omstart.
+services:
+  - type: web
+    name: hosiannaskolan-demo
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: DEMO
+        value: "1"
+      - key: NODE_ENV
+        value: production
