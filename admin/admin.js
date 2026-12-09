@@ -2,7 +2,7 @@
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const kr = (n) => Number(n || 0).toLocaleString('sv-SE') + ' kr';
-const PAGE_NAMES = { home: 'Startsidan (Dagbok)', annonser: 'Annonser', galleri: 'Galleri', hosianna: 'Hosiannaskolan', nkc: 'Nordanstigs Kristna Center' };
+const PAGE_NAMES = { home: 'Startsidan (Dagbok)', info: 'Startsidan – de tre rutorna', gava: 'Ge en gåva', annonser: 'Annonser', galleri: 'Galleri', hosianna: 'Hosiannaskolan', nkc: 'Nordanstigs Kristna Center' };
 const ORG_NAMES = { hosianna: 'Hosiannaskolan', nkc: 'Nordanstigs Kristna Center' };
 const ORG_OPTS = [['hosianna', 'Hosiannaskolan'], ['nkc', 'Nordanstigs Kristna Center']];
 const isOwner = () => S.me.role === 'owner';
@@ -421,6 +421,8 @@ function renderOrgs() {
     return `<div class="panel"><h2>${esc(ORG_NAMES[k])}</h2>
       <h3>Gåvor och betalning</h3>
       <div class="grid-3">${inp(n('swish'), 'Swishnummer', o.swish, 'text', 'Visas i sidfoten och används för QR-koden vid annonsbeställning.', '123 456 78 90')}${inp(n('bankgiro'), 'Bankgiro', o.bankgiro, 'text', '', '123-4567')}${inp(n('orgNumber'), 'Organisationsnummer', o.orgNumber)}</div>
+      <h3>Insamling (mätare på startsidan och sidan Ge en gåva)</h3>
+      <div class="grid-3">${inp(n('goal'), 'Insamlingsmål (kr)', o.goal || '', 'number', 'Lämna tomt eller 0 för att dölja mätaren.', '2000000')}${inp(n('raised'), 'Insamlat hittills (kr)', o.raised || '', 'number', o.raisedDate ? 'Senast uppdaterat ' + o.raisedDate + '.' : 'Uppdatera när nya gåvor kommit in.')}</div>
       <h3>Kontakt</h3>
       <div class="grid-3">${inp(n('email'), 'E-post', o.email, 'email')}${inp(n('phone'), 'Telefon', o.phone)}${inp(n('address'), 'Adress', o.address)}</div>
       <h3>Länkar (visas som ikoner)</h3>

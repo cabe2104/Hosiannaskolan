@@ -100,6 +100,18 @@ app.get('/galleri', (req, res) => res.send(views.galleri(req.ctx, orgParam(req.q
 app.get('/hosiannaskolan', (req, res) => res.send(views.orgPage(req.ctx, 'hosianna')));
 app.get('/nkc', (req, res) => res.send(views.orgPage(req.ctx, 'nkc')));
 
+// Ge en gåva: Swish-kod för vald organisation och belopp
+app.get('/ge', async (req, res) => {
+  const k = db.ORGS.includes(req.query.org) ? req.query.org : null;
+  const raw = req.query.belopp === 'other' ? req.query.annat : req.query.belopp;
+  const n = Math.round(Number(raw));
+  const amount = k && Number.isFinite(n) && n >= 1 && n <= 1000000 ? n : null;
+  const num = k ? org(k).swish.replace(/\D/g, '') : '';
+  const qr = amount && num ? await QRCode.toDataURL(`C${num};${amount};Gåva;0`, { margin: 1, width: 400 }) : null;
+  res.send(views.gava(req.ctx, { org: k, amount, qr }));
+});
+app.get(['/gava', '/give'], (req, res) => res.redirect(301, '/ge'));
+
 app.get('/annonsera', (req, res) => res.redirect(301, '/annonser' + (req.query.forlang ? '?forlang=' + encodeURIComponent(req.query.forlang) : '')));
 app.get('/annonser', (req, res) => {
   let renewAd = null;
@@ -314,7 +326,7 @@ api.get('/state', (req, res) => {
   });
 });
 
-const PAGES = ['home', 'annonser', 'galleri', 'hosianna', 'nkc'];
+const PAGES = ['home', 'info', 'gava', 'annonser', 'galleri', 'hosianna', 'nkc'];
 const ok = (res, extra = {}) => { db.save(); res.json({ ok: true, ...extra }); };
 const findOr404 = (list, id, res) => { const x = list.find((i) => i.id === id); if (!x) res.status(404).json({ error: 'Hittades inte' }); return x; };
 const orgOf = (v) => (v === 'nkc' ? 'nkc' : 'hosianna');
@@ -483,6 +495,12 @@ api.put('/settings', requireOwner, (req, res) => {
   if (b.slideSeconds !== undefined) s.slideSeconds = Math.min(30, Math.max(2, parseInt(b.slideSeconds) || 5));
   for (const k of db.ORGS) if (b.orgs?.[k]) {
     for (const f of ['name', 'website', 'email', 'phone', 'address', 'orgNumber', 'swish', 'bankgiro', 'facebook', 'instagram']) if (b.orgs[k][f] !== undefined) s.orgs[k][f] = str(b.orgs[k][f], 300);
+    const money = (v) => Math.max(0, Math.round(Number(String(v).replace(/[\s ]/g, '').replace(',', '.')) || 0));
+    if (b.orgs[k].goal !== undefined) s.orgs[k].goal = money(b.orgs[k].goal);
+    if (b.orgs[k].raised !== undefined) {
+      const r = money(b.orgs[k].raised);
+      if (r !== s.orgs[k].raised) { s.orgs[k].raised = r; s.orgs[k].raisedDate = views.today(); }
+    }
   }
   if (b.smtp && !DEMO) {
     s.smtp.host = str(b.smtp.host, 200); s.smtp.port = parseInt(b.smtp.port) || 587; s.smtp.secure = !!b.smtp.secure;

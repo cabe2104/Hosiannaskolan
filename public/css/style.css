@@ -332,3 +332,67 @@ p { margin: 0 0 1em; }
 .social-icon:hover { background: var(--ink); border-color: var(--ink); color: #fff; }
 .social-facebook:hover { background: #1877f2; border-color: #1877f2; }
 .social-instagram:hover { background: #c13584; border-color: #c13584; }
+
+/* Ge en gåva i menyn */
+.tabs-nav a.tab-gava { margin-left: auto; align-self: center; background: var(--leaf); color: #fff; border-radius: 999px; padding: 7px 18px; margin-top: 3px; margin-bottom: 6px; border-bottom: 0; font-weight: 600; }
+.tabs-nav a.tab-gava:hover, .tabs-nav a.tab-gava[aria-current="page"] { background: var(--ink); color: #fff; }
+
+/* Tre rutor under bildspelet */
+.info-boxes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: -48px; position: relative; z-index: 4; }
+.info-box { background: var(--white); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px 24px 18px; box-shadow: 0 10px 30px rgba(20, 18, 16, .08); }
+.info-box h2 { font-size: 1.45rem; margin: 6px 0 8px; }
+.info-box .prose { font-size: .96rem; color: var(--ink-2); }
+.info-box .prose p { margin-bottom: .6em; }
+.info-num { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--leaf-2); color: var(--leaf); font-weight: 600; font-size: .9rem; }
+.feed-lead { color: var(--ink-2); margin-top: 4px; }
+
+/* Insamlingsmätare */
+.meters { margin-top: 40px; }
+.meters h2 { margin-bottom: 14px; }
+.meter-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.meter { background: var(--white); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 22px; }
+.meter-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.meter-top strong { font-family: var(--serif); font-size: 1.25rem; }
+.meter-top span { font-weight: 600; color: var(--leaf); }
+.meter-bar { height: 12px; background: var(--paper); border-radius: 999px; overflow: hidden; margin: 10px 0 8px; border: 1px solid var(--line); }
+.meter-bar span { display: block; height: 100%; background: var(--leaf); border-radius: 999px; min-width: 4px; }
+.meter-nkc .meter-bar span, .meter-nkc .meter-top span { background: var(--nkc); }
+.meter-nkc .meter-top span { background: none; color: var(--nkc); }
+.meter-sub { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; font-size: .9rem; }
+.meter .btn { margin-top: 12px; }
+.support-box .meter { padding: 0; border: 0; background: none; margin-bottom: 14px; }
+.support-cta { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* Sidan Ge en gåva */
+.gift-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin: 8px 0 56px; }
+.gift-card { background: var(--white); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px; display: flex; flex-direction: column; gap: 14px; }
+.gift-card.is-selected { border-color: var(--leaf); box-shadow: 0 0 0 2px var(--leaf-2); }
+.gift-org { display: flex; align-items: center; gap: 14px; }
+.gift-org h2 { margin: 0; font-size: 1.5rem; }
+.gift-logo { width: 52px; height: 52px; border-radius: 10px; display: grid; place-items: center; background: var(--paper); flex: none; }
+.gift-logo img { max-width: 40px; max-height: 40px; }
+.gift-logo-nkc { background: var(--nkc); }
+.gift-card .meter { padding: 0; border: 0; background: none; }
+.gift-card .meter-top strong { display: none; }
+.gift-card fieldset { border: 0; padding: 0; margin: 0; }
+.gift-card legend { font-weight: 600; margin-bottom: 8px; }
+.amounts { display: flex; flex-wrap: wrap; gap: 8px; }
+.amount input { position: absolute; opacity: 0; pointer-events: none; }
+.amount span { display: inline-block; padding: 9px 16px; border: 1px solid var(--line); border-radius: 999px; cursor: pointer; background: #fff; font-weight: 500; }
+.amount input:checked + span { background: var(--ink); color: #fff; border-color: var(--ink); }
+.amount input:focus-visible + span { outline: 3px solid var(--leaf); outline-offset: 2px; }
+.other-field { margin-top: 10px; max-width: 220px; }
+.gift-card:not(:has(.amount-other input:checked)) .other-field { display: none; }
+.gift-card .btn { align-self: flex-start; }
+.gift-bg { margin: 0; font-size: .92rem; }
+.gift-result { background: var(--white); border: 2px solid var(--leaf); border-radius: var(--radius); padding: 24px; margin: 8px 0 24px; }
+.gift-result .swish-box { border-top: 0; padding-top: 0; }
+
+@media (max-width: 800px) {
+  .info-boxes, .meter-grid, .gift-grid { grid-template-columns: 1fr; }
+  .info-boxes { margin-top: 20px; }
+  .tabs-nav a.tab-gava { margin-left: 0; align-self: flex-start; margin-top: 8px; padding: 8px 18px; }
+}
+#swish, #ge { scroll-margin-top: 130px; }
+.swish-app { display: none; margin-top: 4px; }
+@media (max-width: 800px) { .swish-app { display: inline-flex; } }
