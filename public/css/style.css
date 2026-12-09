@@ -324,3 +324,11 @@ p { margin: 0 0 1em; }
 .footer-logo-nkc { background: var(--nkc); border-radius: 10px; padding: 14px 16px; }
 .footer-logo-nkc img { width: 70px; }
 .post-card-ph:not(.ph-nkc) img { mix-blend-mode: multiply; }
+
+/* Ikoner för webbplats, Facebook och Instagram */
+.social { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
+.social-icon { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: var(--white); color: var(--ink); transition: background .15s, color .15s, border-color .15s; }
+.social-icon svg { width: 20px; height: 20px; }
+.social-icon:hover { background: var(--ink); border-color: var(--ink); color: #fff; }
+.social-facebook:hover { background: #1877f2; border-color: #1877f2; }
+.social-instagram:hover { background: #c13584; border-color: #c13584; }
