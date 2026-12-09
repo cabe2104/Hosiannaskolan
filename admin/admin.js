@@ -77,7 +77,7 @@ function render() {
   document.querySelectorAll('.tabs button').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === tab));
   const n = S.ads.filter((a) => a.status === 'ny').length;
   const badge = $('#badge-new'); badge.hidden = !n; badge.textContent = n;
-  ({ ads: renderAds, posts: renderPosts, hero: renderHero, gallery: renderGallery, sections: renderSections, packages: renderPackages, mail: renderMail, settings: renderSettings }[tab] || renderAds)();
+  ({ ads: renderAds, posts: renderPosts, hero: renderHero, gallery: renderGallery, sections: renderSections, packages: renderPackages, mail: renderMail, orgs: renderOrgs, users: renderUsers, settings: renderSettings }[tab] || renderAds)();
 }
 
 // ---------- Annonser ----------
@@ -381,43 +381,91 @@ function renderMail() {
     </tbody></table>` : '<p class="empty">Inga utskick ännu.</p>'}</div>`;
 }
 
-// ---------- Inställningar och administratörer ----------
-function renderSettings() {
-  const s = S.settings;
-  const pending = S.admins.filter((a) => a.status === 'pending');
-  const active = S.admins.filter((a) => a.status === 'active');
-  const adminsPanel = `
-  <div class="panel"><h2>Administratörer</h2>
-    ${isOwner() ? '<p class="help">Det finns ingen öppen registrering. Andra kan <a href="/admin/ansok" target="_blank">ansöka om ett konto</a>, och bara du som huvudadministratör kan godkänna ansökningar eller lägga till administratörer.</p>' : '<p class="help">Bara huvudadministratören kan lägga till eller ta bort administratörer.</p>'}
-    ${isOwner() && pending.length ? `<h3>Väntar på godkännande</h3><div class="table-wrap" style="margin-bottom:20px"><table><tbody>${pending.map((a) => `<tr>
-      <td><strong>${esc(a.name || a.email)}</strong><span class="sub">${esc(a.email)} · ansökte ${new Date(a.createdAt).toLocaleDateString('sv-SE')}</span>${a.message ? `<span class="sub">”${esc(a.message)}”</span>` : ''}</td>
-      <td><div class="actions"><button class="primary" data-approve="${a.id}">Godkänn</button><button class="danger" data-deladm="${a.id}" data-what="ansökan">Avslå</button></div></td></tr>`).join('')}</tbody></table></div>` : ''}
-    <div class="table-wrap" style="margin-bottom:16px"><table><tbody>${active.map((a) => `<tr>
-      <td>${esc(a.email)}${a.name ? ` <span class="sub" style="display:inline">(${esc(a.name)})</span>` : ''} ${a.role === 'owner' ? '<span class="pill aktiv">huvudadministratör</span>' : ''}${a.id === S.me.id ? ' <span class="sub" style="display:inline">– du</span>' : ''}</td>
-      <td><div class="actions">${a.id === S.me.id ? '<button id="pw">Byt lösenord</button>' : isOwner() ? `<button class="danger" data-deladm="${a.id}" data-what="administratören">Ta bort</button>` : ''}</div></td></tr>`).join('')}</tbody></table></div>
-    ${isOwner() ? '<button class="btn btn-sm" id="add-admin">+ Lägg till administratör</button>' : ''}
+// ---------- Organisationer, användare och inställningar ----------
+// Bara huvudadministratören kan ändra Swish, kontaktuppgifter, e-post och användare.
+function ownerOnlyNotice(what) {
+  const owner = S.admins.find((a) => a.role === 'owner' && a.status === 'active');
+  return `<div class="notice">
+    <strong>Du är inloggad som ${esc(S.me.email)}, som är vanlig administratör.</strong> ${what} kan bara ändras av huvudadministratören.
+    ${owner
+      ? ` Logga ut och logga in med huvudadministratörens konto.`
+      : ` Det finns ingen huvudadministratör ännu. Lägg till <code>ADMIN_EMAIL</code> och <code>ADMIN_PASSWORD</code> under <em>Environment</em> för tjänsten på Render och starta om den. Logga sedan in med de uppgifterna.`}
   </div>`;
+}
+const inp = (name, label, v, type = 'text', help = '', ph = '') => `<label class="field">${label}<input name="${name}" type="${type}" value="${esc(v ?? '')}" placeholder="${esc(ph)}">${help ? `<small>${help}</small>` : ''}</label>`;
 
+// Samlar formulärfält med punktnamn (orgs.nkc.swish, smtp.host) till ett objekt.
+function collect(form) {
+  const d = {};
+  for (const el of form.elements) {
+    if (!el.name) continue;
+    const v = el.type === 'checkbox' ? el.checked : el.value;
+    const p = el.name.split('.');
+    let o = d;
+    for (let i = 0; i < p.length - 1; i++) o = o[p[i]] = o[p[i]] || {};
+    o[p[p.length - 1]] = v;
+  }
+  return d;
+}
+
+function renderOrgs() {
+  const s = S.settings;
   if (!isOwner()) {
-    $('#view').innerHTML = `<div class="toolbar"><h1>Inställningar</h1></div><p class="help">Webbplatsens inställningar, som Swishnummer och e-post, ändras av huvudadministratören.</p>${adminsPanel}`;
-    bindAdmins();
+    $('#view').innerHTML = `<div class="toolbar"><h1>Organisationer</h1></div>${ownerOnlyNotice('Swishnummer, bankgiro och kontaktuppgifter')}
+      <div class="cards">${['hosianna', 'nkc'].map((k) => { const o = s.orgs[k]; return `<div class="card"><div class="card-body"><h3>${esc(o.name)}</h3>
+        <p class="sub">Swish: ${esc(o.swish || '–')}<br>Bankgiro: ${esc(o.bankgiro || '–')}<br>${esc(o.email)}<br>${esc(o.phone)}<br>${esc(o.address)}</p></div></div>`; }).join('')}</div>`;
     return;
   }
-
-  const inp = (name, label, v, type = 'text', help = '', ph = '') => `<label class="field">${label}<input name="${name}" type="${type}" value="${esc(v ?? '')}" placeholder="${esc(ph)}">${help ? `<small>${help}</small>` : ''}</label>`;
   const orgPanel = (k) => {
     const o = s.orgs[k], n = (f) => `orgs.${k}.${f}`;
     return `<div class="panel"><h2>${esc(ORG_NAMES[k])}</h2>
-      <div class="grid-2">${inp(n('name'), 'Namn', o.name)}${inp(n('website'), 'Egen hemsida', o.website, 'url')}</div>
-      <div class="grid-3">${inp(n('swish'), 'Swishnummer', o.swish, 'text', 'Används för QR-koden vid annonsbeställning.', '123 456 78 90')}${inp(n('bankgiro'), 'Bankgiro', o.bankgiro, 'text', '', '123-4567')}${inp(n('orgNumber'), 'Organisationsnummer', o.orgNumber)}</div>
+      <h3>Gåvor och betalning</h3>
+      <div class="grid-3">${inp(n('swish'), 'Swishnummer', o.swish, 'text', 'Visas i sidfoten och används för QR-koden vid annonsbeställning.', '123 456 78 90')}${inp(n('bankgiro'), 'Bankgiro', o.bankgiro, 'text', '', '123-4567')}${inp(n('orgNumber'), 'Organisationsnummer', o.orgNumber)}</div>
+      <h3>Kontakt</h3>
       <div class="grid-3">${inp(n('email'), 'E-post', o.email, 'email')}${inp(n('phone'), 'Telefon', o.phone)}${inp(n('address'), 'Adress', o.address)}</div>
-      <div class="grid-2">${inp(n('facebook'), 'Facebook (länk)', o.facebook, 'url')}${inp(n('instagram'), 'Instagram (länk)', o.instagram, 'url')}</div>
+      <h3>Länkar (visas som ikoner)</h3>
+      <div class="grid-3">${inp(n('website'), 'Egen hemsida', o.website, 'url')}${inp(n('facebook'), 'Facebook', o.facebook, 'url')}${inp(n('instagram'), 'Instagram', o.instagram, 'url')}</div>
+      ${inp(n('name'), 'Namn som visas', o.name)}
     </div>`;
   };
+  $('#view').innerHTML = `<div class="toolbar"><h1>Organisationer</h1></div>
+    <p class="help">Uppgifterna visas i sidfoten, på respektive organisations flik och vid annonsbeställning. Lämna ett fält tomt för att dölja det.</p>
+    <form id="org-form">${orgPanel('hosianna')}${orgPanel('nkc')}<button class="btn" type="submit">Spara</button></form>`;
+  $('#org-form').onsubmit = async (e) => {
+    e.preventDefault();
+    try { await api('PUT', '/settings', collect(e.target)); toast('Uppgifterna är sparade'); load(); } catch (err) { alert(err.message); }
+  };
+}
+
+function renderUsers() {
+  const pending = S.admins.filter((a) => a.status === 'pending');
+  const active = S.admins.filter((a) => a.status === 'active');
+  $('#view').innerHTML = `<div class="toolbar"><h1>Användare</h1>${isOwner() ? '<button class="btn btn-sm" id="add-admin">+ Lägg till användare</button>' : ''}</div>
+    ${isOwner()
+      ? '<p class="help">Det finns ingen öppen registrering. Du lägger till användare här, och andra kan <a href="/admin/ansok" target="_blank">ansöka om ett konto</a> som du sedan godkänner.</p>'
+      : ownerOnlyNotice('Användare')}
+    ${isOwner() && pending.length ? `<div class="panel"><h2>Väntar på godkännande (${pending.length})</h2><div class="table-wrap"><table><tbody>${pending.map((a) => `<tr>
+      <td><strong>${esc(a.name || a.email)}</strong><span class="sub">${esc(a.email)} · ansökte ${new Date(a.createdAt).toLocaleDateString('sv-SE')}</span>${a.message ? `<span class="sub">”${esc(a.message)}”</span>` : ''}</td>
+      <td><div class="actions"><button class="primary" data-approve="${a.id}">Godkänn</button><button class="danger" data-deladm="${a.id}" data-what="ansökan">Avslå</button></div></td></tr>`).join('')}</tbody></table></div></div>` : ''}
+    <div class="table-wrap"><table><thead><tr><th>E-post</th><th>Namn</th><th>Roll</th><th></th></tr></thead><tbody>${active.map((a) => `<tr>
+      <td>${esc(a.email)}${a.id === S.me.id ? ' <span class="sub" style="display:inline">– du</span>' : ''}</td>
+      <td>${esc(a.name || '')}</td>
+      <td>${a.role === 'owner' ? '<span class="pill aktiv">Huvudadministratör</span>' : 'Administratör'}</td>
+      <td><div class="actions">${a.id === S.me.id ? '<button id="pw">Byt lösenord</button>' : isOwner() ? `<button class="danger" data-deladm="${a.id}" data-what="användaren">Ta bort</button>` : ''}</div></td></tr>`).join('')}</tbody></table></div>`;
+  bindAdmins();
+}
+
+function renderSettings() {
+  const s = S.settings;
+  if (!isOwner()) {
+    $('#view').innerHTML = `<div class="toolbar"><h1>Inställningar</h1></div>${ownerOnlyNotice('Webbplatsens inställningar')}
+      <p><button class="btn btn-ghost btn-sm" id="pw">Byt mitt lösenord</button></p>`;
+    bindAdmins();
+    return;
+  }
   $('#view').innerHTML = `<div class="toolbar"><h1>Inställningar</h1></div>
+  <p class="help">Swish, kontaktuppgifter och sociala medier finns under fliken <a href="#orgs">Organisationer</a>. Användare finns under <a href="#users">Användare</a>.</p>
   <form id="set-form">
-    ${orgPanel('hosianna')}
-    ${orgPanel('nkc')}
     <div class="panel"><h2>Webbplatsen</h2>
       <div class="grid-2">${inp('siteName', 'Namn (svenska)', s.siteName)}${inp('siteName_en', 'Namn (engelska)', s.siteName_en)}</div>
       <div class="grid-2">${inp('tagline', 'Slogan (svenska)', s.tagline)}${inp('tagline_en', 'Slogan (engelska)', s.tagline_en)}</div>
@@ -428,36 +476,22 @@ function renderSettings() {
     <div class="panel"><h2>E-post (SMTP)</h2>
       ${S.demo ? '<p class="notice">I testversionen skickas inga mejl och e-postinställningarna kan inte ändras.</p>' : ''}
       <p class="help">Krävs för att mejl ska skickas. Uppgifterna får ni från er e-postleverantör (t.ex. Microsoft 365, Google Workspace, One.com, Loopia).</p>
-      <div class="grid-3">
-        ${inp('smtp.host', 'Server', s.smtp.host, 'text', '', 'smtp.office365.com')}${inp('smtp.port', 'Port', s.smtp.port, 'number')}${inp('smtp.from', 'Avsändare', s.smtp.from, 'email')}
-      </div>
+      <div class="grid-3">${inp('smtp.host', 'Server', s.smtp.host, 'text', '', 'smtp.office365.com')}${inp('smtp.port', 'Port', s.smtp.port, 'number')}${inp('smtp.from', 'Avsändare', s.smtp.from, 'email')}</div>
       <div class="grid-2">${inp('smtp.user', 'Användarnamn', s.smtp.user)}${inp('smtp.pass', 'Lösenord', s.smtp.pass, 'password')}</div>
       <label class="check"><input type="checkbox" name="smtp.secure" ${s.smtp.secure ? 'checked' : ''}> Använd SSL (port 465)</label>
       <button type="button" class="btn btn-ghost btn-sm" id="test-mail" ${S.demo ? 'disabled' : ''}>Skicka testmejl till mig</button>
     </div>
     <button class="btn" type="submit">Spara inställningar</button>
-  </form>
-  <div style="margin-top:32px">${adminsPanel}</div>`;
-
+  </form>`;
   $('#set-form').onsubmit = async (e) => {
     e.preventDefault();
-    const d = { smtp: {}, orgs: { hosianna: {}, nkc: {} } };
-    for (const el of e.target.elements) {
-      if (!el.name) continue;
-      const v = el.type === 'checkbox' ? el.checked : el.value;
-      const p = el.name.split('.');
-      if (p[0] === 'smtp') d.smtp[p[1]] = v;
-      else if (p[0] === 'orgs') d.orgs[p[1]][p[2]] = v;
-      else d[el.name] = v;
-    }
-    try { await api('PUT', '/settings', d); toast('Inställningarna är sparade'); load(); } catch (err) { alert(err.message); }
+    try { await api('PUT', '/settings', collect(e.target)); toast('Inställningarna är sparade'); load(); } catch (err) { alert(err.message); }
   };
   $('#test-mail').onclick = async () => { try { const r = await api('POST', '/test-mail', {}); toast('Testmejl: ' + r.status); } catch (e) { alert(e.message); } };
-  bindAdmins();
 }
 
 function bindAdmins() {
-  $('#add-admin')?.addEventListener('click', () => openForm({ title: 'Ny administratör', json: true, submitLabel: 'Lägg till', fields: [
+  $('#add-admin')?.addEventListener('click', () => openForm({ title: 'Ny användare (administratör)', json: true, submitLabel: 'Lägg till', fields: [
     { name: 'name', label: 'Namn' },
     { name: 'email', label: 'E-post *', type: 'email', required: true },
     { name: 'password', label: 'Tillfälligt lösenord (minst 10 tecken) *', type: 'password', required: true, help: 'Ge lösenordet till personen, som kan byta det efter inloggning.' },
@@ -474,5 +508,6 @@ function bindAdmins() {
     try { await api('DELETE', '/admins/' + b.dataset.deladm); load(); } catch (e) { alert(e.message); }
   }));
 }
+
 
 load();
