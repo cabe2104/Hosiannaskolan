@@ -265,6 +265,48 @@ function renderHero() {
   };
   document.querySelectorAll('[data-up]').forEach((b) => (b.onclick = () => move(b.dataset.up, -1)));
   document.querySelectorAll('[data-down]').forEach((b) => (b.onclick = () => move(b.dataset.down, 1)));
+  renderMediaSlots();
+}
+
+// ---------- Bild/video-platserna på startsidan ----------
+const SLOT_NAMES = { a: 'Plats 1 – under texten och knapparna, före rutorna 1–3', b: 'Plats 2 – efter insamlingen, före företagen' };
+const ytId = (u) => (String(u || '').match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/))([\w-]{11})/) || [])[1];
+function mediaPreview(m) {
+  if (!m || !m.src) return '<div class="media-empty">Tom – visas inte på startsidan</div>';
+  if (m.type === 'youtube') return ytId(m.src) ? `<img src="https://i.ytimg.com/vi/${ytId(m.src)}/hqdefault.jpg" alt="" class="hero-thumb">` : '<div class="media-empty">Ogiltig YouTube-länk</div>';
+  if (m.type === 'video') return `<video src="${esc(m.src)}" class="hero-thumb" muted preload="metadata"></video>`;
+  return `<img src="${esc(m.src)}" alt="" class="hero-thumb">`;
+}
+function renderMediaSlots() {
+  const M = S.homeMedia || {};
+  const kind = { image: 'Stillbild', video: 'Videofil', youtube: 'YouTube-video' };
+  $('#view').insertAdjacentHTML('beforeend', `
+    <div class="toolbar" style="margin-top:40px"><h1>Bilder och video på startsidan</h1></div>
+    <p class="help">Två platser mellan texterna på startsidan. Varje plats kan ha en stillbild, en videofil eller en YouTube-video. YouTube är bäst för längre filmer, eftersom stora videofiler gör sidan långsam.</p>
+    <div class="cards">${['a', 'b'].map((k) => { const m = M[k] || {}; return `
+      <div class="card">${mediaPreview(m)}
+        <div class="card-body"><span class="sub muted">${esc(SLOT_NAMES[k])}</span><h3>${m.src ? esc(m.caption || '(ingen bildtext)') : 'Tom'}</h3>${m.src ? `<span class="sub muted">${kind[m.type] || ''}${m.type === 'video' && m.autoplay ? ' · spelas automatiskt utan ljud' : ''}</span>` : ''}</div>
+        <div class="actions"><button data-media="${k}">${m.src ? 'Ändra' : 'Lägg till'}</button>${m.src ? `<button class="danger" data-media-del="${k}">Ta bort</button>` : ''}</div>
+      </div>`; }).join('')}</div>`);
+  document.querySelectorAll('[data-media]').forEach((b) => (b.onclick = () => {
+    const k = b.dataset.media, m = M[k] || {};
+    openForm({
+      title: SLOT_NAMES[k],
+      fields: [
+        { type: 'select', name: 'type', label: 'Typ', value: m.type || 'image', options: [['image', 'Stillbild'], ['video', 'Videofil (mp4, webm eller mov, max 80 MB)'], ['youtube', 'YouTube-video (länk)']] },
+        { type: 'file', name: 'file', label: 'Bild eller videofil', accept: 'image/*,video/mp4,video/webm,video/quicktime', help: m.src && m.type !== 'youtube' ? 'Lämna tomt för att behålla nuvarande fil.' : '' },
+        { name: 'url', label: 'YouTube-länk', value: m.type === 'youtube' ? m.src : '', help: 'Bara för typen YouTube-video, t.ex. https://www.youtube.com/watch?v=…' },
+        { type: 'checkbox', name: 'autoplay', label: 'Videofil: spela automatiskt utan ljud och i loop (som en rörlig bild)', value: m.autoplay },
+        { name: 'caption', label: 'Bildtext (valfri)', value: m.caption },
+        EN_OPEN, { name: 'caption_en', label: 'Caption', value: m.caption_en }, EN_CLOSE,
+      ],
+      submit: (fd) => api('PUT', '/media/' + k, fd),
+    });
+  }));
+  document.querySelectorAll('[data-media-del]').forEach((b) => (b.onclick = async () => {
+    if (!confirmDel('bilden/videon från startsidan')) return;
+    const f = new FormData(); f.set('remove', '1'); await api('PUT', '/media/' + b.dataset.mediaDel, f); load();
+  }));
 }
 
 // ---------- Galleri ----------

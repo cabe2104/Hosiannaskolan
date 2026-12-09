@@ -18,13 +18,14 @@ document.querySelectorAll('[data-carousel]').forEach((show) => {
   const slides = [...show.querySelectorAll('.slide')];
   const dots = [...show.querySelectorAll('.slide-dots button')];
   const pauseBtn = show.querySelector('.slide-pause');
+  const caps = [...show.querySelectorAll('.carousel-caption')];
   if (slides.length < 2) { slides[0]?.classList.add('on'); return; }
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let i = 0, timer = null, paused = reduced, hover = false;
   const go = (n) => {
-    slides[i].classList.remove('on'); dots[i]?.removeAttribute('aria-current');
+    slides[i].classList.remove('on'); caps[i]?.classList.remove('on'); dots[i]?.removeAttribute('aria-current');
     i = (n + slides.length) % slides.length;
-    slides[i].classList.add('on'); dots[i]?.setAttribute('aria-current', 'true');
+    slides[i].classList.add('on'); caps[i]?.classList.add('on'); dots[i]?.setAttribute('aria-current', 'true');
   };
   const ms = (Number(show.dataset.interval) || 5) * 1000;
   const schedule = () => { clearInterval(timer); if (!paused && !hover) timer = setInterval(() => go(i + 1), ms); };

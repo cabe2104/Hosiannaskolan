@@ -82,3 +82,4 @@ details.en-fields[open] summary { margin-bottom: 12px; }
 .tag { display: inline-block; border-radius: 4px; }
 .hero-thumb { width: 100%; aspect-ratio: 16/9; object-fit: cover; }
 .toolbar > div { display: flex; gap: 8px; flex-wrap: wrap; }
+.media-empty { aspect-ratio: 16/9; display: grid; place-items: center; background: #f3efe6; color: #8a8478; font-size: .9rem; }

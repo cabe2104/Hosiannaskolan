@@ -321,7 +321,7 @@ api.get('/state', (req, res) => {
     demo: DEMO,
     admins: d.admins.map(({ id, email, name, role, status, message, createdAt }) => ({ id, email, name, role, status, message: isOwner ? message : undefined, createdAt })),
     settings: { ...d.settings, smtp: isOwner ? { ...d.settings.smtp, pass: d.settings.smtp.pass ? '********' : '' } : null },
-    heroSlides: d.heroSlides, packages: d.packages, sections: d.sections, ads: d.ads, posts: d.posts, gallery: d.gallery, mailLog: d.mailLog.slice(0, 100),
+    heroSlides: d.heroSlides, homeMedia: d.homeMedia, packages: d.packages, sections: d.sections, ads: d.ads, posts: d.posts, gallery: d.gallery, mailLog: d.mailLog.slice(0, 100),
     today: views.today(),
   });
 });
@@ -458,6 +458,38 @@ api.delete('/hero/:id', (req, res) => {
   removeImage(x.image); db.data.heroSlides = db.data.heroSlides.filter((s) => s !== x); ok(res);
 });
 
+// Bild- eller videoplatserna på startsidan (a och b)
+const mediaUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 80 * 1024 * 1024, files: 1 } });
+const VIDEO_EXT = { 'video/mp4': '.mp4', 'video/webm': '.webm', 'video/quicktime': '.mov' };
+api.put('/media/:slot', mediaUpload.single('file'), async (req, res) => {
+  const slot = req.params.slot;
+  if (!['a', 'b'].includes(slot)) return res.status(404).json({ error: 'Okänd plats' });
+  const b = req.body, all = (db.data.homeMedia = db.data.homeMedia || {});
+  const m = (all[slot] = all[slot] || { type: 'image', src: '', caption: '', caption_en: '', autoplay: false });
+  if (b.remove === '1') { removeImage(m.src); Object.assign(m, { type: 'image', src: '' }); return ok(res); }
+  const type = ['image', 'video', 'youtube'].includes(b.type) ? b.type : m.type;
+  m.caption = str(b.caption, 200); m.caption_en = str(b.caption_en, 200); m.autoplay = b.autoplay === '1';
+  if (type === 'youtube') {
+    const url = str(b.url, 300);
+    if (!/^https:\/\/(www\.|m\.)?(youtube\.com|youtu\.be|youtube-nocookie\.com)\//.test(url)) return res.status(400).json({ error: 'Klistra in en länk till YouTube, t.ex. https://www.youtube.com/watch?v=…' });
+    if (m.src !== url) removeImage(m.src);
+    Object.assign(m, { type, src: url });
+  } else if (req.file) {
+    if (type === 'video') {
+      const ext = VIDEO_EXT[req.file.mimetype];
+      if (!ext) return res.status(400).json({ error: 'Videon måste vara mp4, webm eller mov.' });
+      const name = db.id() + ext;
+      fs.writeFileSync(path.join(db.UPLOAD_DIR, name), req.file.buffer);
+      removeImage(m.src); Object.assign(m, { type, src: '/uploads/' + name });
+    } else {
+      if (!isImage(req.file)) return res.status(400).json({ error: 'Välj en bildfil.' });
+      const src = await saveImage(req.file);
+      removeImage(m.src); Object.assign(m, { type, src });
+    }
+  } else if (type !== m.type) return res.status(400).json({ error: type === 'video' ? 'Välj en videofil.' : 'Välj en bild.' });
+  ok(res);
+});
+
 // Galleri
 const galleryUpload = upload.fields([{ name: 'before', maxCount: 1 }, { name: 'after', maxCount: 1 }]);
 async function applyGallery(x, req) {
@@ -543,7 +575,7 @@ app.use('/api/admin', api);
 
 app.use((err, req, res, next) => {
   console.error(err);
-  if (req.path.startsWith('/api/')) return res.status(err.status || 500).json({ error: err.code === 'LIMIT_FILE_SIZE' ? 'Bilden är för stor (max 20 MB).' : 'Något gick fel.' });
+  if (req.path.startsWith('/api/')) return res.status(err.status || 500).json({ error: err.code === 'LIMIT_FILE_SIZE' ? 'Filen är för stor (max 20 MB för bilder, 80 MB för video).' : 'Något gick fel.' });
   res.status(500).send(views.simple(req.ctx || { lang: 'sv', path: '/' }, 'Något gick fel', '<p>Försök igen om en stund.</p>'));
 });
 app.use((req, res) => res.status(404).send(views.notFound(req.ctx)));
