@@ -2,7 +2,13 @@
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const kr = (n) => Number(n || 0).toLocaleString('sv-SE') + ' kr';
-const PAGE_NAMES = { home: 'Startsidan', annonsera: 'Annonsera', dagbok: 'Dagbok', galleri: 'Galleri', nkc: 'Nordanstigs Kristna Center' };
+const PAGE_NAMES = { home: 'Startsidan (Dagbok)', annonser: 'Annonser', galleri: 'Galleri', hosianna: 'Hosiannaskolan', nkc: 'Nordanstigs Kristna Center' };
+const ORG_NAMES = { hosianna: 'Hosiannaskolan', nkc: 'Nordanstigs Kristna Center' };
+const ORG_OPTS = [['hosianna', 'Hosiannaskolan'], ['nkc', 'Nordanstigs Kristna Center']];
+const isOwner = () => S.me.role === 'owner';
+// Engelska fält läggs i en hopfällbar ruta i formulären.
+const EN_OPEN = { type: 'html', html: '<details class="en-fields"><summary>English – engelsk översättning (valfritt, annars visas svenskan)</summary>' };
+const EN_CLOSE = { type: 'html', html: '</details>' };
 let S = null;
 let tab = location.hash.slice(1) || 'ads';
 let adFilter = 'aktuella';
@@ -18,7 +24,7 @@ async function api(method, url, body) {
   return j;
 }
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2600); }
-async function load() { S = await api('GET', '/state'); $('#me').textContent = S.me; render(); }
+async function load() { S = await api('GET', '/state'); $('#me').textContent = S.me.email + (isOwner() ? ' · huvudadministratör' : ''); render(); }
 
 // ---------- Dialog med formulär ----------
 // fields: [{name,label,type,value,options,help,required,accept,current}]
@@ -104,7 +110,7 @@ function renderAds() {
         return `<tr>
         <td class="num">${a.orderNo}</td>
         <td>${a.logo ? `<img src="${esc(a.logo)}" class="thumb" alt="">` : ''}</td>
-        <td><strong>${esc(a.company)}</strong><span class="sub">${esc(a.contactName)} · ${esc(a.email)}</span></td>
+        <td><strong>${esc(a.company)}</strong> <span class="tag tag-${a.org}">${a.org === 'nkc' ? 'NKC' : 'Hosianna'}</span><span class="sub">${esc(a.contactName)} · ${esc(a.email)}</span></td>
         <td class="num">${a.startDate} – ${a.endDate}<span class="sub">${esc(a.packageName)}${a.status === 'aktiv' ? ` · ${d} dagar kvar` : ''}${a.reminderSentAt ? ' · påminnelse skickad' : ''}${a.renewedBy ? ' · förlängd' : ''}</span></td>
         <td class="num">${kr(a.price)}</td>
         <td>${a.payment === 'faktura' ? 'Faktura' : 'Swish'}<br><span class="pill ${a.paid ? 'paid' : 'unpaid'}">${a.paid ? 'Betald' : 'Ej betald'}</span></td>
@@ -139,6 +145,7 @@ function adForm(a) {
   openForm({
     title: isNew ? 'Ny annons' : `Annons #${a.orderNo} – ${a.company}`,
     fields: [
+      { name: 'org', label: 'Stödjer', type: 'select', value: a.org || 'hosianna', options: ORG_OPTS },
       { name: 'company', label: 'Företag *', value: a.company, required: true },
       { name: 'website', label: 'Webbplats', value: a.website },
       { name: 'adText', label: 'Annonstext (kort)', value: a.adText },
@@ -202,10 +209,11 @@ function postForm(p) {
     fields: [
       { name: 'title', label: 'Rubrik *', value: p.title, required: true },
       { name: 'body', label: 'Text', type: 'textarea', rows: 12, value: p.body, help: 'Tom rad = nytt stycke. **fet text** för fetstil. Länkar blir klickbara.' },
+      EN_OPEN, { name: 'title_en', label: 'Title', value: p.title_en }, { name: 'body_en', label: 'Text', type: 'textarea', rows: 8, value: p.body_en }, EN_CLOSE,
       { type: 'file', name: 'image', label: 'Bild (visas även när inlägget delas)', current: p.image, removeName: 'removeImage' },
       { type: 'html', html: '<div class="grid-2">' },
       { name: 'date', label: 'Datum', type: 'date', value: p.date },
-      { name: 'org', label: 'Hör till', type: 'select', value: p.org, options: [['hosianna', 'Hosiannaskolan'], ['nkc', 'Nordanstigs Kristna Center']] },
+      { name: 'org', label: 'Hör till', type: 'select', value: p.org, options: ORG_OPTS },
       { type: 'html', html: '</div>' },
       { name: 'published', label: 'Publicerad (synlig på webbplatsen)', type: 'checkbox', value: p.published },
     ],
@@ -237,9 +245,10 @@ function galleryForm(g) {
       { type: 'file', name: 'before', label: 'Före-bild', current: g.before, removeName: 'remove_before' },
       { type: 'file', name: 'after', label: 'Efter-bild', current: g.after, removeName: 'remove_after', help: 'Med båda bilderna kan besökarna dra ett reglage för att jämföra.' },
       { name: 'caption', label: 'Bildtext', type: 'textarea', rows: 3, value: g.caption },
+      EN_OPEN, { name: 'title_en', label: 'Title', value: g.title_en }, { name: 'caption_en', label: 'Caption', type: 'textarea', rows: 3, value: g.caption_en }, EN_CLOSE,
       { type: 'html', html: '<div class="grid-2">' },
       { name: 'date', label: 'Datum', type: 'date', value: g.date },
-      { name: 'org', label: 'Hör till', type: 'select', value: g.org, options: [['hosianna', 'Hosiannaskolan'], ['nkc', 'Nordanstigs Kristna Center']] },
+      { name: 'org', label: 'Hör till', type: 'select', value: g.org, options: ORG_OPTS },
       { type: 'html', html: '</div>' },
     ],
     submit: (fd) => isNew ? api('POST', '/gallery', fd) : api('PUT', '/gallery/' + g.id, fd),
@@ -252,8 +261,8 @@ function renderSections() {
     <p class="help">Den första texten på varje sida blir sidans rubrik och ingress. Lägg till fler textblock för att bygga ut sidan.</p>
     ${Object.entries(PAGE_NAMES).map(([page, name]) => {
       const list = S.sections.filter((s) => s.page === page).sort((a, b) => a.order - b.order);
-      return `<div class="page-group"><h2>${esc(name)} <span><a class="btn btn-ghost btn-sm" href="/${page === 'home' ? '' : page}" target="_blank">Visa sidan</a> <button class="btn btn-sm" data-add="${page}">+ Nytt textblock</button></span></h2>
-      ${list.map((s, i) => `<div class="section-row"><div>${i === 0 ? '<span class="first">Sidrubrik & ingress</span>' : ''}<h3>${esc(s.heading || '(utan rubrik)')}</h3><p>${esc((s.body || '').slice(0, 180))}${(s.body || '').length > 180 ? '…' : ''}</p></div>
+      return `<div class="page-group"><h2>${esc(name)} <span><a class="btn btn-ghost btn-sm" href="${({ home: '/', annonser: '/annonser', galleri: '/galleri', hosianna: '/hosiannaskolan', nkc: '/nkc' })[page]}" target="_blank">Visa sidan</a> <button class="btn btn-sm" data-add="${page}">+ Nytt textblock</button></span></h2>
+      ${list.map((s, i) => `<div class="section-row"><div>${i === 0 ? '<span class="first">Sidrubrik & ingress</span>' : ''}${s.body_en ? '' : ' <span class="pill unpaid">saknar engelska</span>'}<h3>${esc(s.heading || '(utan rubrik)')}</h3><p>${esc((s.body || '').slice(0, 180))}${(s.body || '').length > 180 ? '…' : ''}</p></div>
         <div class="actions">${i > 0 ? `<button data-up="${s.id}" title="Flytta upp">↑</button>` : ''}${i < list.length - 1 ? `<button data-down="${s.id}" title="Flytta ned">↓</button>` : ''}<button data-edit="${s.id}">Redigera</button><button class="danger" data-del="${s.id}">Ta bort</button></div></div>`).join('') || '<p class="muted">Inga texter.</p>'}</div>`;
     }).join('')}`;
   document.querySelectorAll('[data-add]').forEach((b) => (b.onclick = () => sectionForm(null, b.dataset.add)));
@@ -263,7 +272,7 @@ function renderSections() {
     const s = S.sections.find((x) => x.id === id);
     const list = S.sections.filter((x) => x.page === s.page).sort((a, b) => a.order - b.order);
     const i = list.indexOf(s), j = i + dir; [list[i], list[j]] = [list[j], list[i]];
-    for (let k = 0; k < list.length; k++) { const f = new FormData(); f.set('heading', list[k].heading); f.set('body', list[k].body); f.set('order', k + 1); await api('PUT', '/sections/' + list[k].id, f); }
+    for (let k = 0; k < list.length; k++) { const f = new FormData(); f.set('orderOnly', '1'); f.set('order', k + 1); await api('PUT', '/sections/' + list[k].id, f); }
     load();
   };
   document.querySelectorAll('[data-up]').forEach((b) => (b.onclick = () => move(b.dataset.up, -1)));
@@ -277,6 +286,7 @@ function sectionForm(s, page) {
       { type: 'html', html: `<input type="hidden" name="page" value="${esc(s.page)}">` },
       { name: 'heading', label: 'Rubrik', value: s.heading },
       { name: 'body', label: 'Text', type: 'textarea', rows: 12, value: s.body, help: 'Tom rad = nytt stycke. **fet text** för fetstil. Länkar blir klickbara.' },
+      EN_OPEN, { name: 'heading_en', label: 'Heading', value: s.heading_en }, { name: 'body_en', label: 'Text', type: 'textarea', rows: 10, value: s.body_en }, EN_CLOSE,
       { type: 'file', name: 'image', label: 'Bild (valfri)', current: s.image, removeName: 'removeImage' },
     ],
     submit: (fd) => isNew ? api('POST', '/sections', fd) : api('PUT', '/sections/' + s.id, fd),
@@ -307,6 +317,7 @@ function packageForm(p) {
       { name: 'price', label: 'Pris (kr) *', type: 'number', min: 0, value: p.price, required: true },
       { type: 'html', html: '</div>' },
       { name: 'description', label: 'Beskrivning', value: p.description },
+      EN_OPEN, { name: 'name_en', label: 'Name', value: p.name_en }, { name: 'description_en', label: 'Description', value: p.description_en }, EN_CLOSE,
       { name: 'active', label: 'Visa på beställningssidan', type: 'checkbox', value: p.active },
     ],
     submit: (d) => isNew ? api('POST', '/packages', d) : api('PUT', '/packages/' + p.id, d),
@@ -324,63 +335,98 @@ function renderMail() {
     </tbody></table>` : '<p class="empty">Inga utskick ännu.</p>'}</div>`;
 }
 
-// ---------- Inställningar ----------
+// ---------- Inställningar och administratörer ----------
 function renderSettings() {
   const s = S.settings;
-  const inp = (k, label, v = s[k], type = 'text', help = '') => `<label class="field">${label}<input name="${k}" type="${type}" value="${esc(v)}">${help ? `<small>${help}</small>` : ''}</label>`;
+  const pending = S.admins.filter((a) => a.status === 'pending');
+  const active = S.admins.filter((a) => a.status === 'active');
+  const adminsPanel = `
+  <div class="panel"><h2>Administratörer</h2>
+    ${isOwner() ? '<p class="help">Det finns ingen öppen registrering. Andra kan <a href="/admin/ansok" target="_blank">ansöka om ett konto</a>, och bara du som huvudadministratör kan godkänna ansökningar eller lägga till administratörer.</p>' : '<p class="help">Bara huvudadministratören kan lägga till eller ta bort administratörer.</p>'}
+    ${isOwner() && pending.length ? `<h3>Väntar på godkännande</h3><div class="table-wrap" style="margin-bottom:20px"><table><tbody>${pending.map((a) => `<tr>
+      <td><strong>${esc(a.name || a.email)}</strong><span class="sub">${esc(a.email)} · ansökte ${new Date(a.createdAt).toLocaleDateString('sv-SE')}</span>${a.message ? `<span class="sub">”${esc(a.message)}”</span>` : ''}</td>
+      <td><div class="actions"><button class="primary" data-approve="${a.id}">Godkänn</button><button class="danger" data-deladm="${a.id}" data-what="ansökan">Avslå</button></div></td></tr>`).join('')}</tbody></table></div>` : ''}
+    <div class="table-wrap" style="margin-bottom:16px"><table><tbody>${active.map((a) => `<tr>
+      <td>${esc(a.email)}${a.name ? ` <span class="sub" style="display:inline">(${esc(a.name)})</span>` : ''} ${a.role === 'owner' ? '<span class="pill aktiv">huvudadministratör</span>' : ''}${a.id === S.me.id ? ' <span class="sub" style="display:inline">– du</span>' : ''}</td>
+      <td><div class="actions">${a.id === S.me.id ? '<button id="pw">Byt lösenord</button>' : isOwner() ? `<button class="danger" data-deladm="${a.id}" data-what="administratören">Ta bort</button>` : ''}</div></td></tr>`).join('')}</tbody></table></div>
+    ${isOwner() ? '<button class="btn btn-sm" id="add-admin">+ Lägg till administratör</button>' : ''}
+  </div>`;
+
+  if (!isOwner()) {
+    $('#view').innerHTML = `<div class="toolbar"><h1>Inställningar</h1></div><p class="help">Webbplatsens inställningar, som Swishnummer och e-post, ändras av huvudadministratören.</p>${adminsPanel}`;
+    bindAdmins();
+    return;
+  }
+
+  const inp = (name, label, v, type = 'text', help = '', ph = '') => `<label class="field">${label}<input name="${name}" type="${type}" value="${esc(v ?? '')}" placeholder="${esc(ph)}">${help ? `<small>${help}</small>` : ''}</label>`;
+  const orgPanel = (k) => {
+    const o = s.orgs[k], n = (f) => `orgs.${k}.${f}`;
+    return `<div class="panel"><h2>${esc(ORG_NAMES[k])}</h2>
+      <div class="grid-2">${inp(n('name'), 'Namn', o.name)}${inp(n('website'), 'Egen hemsida', o.website, 'url')}</div>
+      <div class="grid-3">${inp(n('swish'), 'Swishnummer', o.swish, 'text', 'Används för QR-koden vid annonsbeställning.', '123 456 78 90')}${inp(n('bankgiro'), 'Bankgiro', o.bankgiro, 'text', '', '123-4567')}${inp(n('orgNumber'), 'Organisationsnummer', o.orgNumber)}</div>
+      <div class="grid-3">${inp(n('email'), 'E-post', o.email, 'email')}${inp(n('phone'), 'Telefon', o.phone)}${inp(n('address'), 'Adress', o.address)}</div>
+      <div class="grid-2">${inp(n('facebook'), 'Facebook (länk)', o.facebook, 'url')}${inp(n('instagram'), 'Instagram (länk)', o.instagram, 'url')}</div>
+    </div>`;
+  };
   $('#view').innerHTML = `<div class="toolbar"><h1>Inställningar</h1></div>
   <form id="set-form">
+    ${orgPanel('hosianna')}
+    ${orgPanel('nkc')}
     <div class="panel"><h2>Webbplatsen</h2>
-      <div class="grid-2">${inp('siteName', 'Namn')}${inp('tagline', 'Slogan')}</div>
-      <div class="grid-2">${inp('contactEmail', 'Kontakt-e-post', s.contactEmail, 'email', 'Hit skickas aviseringar om nya beställningar.')}${inp('contactPhone', 'Telefon')}</div>
-      <div class="grid-2">${inp('postalAddress', 'Adress/ort')}${inp('orgNumber', 'Organisationsnummer')}</div>
-      <div class="grid-2">${inp('facebookUrl', 'Facebook-sida (länk)')}${inp('instagramUrl', 'Instagram (länk)')}</div>
-      ${inp('baseUrl', 'Webbplatsens adress', s.baseUrl, 'url', 'T.ex. https://hosiannaskolan.se – används i mejl och delningslänkar.')}
-    </div>
-    <div class="panel"><h2>Betalning & annonser</h2>
-      <div class="grid-2">${inp('swishNumber', 'Swishnummer')}${inp('swishPayee', 'Swish-mottagare (namn)')}</div>
-      <div class="grid-2">${inp('invoiceDueDays', 'Betalningsvillkor faktura (dagar)', s.invoiceDueDays, 'number')}${inp('reminderDaysBefore', 'Påminnelse – dagar innan annonsen går ut', s.reminderDaysBefore, 'number')}</div>
+      <div class="grid-2">${inp('siteName', 'Namn (svenska)', s.siteName)}${inp('siteName_en', 'Namn (engelska)', s.siteName_en)}</div>
+      <div class="grid-2">${inp('tagline', 'Slogan (svenska)', s.tagline)}${inp('tagline_en', 'Slogan (engelska)', s.tagline_en)}</div>
+      ${inp('baseUrl', 'Webbplatsens adress', s.baseUrl, 'url', 'T.ex. https://hosiannaskolan-demo.onrender.com – används i mejl och delningslänkar.')}
+      ${inp('notifyEmail', 'Avisera nya beställningar till', s.notifyEmail, 'email', 'Lämna tomt för att skicka till huvudadministratören.')}
+      <div class="grid-3">${inp('invoiceDueDays', 'Betalningsvillkor faktura (dagar)', s.invoiceDueDays, 'number')}${inp('reminderDaysBefore', 'Påminnelse – dagar innan annonsen går ut', s.reminderDaysBefore, 'number')}${inp('slideSeconds', 'Sekunder per annons i bildspelet', s.slideSeconds, 'number')}</div>
     </div>
     <div class="panel"><h2>E-post (SMTP)</h2>
+      ${S.demo ? '<p class="notice">I testversionen skickas inga mejl och e-postinställningarna kan inte ändras.</p>' : ''}
       <p class="help">Krävs för att mejl ska skickas. Uppgifterna får ni från er e-postleverantör (t.ex. Microsoft 365, Google Workspace, One.com, Loopia).</p>
       <div class="grid-3">
-        <label class="field">Server<input name="smtp.host" value="${esc(s.smtp.host)}" placeholder="smtp.office365.com"></label>
-        <label class="field">Port<input name="smtp.port" type="number" value="${esc(s.smtp.port)}"></label>
-        <label class="field">Avsändare<input name="smtp.from" type="email" value="${esc(s.smtp.from)}" placeholder="info@hosiannaskolan.se"></label>
+        ${inp('smtp.host', 'Server', s.smtp.host, 'text', '', 'smtp.office365.com')}${inp('smtp.port', 'Port', s.smtp.port, 'number')}${inp('smtp.from', 'Avsändare', s.smtp.from, 'email')}
       </div>
-      <div class="grid-2">
-        <label class="field">Användarnamn<input name="smtp.user" value="${esc(s.smtp.user)}" autocomplete="off"></label>
-        <label class="field">Lösenord<input name="smtp.pass" type="password" value="${esc(s.smtp.pass)}" autocomplete="new-password"></label>
-      </div>
+      <div class="grid-2">${inp('smtp.user', 'Användarnamn', s.smtp.user)}${inp('smtp.pass', 'Lösenord', s.smtp.pass, 'password')}</div>
       <label class="check"><input type="checkbox" name="smtp.secure" ${s.smtp.secure ? 'checked' : ''}> Använd SSL (port 465)</label>
-      <button type="button" class="btn btn-ghost btn-sm" id="test-mail">Skicka testmejl till kontakt-e-posten</button>
+      <button type="button" class="btn btn-ghost btn-sm" id="test-mail" ${S.demo ? 'disabled' : ''}>Skicka testmejl till mig</button>
     </div>
     <button class="btn" type="submit">Spara inställningar</button>
   </form>
-  <div class="panel" style="margin-top:32px"><h2>Administratörer</h2>
-    <div class="table-wrap" style="margin-bottom:16px"><table><tbody>${S.admins.map((a) => `<tr><td>${esc(a.username)}${a.username === S.me ? ' <span class="sub" style="display:inline">(du)</span>' : ''}</td><td><div class="actions">${a.username === S.me ? '<button id="pw">Byt lösenord</button>' : `<button class="danger" data-deladm="${a.id}">Ta bort</button>`}</div></td></tr>`).join('')}</tbody></table></div>
-    <button class="btn btn-sm" id="add-admin">+ Lägg till administratör</button>
-  </div>`;
+  <div style="margin-top:32px">${adminsPanel}</div>`;
+
   $('#set-form').onsubmit = async (e) => {
     e.preventDefault();
-    const f = e.target, d = { smtp: {} };
-    for (const el of f.elements) {
+    const d = { smtp: {}, orgs: { hosianna: {}, nkc: {} } };
+    for (const el of e.target.elements) {
       if (!el.name) continue;
       const v = el.type === 'checkbox' ? el.checked : el.value;
-      if (el.name.startsWith('smtp.')) d.smtp[el.name.slice(5)] = v; else d[el.name] = v;
+      const p = el.name.split('.');
+      if (p[0] === 'smtp') d.smtp[p[1]] = v;
+      else if (p[0] === 'orgs') d.orgs[p[1]][p[2]] = v;
+      else d[el.name] = v;
     }
     try { await api('PUT', '/settings', d); toast('Inställningarna är sparade'); load(); } catch (err) { alert(err.message); }
   };
-  $('#test-mail').onclick = async () => { const r = await api('POST', '/test-mail', {}); toast('Testmejl: ' + r.status); };
-  $('#add-admin').onclick = () => openForm({ title: 'Ny administratör', json: true, fields: [
-    { name: 'username', label: 'Användarnamn', required: true },
-    { name: 'password', label: 'Lösenord (minst 10 tecken)', type: 'password', required: true },
-  ], submit: (d) => api('POST', '/admins', d) });
+  $('#test-mail').onclick = async () => { try { const r = await api('POST', '/test-mail', {}); toast('Testmejl: ' + r.status); } catch (e) { alert(e.message); } };
+  bindAdmins();
+}
+
+function bindAdmins() {
+  $('#add-admin')?.addEventListener('click', () => openForm({ title: 'Ny administratör', json: true, submitLabel: 'Lägg till', fields: [
+    { name: 'name', label: 'Namn' },
+    { name: 'email', label: 'E-post *', type: 'email', required: true },
+    { name: 'password', label: 'Tillfälligt lösenord (minst 10 tecken) *', type: 'password', required: true, help: 'Ge lösenordet till personen, som kan byta det efter inloggning.' },
+  ], submit: (d) => api('POST', '/admins', d) }));
   $('#pw')?.addEventListener('click', () => openForm({ title: 'Byt lösenord', json: true, fields: [
     { name: 'current', label: 'Nuvarande lösenord', type: 'password', required: true },
     { name: 'password', label: 'Nytt lösenord (minst 10 tecken)', type: 'password', required: true },
   ], submit: (d) => api('PUT', '/admins/me/password', d) }));
-  document.querySelectorAll('[data-deladm]').forEach((b) => (b.onclick = async () => { if (!confirmDel('administratören')) return; await api('DELETE', '/admins/' + b.dataset.deladm); load(); }));
+  document.querySelectorAll('[data-approve]').forEach((b) => (b.onclick = async () => {
+    try { await api('POST', `/admins/${b.dataset.approve}/approve`); toast('Godkänd – personen kan nu logga in'); load(); } catch (e) { alert(e.message); }
+  }));
+  document.querySelectorAll('[data-deladm]').forEach((b) => (b.onclick = async () => {
+    if (!confirmDel(b.dataset.what)) return;
+    try { await api('DELETE', '/admins/' + b.dataset.deladm); load(); } catch (e) { alert(e.message); }
+  }));
 }
 
 load();

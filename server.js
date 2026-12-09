@@ -12,6 +12,7 @@ const db = require('./lib/db');
 const views = require('./lib/views');
 const { sendMail } = require('./lib/mail');
 const { DEMO, seedDemo } = require('./lib/demo');
+const { t, fmtDate } = require('./lib/i18n');
 
 const PORT = process.env.PORT || 3000;
 const app = express();
@@ -30,6 +31,21 @@ app.use(express.urlencoded({ extended: false, limit: '200kb' }));
 app.use(express.json({ limit: '1mb' }));
 app.use(express.static(path.join(__dirname, 'public'), { maxAge: '1h' }));
 app.use('/uploads', express.static(db.UPLOAD_DIR, { maxAge: '7d' }));
+
+// Språk: ?lang=en sparas i en cookie, annars svenska.
+app.use((req, res, next) => {
+  const q = req.query.lang;
+  const cookie = /(?:^|;\s*)lang=(sv|en)/.exec(req.headers.cookie || '')?.[1];
+  let lang = cookie || 'sv';
+  if (q === 'sv' || q === 'en') {
+    lang = q;
+    res.cookie('lang', q, { maxAge: 365 * 864e5, sameSite: 'lax', httpOnly: true });
+  }
+  const u = new URL(req.originalUrl, 'http://x');
+  u.searchParams.delete('lang');
+  req.ctx = { lang, path: u.pathname + u.search };
+  next();
+});
 
 // ---------- Hjälpfunktioner ----------
 const upload = multer({
@@ -60,61 +76,64 @@ function addMonths(dateStr, m) {
 }
 const isDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(String(s || ''));
 const str = (v, max = 500) => String(v ?? '').trim().slice(0, max);
-const swishDigits = () => db.data.settings.swishNumber.replace(/\D/g, '');
+const isEmail = (s) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
 const baseUrl = () => db.data.settings.baseUrl.replace(/\/$/, '');
-
-function swishPayload(ad) {
-  return `C${swishDigits()};${ad.price};Annons ${ad.orderNo};0`;
-}
+const org = (k) => db.data.settings.orgs[k] || db.data.settings.orgs.hosianna;
+const nextOrderNo = () => db.data.ads.reduce((m, a) => Math.max(m, a.orderNo || 1000), 1000) + 1;
+const swishPayload = (ad) => `C${org(ad.org).swish.replace(/\D/g, '')};${ad.price};Annons ${ad.orderNo};0`;
+const owners = () => db.data.admins.filter((a) => a.role === 'owner' && a.status === 'active');
 
 // ---------- Publika sidor ----------
-app.get('/', (req, res) => res.send(views.home()));
-app.get('/dagbok', (req, res) => res.send(views.dagbok()));
+const orgParam = (q) => (q === 'hosianna' || q === 'nkc' ? q : '');
+app.get('/', (req, res) => res.send(views.home(req.ctx, orgParam(req.query.org))));
+app.get('/dagbok', (req, res) => res.redirect(301, '/'));
 app.get('/dagbok/:id', (req, res) => {
   const p = db.data.posts.find((x) => x.id === req.params.id && (x.published || req.session.adminId));
-  if (!p) return res.status(404).send(views.notFound());
-  res.send(views.post(p));
+  if (!p) return res.status(404).send(views.notFound(req.ctx));
+  res.send(views.post(req.ctx, p));
 });
-app.get('/galleri', (req, res) => res.send(views.galleri()));
-app.get('/nkc', (req, res) => res.send(views.nkc()));
+app.get('/galleri', (req, res) => res.send(views.galleri(req.ctx, orgParam(req.query.org))));
+app.get('/hosiannaskolan', (req, res) => res.send(views.orgPage(req.ctx, 'hosianna')));
+app.get('/nkc', (req, res) => res.send(views.orgPage(req.ctx, 'nkc')));
 
-app.get('/annonsera', (req, res) => {
+app.get('/annonsera', (req, res) => res.redirect(301, '/annonser' + (req.query.forlang ? '?forlang=' + encodeURIComponent(req.query.forlang) : '')));
+app.get('/annonser', (req, res) => {
   let renewAd = null;
   if (req.query.forlang) {
     renewAd = db.data.ads.find((a) => a.renewToken === req.query.forlang);
-    if (!renewAd) return res.send(views.simple('Länken är ogiltig', '<p>Förlängningslänken hittades inte. <a href="/annonsera">Gör en ny beställning</a>.</p>'));
+    if (!renewAd) return res.send(views.simple(req.ctx, t(req.ctx.lang, 'invalid_link'), `<p>${t(req.ctx.lang, 'invalid_link_text')} <a href="/annonser">${t(req.ctx.lang, 'new_order')}</a>.</p>`));
   }
-  res.send(views.annonsera({ renewAd }));
+  res.send(views.annonser(req.ctx, { renewAd, values: { org: orgParam(req.query.org) || undefined } }));
 });
 
-app.post('/annonsera', upload.single('logo'), async (req, res) => {
-  const b = req.body;
-  const s = db.data.settings;
+app.post(['/annonser', '/annonsera'], upload.single('logo'), async (req, res) => {
+  const b = req.body, { lang } = req.ctx, s = db.data.settings;
   const renewAd = b.renewToken ? db.data.ads.find((a) => a.renewToken === b.renewToken) : null;
   const pkg = db.data.packages.find((p) => p.id === b.packageId && p.active);
   const v = {
+    org: b.org === 'nkc' ? 'nkc' : 'hosianna',
     company: str(b.company, 120), contactName: str(b.contactName, 120), email: str(b.email, 160), phone: str(b.phone, 40),
     website: str(b.website, 200), adText: str(b.adText, 90), payment: b.payment === 'faktura' ? 'faktura' : 'swish',
     orgNumber: str(b.orgNumber, 20), invoiceAddress: str(b.invoiceAddress, 300), invoiceRef: str(b.invoiceRef, 80),
     packageId: b.packageId, startDate: isDate(b.startDate) ? b.startDate : views.today(),
   };
   let error = null;
-  if (!pkg) error = 'Välj en annonsperiod.';
-  else if (!v.company || !v.contactName) error = 'Fyll i företagsnamn och kontaktperson.';
-  else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email)) error = 'Ange en giltig e-postadress.';
-  else if (v.payment === 'faktura' && (!/^\d{6}-?\d{4}$/.test(v.orgNumber) || !v.invoiceAddress)) error = 'För faktura behövs organisationsnummer (XXXXXX-XXXX) och fakturaadress.';
-  if (error) return res.status(400).send(views.annonsera({ renewAd, error, values: v }));
+  if (!pkg) error = t(lang, 'err_package');
+  else if (!v.company || !v.contactName) error = t(lang, 'err_required');
+  else if (!isEmail(v.email)) error = t(lang, 'err_email');
+  else if (v.payment === 'swish' && !org(v.org).swish) error = t(lang, 'err_no_swish');
+  else if (v.payment === 'faktura' && (!/^\d{6}-?\d{4}$/.test(v.orgNumber) || !v.invoiceAddress)) error = t(lang, 'err_invoice');
+  if (error) return res.status(400).send(views.annonser(req.ctx, { renewAd, error, values: v }));
 
   let logo = renewAd?.logo || null;
   try { if (req.file) logo = await saveImage(req.file, { logo: true }); }
-  catch { return res.status(400).send(views.annonsera({ renewAd, error: 'Logotypen kunde inte läsas. Prova en PNG eller JPG.', values: v })); }
+  catch { return res.status(400).send(views.annonser(req.ctx, { renewAd, error: t(lang, 'err_logo'), values: v })); }
 
   let startDate = v.startDate < views.today() ? views.today() : v.startDate;
   if (renewAd) startDate = renewAd.endDate > views.today() ? renewAd.endDate : views.today();
 
-  const orderNo = db.data.ads.reduce((m, a) => Math.max(m, a.orderNo || 1000), 1000) + 1;
   const ad = {
-    id: db.id(), orderNo, ...v, logo,
+    id: db.id(), orderNo: nextOrderNo(), ...v, logo, lang,
     packageName: pkg.name, months: pkg.months, price: pkg.price,
     startDate, endDate: addMonths(startDate, pkg.months),
     status: 'ny', paid: false, renewToken: crypto.randomBytes(16).toString('hex'),
@@ -124,39 +143,44 @@ app.post('/annonsera', upload.single('logo'), async (req, res) => {
   if (renewAd) renewAd.renewedBy = ad.id;
   db.save();
 
+  const o = org(ad.org);
+  const en = lang === 'en';
   const payText = ad.payment === 'swish'
-    ? `Betala med Swish till ${s.swishNumber} (${s.swishPayee}).\nBelopp: ${ad.price} kr\nMeddelande: Annons ${ad.orderNo}`
-    : `Vi skickar en faktura till ${ad.company}, org.nr ${ad.orgNumber}. Betalningsvillkor ${s.invoiceDueDays} dagar.`;
+    ? (en ? `Pay by Swish to ${o.swish} (${o.name}).\nAmount: ${ad.price} SEK\nMessage: Annons ${ad.orderNo}` : `Betala med Swish till ${o.swish} (${o.name}).\nBelopp: ${ad.price} kr\nMeddelande: Annons ${ad.orderNo}`)
+    : (en ? `We will send an invoice to ${ad.company}, reg. no. ${ad.orgNumber}. Payment terms ${s.invoiceDueDays} days.` : `Vi skickar en faktura till ${ad.company}, org.nr ${ad.orgNumber}. Betalningsvillkor ${s.invoiceDueDays} dagar.`);
   sendMail({
     to: ad.email,
-    subject: `Tack för er beställning – annons #${ad.orderNo}`,
-    text: `Hej ${ad.contactName}!\n\nTack för att ni stödjer återuppbyggnaden av ${s.siteName}.\n\nBeställning: #${ad.orderNo}\nFöretag: ${ad.company}\nPeriod: ${ad.packageName}, ${ad.startDate} – ${ad.endDate}\n\n${payText}\n\nAnnonsen publiceras på ${baseUrl()} så snart betalningen är registrerad.\n\nVarma hälsningar\n${s.siteName}`,
+    subject: en ? `Thank you for your order – ad #${ad.orderNo}` : `Tack för er beställning – annons #${ad.orderNo}`,
+    text: en
+      ? `Hello ${ad.contactName},\n\nThank you for supporting the rebuilding of ${o.name}.\n\nOrder: #${ad.orderNo}\nCompany: ${ad.company}\nPeriod: ${ad.startDate} – ${ad.endDate}\n\n${payText}\n\nThe ad will be published on ${baseUrl()} as soon as payment is registered.\n\nKind regards\n${o.name}`
+      : `Hej ${ad.contactName}!\n\nTack för att ni stödjer återuppbyggnaden av ${o.name}.\n\nBeställning: #${ad.orderNo}\nFöretag: ${ad.company}\nPeriod: ${ad.packageName}, ${ad.startDate} – ${ad.endDate}\n\n${payText}\n\nAnnonsen publiceras på ${baseUrl()} så snart betalningen är registrerad.\n\nVarma hälsningar\n${o.name}`,
   });
-  if (s.contactEmail) sendMail({
-    to: s.contactEmail,
-    subject: `Ny annonsbeställning #${ad.orderNo} – ${ad.company} (${ad.payment})`,
-    text: `${ad.company} har beställt ${ad.packageName} för ${ad.price} kr.\nBetalning: ${ad.payment}\nKontakt: ${ad.contactName}, ${ad.email}, ${ad.phone}\n${ad.payment === 'faktura' ? `Org.nr: ${ad.orgNumber}\nFakturaadress: ${ad.invoiceAddress}\nReferens: ${ad.invoiceRef}\n` : ''}\nHantera i admin: ${baseUrl()}/admin`,
+  const notify = s.notifyEmail || owners()[0]?.email;
+  if (notify) sendMail({
+    to: notify,
+    subject: `Ny annonsbeställning #${ad.orderNo} – ${ad.company} (${o.name}, ${ad.payment})`,
+    text: `${ad.company} har beställt ${ad.packageName} för ${ad.price} kr till förmån för ${o.name}.\nBetalning: ${ad.payment}\nKontakt: ${ad.contactName}, ${ad.email}, ${ad.phone}\n${ad.payment === 'faktura' ? `Org.nr: ${ad.orgNumber}\nFakturaadress: ${ad.invoiceAddress}\nReferens: ${ad.invoiceRef}\n` : ''}\nHantera i admin: ${baseUrl()}/admin`,
   });
   req.session.lastOrder = ad.id;
-  res.redirect(303, '/annonsera/tack/' + ad.id);
+  res.redirect(303, '/annonser/tack/' + ad.id);
 });
 
-app.get('/annonsera/tack/:id', async (req, res) => {
+app.get(['/annonser/tack/:id', '/annonsera/tack/:id'], async (req, res) => {
   const ad = db.data.ads.find((a) => a.id === req.params.id);
-  if (!ad || (req.session.lastOrder !== ad.id && !req.session.adminId)) return res.status(404).send(views.notFound());
-  const qr = ad.payment === 'swish' && swishDigits() ? await QRCode.toDataURL(swishPayload(ad), { margin: 1, width: 400 }) : null;
-  res.send(views.tack(ad, qr));
+  if (!ad || (req.session.lastOrder !== ad.id && !req.session.adminId)) return res.status(404).send(views.notFound(req.ctx));
+  const qr = ad.payment === 'swish' && org(ad.org).swish ? await QRCode.toDataURL(swishPayload(ad), { margin: 1, width: 400 }) : null;
+  res.send(views.tack(req.ctx, ad, qr));
 });
 
 // ---------- Utgående annonser: påminnelse och avpublicering ----------
 async function checkAds() {
-  const t = views.today();
+  const today = views.today();
   const days = Number(db.data.settings.reminderDaysBefore) || 7;
   const limit = new Date(Date.now() + days * 864e5).toISOString().slice(0, 10);
   let changed = false;
   for (const ad of db.data.ads) {
-    if (ad.status === 'aktiv' && ad.endDate <= t) { ad.status = 'utgången'; changed = true; }
-    if (ad.status === 'aktiv' && !ad.reminderSentAt && !ad.renewedBy && ad.endDate <= limit) {
+    if (ad.status === 'aktiv' && ad.endDate <= today) { ad.status = 'utgången'; changed = true; }
+    if (ad.status === 'aktiv' && !ad.reminderSentAt && !ad.renewedBy && ad.email && ad.endDate <= limit) {
       await sendReminder(ad); changed = true;
     }
   }
@@ -164,97 +188,148 @@ async function checkAds() {
 }
 async function sendReminder(ad) {
   ad.reminderSentAt = new Date().toISOString();
-  const s = db.data.settings;
+  const o = org(ad.org), en = ad.lang === 'en';
+  const link = `${baseUrl()}/annonser?forlang=${ad.renewToken}${en ? '&lang=en' : ''}`;
   return sendMail({
-        to: ad.email,
-        subject: `Er annons hos ${s.siteName} går ut ${views.fmtDate(ad.endDate)}`,
-        text: `Hej ${ad.contactName}!\n\nTack för att ${ad.company} har stöttat återuppbyggnaden av ${s.siteName}.\n\nEr annons går ut ${views.fmtDate(ad.endDate)}. Vill ni förlänga? Välj en ny period här – uppgifterna är redan ifyllda:\n${baseUrl()}/annonsera?forlang=${ad.renewToken}\n\nVill ni inte förlänga behöver ni inte göra något; annonsen tas bort automatiskt.\n\nVarma hälsningar\n${s.siteName}`,
+    to: ad.email,
+    subject: en ? `Your ad expires on ${fmtDate('en', ad.endDate)}` : `Er annons går ut ${fmtDate('sv', ad.endDate)}`,
+    text: en
+      ? `Hello ${ad.contactName},\n\nThank you for ${ad.company}'s support for the rebuilding of ${o.name}.\n\nYour ad expires on ${fmtDate('en', ad.endDate)}. Would you like to extend it? Choose a new period here – your details are already filled in:\n${link}\n\nIf you do not want to extend, you do not need to do anything; the ad is removed automatically.\n\nKind regards\n${o.name}`
+      : `Hej ${ad.contactName}!\n\nTack för att ${ad.company} har stöttat återuppbyggnaden av ${o.name}.\n\nEr annons går ut ${fmtDate('sv', ad.endDate)}. Vill ni förlänga? Välj en ny period här – uppgifterna är redan ifyllda:\n${link}\n\nVill ni inte förlänga behöver ni inte göra något; annonsen tas bort automatiskt.\n\nVarma hälsningar\n${o.name}`,
   });
 }
 setInterval(() => checkAds().catch(console.error), 60 * 60 * 1000);
 setTimeout(() => checkAds().catch(console.error), 3000);
 
-// ---------- Admin: inloggning ----------
-const failed = new Map();
+// ---------- Admin: konton ----------
+// Det finns ingen öppen registrering. Den första administratören (ägaren) skapas
+// från miljövariablerna ADMIN_EMAIL och ADMIN_PASSWORD, eller med
+// `node scripts/create-admin.js`. Andra kan ansöka; ägaren godkänner.
+async function bootstrapOwner() {
+  const email = str(process.env.ADMIN_EMAIL, 160).toLowerCase(), pw = process.env.ADMIN_PASSWORD || '';
+  if (!email || !pw || owners().length) return;
+  const existing = db.data.admins.find((a) => a.email.toLowerCase() === email);
+  if (existing) Object.assign(existing, { role: 'owner', status: 'active' });
+  else db.data.admins.push({ id: db.id(), email, name: '', hash: await bcrypt.hash(pw, 12), role: 'owner', status: 'active', createdAt: new Date().toISOString() });
+  db.save();
+  console.log(`Ägare för adminpanelen: ${email}`);
+}
+
+const attempts = new Map();
+function limited(key, max, minutes) {
+  const now = Date.now(), a = attempts.get(key) || { n: 0, reset: now + minutes * 60e3 };
+  if (now > a.reset) { a.n = 0; a.reset = now + minutes * 60e3; }
+  a.n++; attempts.set(key, a);
+  return a.n > max;
+}
+
 app.get('/admin', (req, res) => {
-  if (!req.session.adminId) return res.send(adminLogin(db.data.admins.length === 0));
+  if (!currentAdmin(req)) return res.send(adminLogin(req));
   res.sendFile(path.join(__dirname, 'admin', 'admin.html'));
 });
 app.get('/admin/admin.js', requireAdminPage, (req, res) => res.sendFile(path.join(__dirname, 'admin', 'admin.js')));
 app.get('/admin/admin.css', (req, res) => res.sendFile(path.join(__dirname, 'admin', 'admin.css')));
 
 app.post('/admin/login', async (req, res) => {
-  const ip = req.ip;
-  const f = failed.get(ip) || { n: 0, until: 0 };
-  if (f.until > Date.now()) return res.status(429).send(adminLogin(false, 'För många försök. Vänta en stund.'));
-  const u = db.data.admins.find((a) => a.username.toLowerCase() === str(req.body.username, 80).toLowerCase());
-  if (!u || !(await bcrypt.compare(String(req.body.password || ''), u.hash))) {
-    f.n++; if (f.n >= 5) { f.until = Date.now() + 10 * 60 * 1000; f.n = 0; } failed.set(ip, f);
-    return res.status(401).send(adminLogin(false, 'Fel användarnamn eller lösenord.'));
-  }
-  failed.delete(ip);
-  req.session.regenerate(() => { req.session.adminId = u.id; res.redirect(303, '/admin'); });
-});
-app.post('/admin/setup', async (req, res) => {
-  if (db.data.admins.length) return res.redirect('/admin');
-  const username = str(req.body.username, 80), pw = String(req.body.password || '');
-  if (!username || pw.length < 10) return res.status(400).send(adminLogin(true, 'Lösenordet måste vara minst 10 tecken.'));
-  const u = { id: db.id(), username, hash: await bcrypt.hash(pw, 12) };
-  db.data.admins.push(u); db.save();
+  if (limited('login:' + req.ip, 8, 10)) return res.status(429).send(adminLogin(req, 'För många försök. Vänta tio minuter.'));
+  const login = str(req.body.email, 160).toLowerCase();
+  const u = db.data.admins.find((a) => a.email.toLowerCase() === login);
+  if (!u || !(await bcrypt.compare(String(req.body.password || ''), u.hash))) return res.status(401).send(adminLogin(req, 'Fel e-post eller lösenord.'));
+  if (u.status !== 'active') return res.status(403).send(adminLogin(req, 'Ditt konto väntar på att godkännas av huvudadministratören.'));
+  attempts.delete('login:' + req.ip);
   req.session.regenerate(() => { req.session.adminId = u.id; res.redirect(303, '/admin'); });
 });
 app.post('/admin/logout', (req, res) => req.session.destroy(() => res.redirect(303, '/')));
 
-function adminLogin(setup, error) {
-  return views.simple(setup ? 'Skapa första administratören' : 'Logga in', `
-    ${setup ? '<p>Det finns inga administratörer ännu. Skapa det första kontot.</p>' : ''}
-    ${error ? `<div class="notice notice-error">${views.esc(error)}</div>` : ''}
-    <form method="post" action="/admin/${setup ? 'setup' : 'login'}" class="login-form">
-      <label class="field">Användarnamn<input name="username" required autocomplete="username"></label>
-      <label class="field">Lösenord<input name="password" type="password" required minlength="${setup ? 10 : 1}" autocomplete="${setup ? 'new-password' : 'current-password'}"></label>
-      <button class="btn" type="submit">${setup ? 'Skapa konto' : 'Logga in'}</button>
+app.get('/admin/ansok', (req, res) => res.send(applyForm(req)));
+app.post('/admin/ansok', async (req, res) => {
+  const name = str(req.body.name, 120), email = str(req.body.email, 160).toLowerCase(), pw = String(req.body.password || ''), why = str(req.body.message, 1000);
+  if (limited('apply:' + req.ip, 3, 60)) return res.status(429).send(applyForm(req, 'För många ansökningar. Försök igen senare.'));
+  if (!name || !isEmail(email) || pw.length < 10) return res.status(400).send(applyForm(req, 'Fyll i namn, en giltig e-postadress och ett lösenord på minst 10 tecken.'));
+  if (db.data.admins.some((a) => a.email.toLowerCase() === email)) return res.status(400).send(applyForm(req, 'Det finns redan ett konto eller en ansökan för den e-postadressen.'));
+  db.data.admins.push({ id: db.id(), email, name, message: why, hash: await bcrypt.hash(pw, 12), role: 'admin', status: 'pending', createdAt: new Date().toISOString() });
+  db.save();
+  for (const o of owners()) sendMail({ to: o.email, subject: `Ny ansökan om administratörskonto: ${name}`, text: `${name} (${email}) vill bli administratör.\n\n${why}\n\nGodkänn eller avslå under Inställningar → Administratörer:\n${baseUrl()}/admin#settings` });
+  res.send(views.simple(req.ctx, 'Tack för din ansökan', '<p>Huvudadministratören har fått din ansökan. När den är godkänd kan du logga in med din e-postadress och ditt lösenord.</p><p><a href="/admin">Till inloggningen</a></p>'));
+});
+
+function adminLogin(req, error) {
+  const none = !db.data.admins.some((a) => a.status === 'active');
+  return views.simple(req.ctx, 'Logga in', `
+    ${none ? '<div class="notice">Ingen administratör är konfigurerad ännu. Sätt miljövariablerna <code>ADMIN_EMAIL</code> och <code>ADMIN_PASSWORD</code> och starta om, eller kör <code>node scripts/create-admin.js</code>.</div>' : ''}
+    ${error ? `<div class="notice notice-error" role="alert">${views.esc(error)}</div>` : ''}
+    <form method="post" action="/admin/login" class="login-form">
+      <label class="field">E-post<input name="email" required autocomplete="username"></label>
+      <label class="field">Lösenord<input name="password" type="password" required autocomplete="current-password"></label>
+      <button class="btn" type="submit">Logga in</button>
+    </form>
+    <p class="muted small" style="margin-top:24px">Vill du hjälpa till som administratör? <a href="/admin/ansok">Ansök om ett konto</a> – huvudadministratören godkänner.</p>`);
+}
+function applyForm(req, error) {
+  return views.simple(req.ctx, 'Ansök om administratörskonto', `
+    <p>Din ansökan skickas till huvudadministratören, som godkänner eller avslår den.</p>
+    ${error ? `<div class="notice notice-error" role="alert">${views.esc(error)}</div>` : ''}
+    <form method="post" action="/admin/ansok" class="login-form">
+      <label class="field">Namn<input name="name" required maxlength="120" autocomplete="name"></label>
+      <label class="field">E-post<input name="email" type="email" required maxlength="160" autocomplete="email"></label>
+      <label class="field">Välj lösenord (minst 10 tecken)<input name="password" type="password" required minlength="10" autocomplete="new-password"></label>
+      <label class="field">Vem är du och vad vill du hjälpa till med?<textarea name="message" rows="3" maxlength="1000"></textarea></label>
+      <button class="btn" type="submit">Skicka ansökan</button>
     </form>`);
 }
-function requireAdminPage(req, res, next) { if (!req.session.adminId) return res.redirect('/admin'); next(); }
+function currentAdmin(req) {
+  const u = req.session.adminId && db.data.admins.find((a) => a.id === req.session.adminId);
+  return u && u.status === 'active' ? u : null;
+}
+function requireAdminPage(req, res, next) { if (!currentAdmin(req)) return res.redirect('/admin'); next(); }
 function requireAdmin(req, res, next) {
-  if (!req.session.adminId || !db.data.admins.some((a) => a.id === req.session.adminId)) return res.status(401).json({ error: 'Inte inloggad' });
+  req.admin = currentAdmin(req);
+  if (!req.admin) return res.status(401).json({ error: 'Inte inloggad' });
   if (req.method !== 'GET' && req.get('X-Requested-With') !== 'admin') return res.status(403).json({ error: 'Ogiltig begäran' });
+  next();
+}
+function requireOwner(req, res, next) {
+  if (req.admin.role !== 'owner') return res.status(403).json({ error: 'Bara huvudadministratören kan göra detta.' });
   next();
 }
 
 // ---------- Admin-API ----------
 const api = express.Router();
 api.use(requireAdmin);
-const demoLocked = (req, res, next) => DEMO ? res.status(403).json({ error: 'Inte tillgängligt i testversionen.' }) : next();
-api.use(['/admins', '/test-mail'], demoLocked);
 
 api.get('/state', (req, res) => {
-  const d = db.data;
+  const d = db.data, isOwner = req.admin.role === 'owner';
   res.json({
-    me: d.admins.find((a) => a.id === req.session.adminId)?.username,
-    admins: d.admins.map(({ id, username }) => ({ id, username })),
+    me: { id: req.admin.id, email: req.admin.email, role: req.admin.role },
     demo: DEMO,
-    settings: { ...d.settings, smtp: { ...d.settings.smtp, pass: d.settings.smtp.pass ? '********' : '' } },
+    admins: d.admins.map(({ id, email, name, role, status, message, createdAt }) => ({ id, email, name, role, status, message: isOwner ? message : undefined, createdAt })),
+    settings: { ...d.settings, smtp: isOwner ? { ...d.settings.smtp, pass: d.settings.smtp.pass ? '********' : '' } : null },
     packages: d.packages, sections: d.sections, ads: d.ads, posts: d.posts, gallery: d.gallery, mailLog: d.mailLog.slice(0, 100),
     today: views.today(),
   });
 });
 
-const PAGES = ['home', 'annonsera', 'dagbok', 'galleri', 'nkc'];
+const PAGES = ['home', 'annonser', 'galleri', 'hosianna', 'nkc'];
 const ok = (res, extra = {}) => { db.save(); res.json({ ok: true, ...extra }); };
 const findOr404 = (list, id, res) => { const x = list.find((i) => i.id === id); if (!x) res.status(404).json({ error: 'Hittades inte' }); return x; };
+const orgOf = (v) => (v === 'nkc' ? 'nkc' : 'hosianna');
 
 // Texter
+function applySection(x, b) {
+  x.heading = str(b.heading, 200); x.body = str(b.body, 20000);
+  x.heading_en = str(b.heading_en, 200); x.body_en = str(b.body_en, 20000);
+  if (b.order !== undefined) x.order = Number(b.order) || 0;
+}
 api.post('/sections', upload.single('image'), async (req, res) => {
   const b = req.body; if (!PAGES.includes(b.page)) return res.status(400).json({ error: 'Okänd sida' });
   const max = Math.max(0, ...db.data.sections.filter((s) => s.page === b.page).map((s) => s.order));
-  const x = { id: db.id(), page: b.page, heading: str(b.heading, 200), body: str(b.body, 20000), order: max + 1, image: await saveImage(req.file) };
+  const x = { id: db.id(), page: b.page, order: max + 1, image: await saveImage(req.file) };
+  applySection(x, b); x.order = max + 1;
   db.data.sections.push(x); ok(res, { item: x });
 });
 api.put('/sections/:id', upload.single('image'), async (req, res) => {
   const x = findOr404(db.data.sections, req.params.id, res); if (!x) return;
-  x.heading = str(req.body.heading, 200); x.body = str(req.body.body, 20000);
-  if (req.body.order !== undefined) x.order = Number(req.body.order) || 0;
+  if (req.body.orderOnly === '1') x.order = Number(req.body.order) || 0; else applySection(x, req.body);
   if (req.file) { removeImage(x.image); x.image = await saveImage(req.file); }
   if (req.body.removeImage === '1') { removeImage(x.image); x.image = null; }
   ok(res);
@@ -265,37 +340,30 @@ api.delete('/sections/:id', (req, res) => {
 });
 
 // Annonspaket
-api.post('/packages', (req, res) => {
-  const b = req.body;
-  const x = { id: db.id(), name: str(b.name, 80), months: Math.max(1, parseInt(b.months) || 1), price: Math.max(0, parseInt(b.price) || 0), description: str(b.description, 300), active: b.active !== false };
-  db.data.packages.push(x); ok(res, { item: x });
-});
-api.put('/packages/:id', (req, res) => {
-  const x = findOr404(db.data.packages, req.params.id, res); if (!x) return;
-  const b = req.body;
-  Object.assign(x, { name: str(b.name, 80), months: Math.max(1, parseInt(b.months) || 1), price: Math.max(0, parseInt(b.price) || 0), description: str(b.description, 300), active: !!b.active });
-  ok(res);
-});
+function applyPackage(x, b) {
+  Object.assign(x, { name: str(b.name, 80), name_en: str(b.name_en, 80), months: Math.max(1, parseInt(b.months) || 1), price: Math.max(0, parseInt(b.price) || 0),
+    description: str(b.description, 300), description_en: str(b.description_en, 300), active: b.active === true || b.active === '1' });
+}
+api.post('/packages', (req, res) => { const x = { id: db.id() }; applyPackage(x, req.body); db.data.packages.push(x); ok(res, { item: x }); });
+api.put('/packages/:id', (req, res) => { const x = findOr404(db.data.packages, req.params.id, res); if (!x) return; applyPackage(x, req.body); ok(res); });
 api.delete('/packages/:id', (req, res) => { db.data.packages = db.data.packages.filter((p) => p.id !== req.params.id); ok(res); });
 
 // Annonser (skapa/redigera manuellt)
 function applyAd(x, b) {
   for (const k of ['company', 'contactName', 'email', 'phone', 'website', 'adText', 'orgNumber', 'invoiceAddress', 'invoiceRef', 'note', 'packageName']) if (b[k] !== undefined) x[k] = str(b[k], k === 'note' || k === 'invoiceAddress' ? 1000 : 200);
+  if (b.org) x.org = orgOf(b.org);
   if (b.payment) x.payment = b.payment === 'faktura' ? 'faktura' : 'swish';
   if (b.price !== undefined) x.price = Math.max(0, parseInt(b.price) || 0);
   if (isDate(b.startDate)) x.startDate = b.startDate;
   if (isDate(b.endDate)) x.endDate = b.endDate;
-  else if (b.months && x.startDate) x.endDate = addMonths(x.startDate, b.months);
   if (b.paid !== undefined) x.paid = b.paid === true || b.paid === 'true' || b.paid === '1';
   if (['ny', 'aktiv', 'utgången', 'avböjd'].includes(b.status)) x.status = b.status;
-  if (x.endDate <= x.startDate) return 'Slutdatum måste vara efter startdatum.';
+  if (!x.endDate || x.endDate <= x.startDate) return 'Slutdatum måste vara efter startdatum.';
   if (x.status === 'aktiv' && x.endDate <= views.today()) x.status = 'utgången';
   return null;
 }
 api.post('/ads', upload.single('logo'), async (req, res) => {
-  const orderNo = db.data.ads.reduce((m, a) => Math.max(m, a.orderNo || 1000), 1000) + 1;
-  const x = { id: db.id(), orderNo, company: '', contactName: '', email: '', phone: '', website: '', adText: '', payment: 'faktura', orgNumber: '', invoiceAddress: '', invoiceRef: '', packageName: 'Manuell', months: null, price: 0, startDate: views.today(), endDate: null, status: 'aktiv', paid: true, renewToken: crypto.randomBytes(16).toString('hex'), renewalOf: null, reminderSentAt: null, createdAt: new Date().toISOString(), note: '', logo: null };
-  if (!req.body.endDate && !req.body.months) return res.status(400).json({ error: 'Ange slutdatum eller antal månader.' });
+  const x = { id: db.id(), orderNo: nextOrderNo(), org: 'hosianna', company: '', contactName: '', email: '', phone: '', website: '', adText: '', payment: 'faktura', orgNumber: '', invoiceAddress: '', invoiceRef: '', packageName: 'Manuell', months: null, price: 0, startDate: views.today(), endDate: null, status: 'aktiv', paid: true, lang: 'sv', renewToken: crypto.randomBytes(16).toString('hex'), renewalOf: null, reminderSentAt: null, createdAt: new Date().toISOString(), note: '', logo: null };
   const err = applyAd(x, req.body); if (err) return res.status(400).json({ error: err });
   if (!x.company) return res.status(400).json({ error: 'Ange företagsnamn.' });
   if (req.file) x.logo = await saveImage(req.file, { logo: true });
@@ -304,11 +372,10 @@ api.post('/ads', upload.single('logo'), async (req, res) => {
 });
 api.put('/ads/:id', upload.single('logo'), async (req, res) => {
   const x = findOr404(db.data.ads, req.params.id, res); if (!x) return;
-  const before = { endDate: x.endDate };
   const copy = { ...x };
   const err = applyAd(copy, req.body); if (err) return res.status(400).json({ error: err });
+  if (copy.endDate !== x.endDate) copy.reminderSentAt = null; // ny period -> ny påminnelse
   Object.assign(x, copy);
-  if (x.endDate !== before.endDate) x.reminderSentAt = null; // ny period -> ny påminnelse
   if (req.file) { removeImage(x.logo); x.logo = await saveImage(req.file, { logo: true }); }
   if (req.body.removeLogo === '1') { removeImage(x.logo); x.logo = null; }
   ok(res);
@@ -321,20 +388,18 @@ api.delete('/ads/:id', (req, res) => {
 });
 api.post('/ads/:id/remind', async (req, res) => {
   const x = findOr404(db.data.ads, req.params.id, res); if (!x) return;
+  if (!x.email) return res.status(400).json({ error: 'Annonsen saknar e-postadress.' });
   const r = await sendReminder(x); ok(res, { status: r.status });
-});
-api.get('/ads/:id/swish-qr', async (req, res) => {
-  const x = db.data.ads.find((a) => a.id === req.params.id); if (!x) return res.status(404).end();
-  res.json({ dataUrl: await QRCode.toDataURL(swishPayload(x), { margin: 1, width: 300 }) });
 });
 
 // Dagbok
 async function applyPost(x, req) {
   const b = req.body;
   x.title = str(b.title, 200); x.body = str(b.body, 50000);
+  x.title_en = str(b.title_en, 200); x.body_en = str(b.body_en, 50000);
   x.date = isDate(b.date) ? b.date : x.date || views.today();
   x.published = b.published === '1' || b.published === 'true';
-  x.org = b.org === 'nkc' ? 'nkc' : 'hosianna';
+  x.org = orgOf(b.org);
   if (req.file) { removeImage(x.image); x.image = await saveImage(req.file); }
   if (b.removeImage === '1') { removeImage(x.image); x.image = null; }
 }
@@ -357,8 +422,9 @@ const galleryUpload = upload.fields([{ name: 'before', maxCount: 1 }, { name: 'a
 async function applyGallery(x, req) {
   const b = req.body, f = req.files || {};
   x.title = str(b.title, 200); x.caption = str(b.caption, 500);
+  x.title_en = str(b.title_en, 200); x.caption_en = str(b.caption_en, 500);
   x.date = isDate(b.date) ? b.date : x.date || views.today();
-  x.org = b.org === 'nkc' ? 'nkc' : 'hosianna';
+  x.org = orgOf(b.org);
   for (const k of ['before', 'after']) {
     if (f[k]?.[0]) { removeImage(x[k]); x[k] = await saveImage(f[k][0]); }
     if (b['remove_' + k] === '1') { removeImage(x[k]); x[k] = null; }
@@ -379,12 +445,16 @@ api.delete('/gallery/:id', (req, res) => {
   removeImage(x.before); removeImage(x.after); db.data.gallery = db.data.gallery.filter((g) => g !== x); ok(res);
 });
 
-// Inställningar
-api.put('/settings', (req, res) => {
+// Inställningar (bara huvudadministratören – här finns Swishnummer och e-postserver)
+api.put('/settings', requireOwner, (req, res) => {
   const b = req.body, s = db.data.settings;
-  for (const k of ['siteName', 'tagline', 'swishNumber', 'swishPayee', 'orgNumber', 'contactEmail', 'contactPhone', 'postalAddress', 'baseUrl', 'facebookUrl', 'instagramUrl']) if (b[k] !== undefined) s[k] = str(b[k], 300);
+  for (const k of ['siteName', 'siteName_en', 'tagline', 'tagline_en', 'baseUrl', 'notifyEmail']) if (b[k] !== undefined) s[k] = str(b[k], 300);
   if (b.invoiceDueDays !== undefined) s.invoiceDueDays = Math.max(0, parseInt(b.invoiceDueDays) || 30);
   if (b.reminderDaysBefore !== undefined) s.reminderDaysBefore = Math.max(1, parseInt(b.reminderDaysBefore) || 7);
+  if (b.slideSeconds !== undefined) s.slideSeconds = Math.min(30, Math.max(2, parseInt(b.slideSeconds) || 5));
+  for (const k of db.ORGS) if (b.orgs?.[k]) {
+    for (const f of ['name', 'website', 'email', 'phone', 'address', 'orgNumber', 'swish', 'bankgiro', 'facebook', 'instagram']) if (b.orgs[k][f] !== undefined) s.orgs[k][f] = str(b.orgs[k][f], 300);
+  }
   if (b.smtp && !DEMO) {
     s.smtp.host = str(b.smtp.host, 200); s.smtp.port = parseInt(b.smtp.port) || 587; s.smtp.secure = !!b.smtp.secure;
     s.smtp.user = str(b.smtp.user, 200); s.smtp.from = str(b.smtp.from, 200);
@@ -392,28 +462,34 @@ api.put('/settings', (req, res) => {
   }
   ok(res);
 });
-api.post('/test-mail', async (req, res) => {
-  const to = str(req.body.to, 160) || db.data.settings.contactEmail;
-  const r = await sendMail({ to, subject: 'Testmejl från webbplatsen', text: 'Det här är ett testmejl. E-postinställningarna fungerar!' });
+api.post('/test-mail', requireOwner, async (req, res) => {
+  if (DEMO) return res.status(403).json({ error: 'Inte tillgängligt i testversionen.' });
+  const r = await sendMail({ to: req.admin.email, subject: 'Testmejl från webbplatsen', text: 'Det här är ett testmejl. E-postinställningarna fungerar!' });
   res.json({ ok: r.status === 'skickat', status: r.status });
 });
 
-// Administratörer
-api.post('/admins', async (req, res) => {
-  const username = str(req.body.username, 80), pw = String(req.body.password || '');
-  if (!username || pw.length < 10) return res.status(400).json({ error: 'Användarnamn och lösenord (minst 10 tecken) krävs.' });
-  if (db.data.admins.some((a) => a.username.toLowerCase() === username.toLowerCase())) return res.status(400).json({ error: 'Användarnamnet finns redan.' });
-  db.data.admins.push({ id: db.id(), username, hash: await bcrypt.hash(pw, 12) }); ok(res);
+// Administratörer: bara huvudadministratören lägger till, godkänner och tar bort.
+api.post('/admins', requireOwner, async (req, res) => {
+  const email = str(req.body.email, 160).toLowerCase(), name = str(req.body.name, 120), pw = String(req.body.password || '');
+  if (!isEmail(email) || pw.length < 10) return res.status(400).json({ error: 'Ange en giltig e-postadress och ett lösenord på minst 10 tecken.' });
+  if (db.data.admins.some((a) => a.email.toLowerCase() === email)) return res.status(400).json({ error: 'E-postadressen finns redan.' });
+  db.data.admins.push({ id: db.id(), email, name, hash: await bcrypt.hash(pw, 12), role: 'admin', status: 'active', createdAt: new Date().toISOString() });
+  ok(res);
+});
+api.post('/admins/:id/approve', requireOwner, (req, res) => {
+  const x = findOr404(db.data.admins, req.params.id, res); if (!x) return;
+  x.status = 'active'; ok(res);
+  sendMail({ to: x.email, subject: 'Ditt administratörskonto är godkänt', text: `Hej ${x.name}!\n\nDu kan nu logga in på ${baseUrl()}/admin med din e-postadress och det lösenord du valde.` });
+});
+api.delete('/admins/:id', requireOwner, (req, res) => {
+  if (req.params.id === req.admin.id) return res.status(400).json({ error: 'Du kan inte ta bort dig själv.' });
+  db.data.admins = db.data.admins.filter((a) => a.id !== req.params.id); ok(res);
 });
 api.put('/admins/me/password', async (req, res) => {
-  const me = db.data.admins.find((a) => a.id === req.session.adminId);
-  if (!(await bcrypt.compare(String(req.body.current || ''), me.hash))) return res.status(400).json({ error: 'Nuvarande lösenord stämmer inte.' });
+  if (DEMO && req.admin.role !== 'owner') return res.status(403).json({ error: 'Inte tillgängligt i testversionen.' });
+  if (!(await bcrypt.compare(String(req.body.current || ''), req.admin.hash))) return res.status(400).json({ error: 'Nuvarande lösenord stämmer inte.' });
   if (String(req.body.password || '').length < 10) return res.status(400).json({ error: 'Nytt lösenord måste vara minst 10 tecken.' });
-  me.hash = await bcrypt.hash(String(req.body.password), 12); ok(res);
-});
-api.delete('/admins/:id', (req, res) => {
-  if (req.params.id === req.session.adminId) return res.status(400).json({ error: 'Du kan inte ta bort dig själv.' });
-  db.data.admins = db.data.admins.filter((a) => a.id !== req.params.id); ok(res);
+  req.admin.hash = await bcrypt.hash(String(req.body.password), 12); ok(res);
 });
 
 app.use('/api/admin', api);
@@ -421,8 +497,12 @@ app.use('/api/admin', api);
 app.use((err, req, res, next) => {
   console.error(err);
   if (req.path.startsWith('/api/')) return res.status(err.status || 500).json({ error: err.code === 'LIMIT_FILE_SIZE' ? 'Bilden är för stor (max 20 MB).' : 'Något gick fel.' });
-  res.status(500).send(views.simple('Något gick fel', '<p>Försök igen om en stund.</p>'));
+  res.status(500).send(views.simple(req.ctx || { lang: 'sv', path: '/' }, 'Något gick fel', '<p>Försök igen om en stund.</p>'));
 });
-app.use((req, res) => res.status(404).send(views.notFound()));
+app.use((req, res) => res.status(404).send(views.notFound(req.ctx)));
 
-seedDemo().catch(console.error).finally(() => app.listen(PORT, () => console.log(`Hosiannaskolan körs på http://localhost:${PORT}`)));
+(async () => {
+  await bootstrapOwner();
+  await seedDemo();
+  app.listen(PORT, () => console.log(`Webbplatsen körs på http://localhost:${PORT}`));
+})().catch((e) => { console.error(e); process.exit(1); });

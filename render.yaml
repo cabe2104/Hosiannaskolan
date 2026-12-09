@@ -1,5 +1,7 @@
 # Render Blueprint: skapar en gratis testversion av webbplatsen.
 # Gratisnivån har ingen beständig disk – demodatan återställs vid varje omstart.
+# ADMIN_EMAIL och ADMIN_PASSWORD fylls i i Render när tjänsten skapas (de sparas
+# inte i koden). Det kontot blir huvudadministratör och godkänner andra.
 services:
   - type: web
     name: hosiannaskolan-demo
@@ -12,3 +14,7 @@ services:
         value: "1"
       - key: NODE_ENV
         value: production
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false

@@ -75,3 +75,8 @@ dialog::backdrop { background: rgba(29,28,26,.45); }
 .stat { background: var(--white); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 18px; }
 .stat span { display: block; font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
 .stat strong { font-family: var(--serif); font-size: 1.9rem; }
+details.en-fields { border: 1px dashed var(--line); border-radius: 8px; padding: 10px 14px; margin-bottom: 16px; }
+details.en-fields summary { cursor: pointer; font-size: .88rem; font-weight: 600; color: var(--leaf); }
+details.en-fields[open] summary { margin-bottom: 12px; }
+.panel h3 { font-family: var(--sans); font-size: .8rem; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); }
+.tag { display: inline-block; border-radius: 4px; }
