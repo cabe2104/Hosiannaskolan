@@ -202,17 +202,31 @@ async function checkAds() {
   }
   if (changed) db.save();
 }
+// Påminnelsemejlet byggs från mallen under Admin → Utskick. {fält} byts mot annonsens uppgifter.
+function reminderVars(ad) {
+  const en = ad.lang === 'en', lang = en ? 'en' : 'sv', o = org(ad.org);
+  const pkg = db.data.packages.find((p) => p.id === ad.packageId);
+  const renewPrice = pkg && pkg.active !== false ? pkg.price : ad.price;
+  const daysLeft = ad.endDate ? Math.max(0, Math.round((new Date(ad.endDate + 'T00:00:00Z') - new Date(views.today() + 'T00:00:00Z')) / 864e5)) : '';
+  return {
+    kontaktperson: ad.contactName || ad.company || '', företag: ad.company || '', organisation: o.name,
+    slutdatum: ad.endDate ? fmtDate(lang, ad.endDate) : '', startdatum: ad.startDate ? fmtDate(lang, ad.startDate) : '', dagar_kvar: daysLeft,
+    paket: pkg ? (en && pkg.name_en ? pkg.name_en : pkg.name) : ad.packageName || '',
+    pris: views.kr(ad.price || 0, lang), förnyelsepris: views.kr(renewPrice || 0, lang),
+    prisalternativ: db.data.packages.filter((p) => p.active !== false).map((p) => `– ${en && p.name_en ? p.name_en : p.name}: ${views.kr(p.price, lang)}`).join('\n'),
+    förnyelselänk: `${baseUrl()}/annonser?forlang=${ad.renewToken}${en ? '&lang=en' : ''}`,
+    ordernummer: ad.orderNo || '', webbplats: baseUrl(),
+  };
+}
+const fillTpl = (tpl, vars) => String(tpl || '').replace(/\{([\wåäöÅÄÖ_]+)\}/g, (m, k) => (vars[k] !== undefined ? String(vars[k]) : m));
+function reminderMail(ad, tpl = db.data.mailTemplates.reminder) {
+  const en = ad.lang === 'en', vars = reminderVars(ad);
+  const subject = (en && tpl.subject_en) || tpl.subject, body = (en && tpl.body_en) || tpl.body;
+  return { subject: fillTpl(subject, vars), text: fillTpl(body, vars) };
+}
 async function sendReminder(ad) {
   ad.reminderSentAt = new Date().toISOString();
-  const o = org(ad.org), en = ad.lang === 'en';
-  const link = `${baseUrl()}/annonser?forlang=${ad.renewToken}${en ? '&lang=en' : ''}`;
-  return sendMail({
-    to: ad.email,
-    subject: en ? `Your ad expires on ${fmtDate('en', ad.endDate)}` : `Er annons går ut ${fmtDate('sv', ad.endDate)}`,
-    text: en
-      ? `Hello ${ad.contactName},\n\nThank you for ${ad.company}'s support for the rebuilding of ${o.name}.\n\nYour ad expires on ${fmtDate('en', ad.endDate)}. Would you like to extend it? Choose a new period here – your details are already filled in:\n${link}\n\nIf you do not want to extend, you do not need to do anything; the ad is removed automatically.\n\nKind regards\n${o.name}`
-      : `Hej ${ad.contactName}!\n\nTack för att ${ad.company} har stöttat återuppbyggnaden av ${o.name}.\n\nEr annons går ut ${fmtDate('sv', ad.endDate)}. Vill ni förlänga? Välj en ny period här – uppgifterna är redan ifyllda:\n${link}\n\nVill ni inte förlänga behöver ni inte göra något; annonsen tas bort automatiskt.\n\nVarma hälsningar\n${o.name}`,
-  });
+  return sendMail({ to: ad.email, ...reminderMail(ad) });
 }
 setInterval(() => checkAds().catch(console.error), 60 * 60 * 1000);
 setTimeout(() => checkAds().catch(console.error), 3000);
@@ -321,7 +335,7 @@ api.get('/state', (req, res) => {
     demo: DEMO,
     admins: d.admins.map(({ id, email, name, role, status, message, createdAt }) => ({ id, email, name, role, status, message: isOwner ? message : undefined, createdAt })),
     settings: { ...d.settings, smtp: isOwner ? { ...d.settings.smtp, pass: d.settings.smtp.pass ? '********' : '' } : null },
-    heroSlides: d.heroSlides, homeMedia: d.homeMedia, packages: d.packages, sections: d.sections, ads: d.ads, posts: d.posts, gallery: d.gallery, mailLog: d.mailLog.slice(0, 100),
+    heroSlides: d.heroSlides, homeMedia: d.homeMedia, mailTemplates: d.mailTemplates, packages: d.packages, sections: d.sections, ads: d.ads, posts: d.posts, gallery: d.gallery, mailLog: d.mailLog.slice(0, 100),
     today: views.today(),
   });
 });
@@ -407,6 +421,31 @@ api.post('/ads/:id/remind', async (req, res) => {
   const x = findOr404(db.data.ads, req.params.id, res); if (!x) return;
   if (!x.email) return res.status(400).json({ error: 'Annonsen saknar e-postadress.' });
   const r = await sendReminder(x); ok(res, { status: r.status });
+});
+
+// Mejlmall för påminnelsen: spara, återställ, förhandsgranska och testa
+const cleanTpl = (b) => ({ subject: str(b.subject, 200), body: str(b.body, 5000), subject_en: str(b.subject_en, 200), body_en: str(b.body_en, 5000) });
+// Exempelannons när det inte finns någon riktig att förhandsgranska med.
+const sampleAd = (lang = 'sv') => {
+  const p = db.data.packages.find((x) => x.active !== false) || { id: null, name: '1 månad', price: 300 };
+  return { org: 'hosianna', lang, company: 'Exempelföretaget AB', contactName: 'Anna Andersson', email: '', packageId: p.id, packageName: p.name, price: p.price, orderNo: 1234, renewToken: 'exempel', startDate: views.today(), endDate: new Date(Date.now() + (Number(db.data.settings.reminderDaysBefore) || 7) * 864e5).toISOString().slice(0, 10) };
+};
+api.put('/mail-template', (req, res) => {
+  const t = cleanTpl(req.body);
+  if (!t.subject || !t.body) return res.status(400).json({ error: 'Ämne och text på svenska måste fyllas i.' });
+  db.data.mailTemplates.reminder = t; ok(res);
+});
+api.post('/mail-template/reset', (req, res) => { db.data.mailTemplates.reminder = db.seedMailTemplates().reminder; ok(res); });
+api.post('/mail-template/preview', (req, res) => {
+  const ad = db.data.ads.find((a) => a.id === req.body.adId) || sampleAd(req.body.lang === 'en' ? 'en' : 'sv');
+  const tpl = cleanTpl(req.body);
+  res.json({ to: ad.email || '(exempel)', ...reminderMail({ ...ad, lang: req.body.lang === 'en' ? 'en' : ad.lang }, tpl.subject ? tpl : db.data.mailTemplates.reminder) });
+});
+api.post('/mail-template/test', async (req, res) => {
+  const ad = db.data.ads.find((a) => a.id === req.body.adId) || sampleAd(req.body.lang === 'en' ? 'en' : 'sv');
+  const m = reminderMail({ ...ad, lang: req.body.lang === 'en' ? 'en' : ad.lang });
+  const r = await sendMail({ to: req.admin.email, subject: '[Test] ' + m.subject, text: m.text });
+  res.json({ ok: true, status: r.status, to: req.admin.email });
 });
 
 // Dagbok

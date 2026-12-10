@@ -413,14 +413,90 @@ function packageForm(p) {
 }
 
 // ---------- Utskick ----------
+const TPL_FIELDS = [
+  ['kontaktperson', 'Kontaktpersonens namn'], ['företag', 'Företagets namn'], ['organisation', 'Hosiannaskolan eller NKC'],
+  ['slutdatum', 'När annonsen går ut'], ['dagar_kvar', 'Antal dagar kvar'], ['paket', 'Nuvarande period, t.ex. 2 månader'],
+  ['pris', 'Vad de betalade senast'], ['förnyelsepris', 'Pris för att förnya samma period'], ['prisalternativ', 'Lista med alla perioder och priser'],
+  ['förnyelselänk', 'Länk till förlängning med uppgifterna ifyllda'], ['ordernummer', 'Ordernummer'], ['webbplats', 'Webbplatsens adress'],
+];
 function renderMail() {
+  const tpl = S.mailTemplates.reminder;
+  const smtpOk = S.settings.smtp ? !!(S.settings.smtp.host && S.settings.smtp.from) : null;
+  const status = S.demo
+    ? '<div class="notice">Det här är testversionen: inga mejl skickas på riktigt. De hamnar bara i listan längst ned, så att du kan se exakt vad som skulle ha skickats.</div>'
+    : smtpOk === false
+      ? `<div class="notice"><strong>Mejl skickas inte ännu.</strong> E-postserver (SMTP) är inte inställd. ${isOwner() ? 'Fyll i den under <a href="#settings">Inställningar</a>.' : 'Be huvudadministratören fylla i den under Inställningar.'} Fram till dess sparas mejlen bara i listan nedan.</div>`
+      : '';
+  const ads = [...S.ads].sort((a, b) => (b.endDate || '').localeCompare(a.endDate || ''));
   $('#view').innerHTML = `<div class="toolbar"><h1>Utskick</h1></div>
+    ${status}
+    <div class="panel"><h2>Påminnelse om förlängning</h2>
+      <p class="help">Skickas automatiskt ${esc(S.settings.reminderDaysBefore)} dagar innan en annons går ut (antalet dagar ändras under Inställningar), och när du klickar <em>Påminn</em> på en annons. Ord inom klammerparentes, som <code>{företag}</code>, byts mot uppgifterna för varje annons.</p>
+      <form id="tpl-form">
+        <label class="field">Ämnesrad<input name="subject" value="${esc(tpl.subject)}" required></label>
+        <label class="field">Text<textarea name="body" rows="16" required>${esc(tpl.body)}</textarea></label>
+        <details class="en-fields"><summary>Engelska (skickas till dem som beställde på engelska)</summary>
+          <label class="field">Subject<input name="subject_en" value="${esc(tpl.subject_en)}"></label>
+          <label class="field">Text<textarea name="body_en" rows="16">${esc(tpl.body_en)}</textarea></label>
+        </details>
+        <div class="tpl-fields"><strong>Fält du kan använda</strong> <span class="muted">(klicka för att lägga in där markören står)</span>
+          <div>${TPL_FIELDS.map(([k, l]) => `<button type="button" class="chip" data-insert="{${k}}" title="${esc(l)}">{${k}}</button>`).join('')}</div>
+          <dl class="tpl-legend">${TPL_FIELDS.map(([k, l]) => `<dt>{${k}}</dt><dd>${esc(l)}</dd>`).join('')}</dl>
+        </div>
+        <div class="tpl-actions">
+          <button class="btn btn-sm" type="submit">Spara mallen</button>
+          <button class="btn btn-ghost btn-sm" type="button" id="tpl-reset">Återställ standardtexten</button>
+        </div>
+      </form>
+      <h3>Förhandsgranska</h3>
+      <div class="tpl-preview-bar">
+        <label class="field">Annons<select id="tpl-ad"><option value="">Exempelföretaget AB (påhittat exempel)</option>${ads.map((a) => `<option value="${a.id}">${esc(a.company)} – går ut ${esc(a.endDate || '?')}</option>`).join('')}</select></label>
+        <label class="field">Språk<select id="tpl-lang"><option value="sv">Svenska</option><option value="en">Engelska</option></select></label>
+        <button class="btn btn-ghost btn-sm" type="button" id="tpl-test">Skicka test till mig</button>
+      </div>
+      <div class="mail-preview"><div class="mail-subject" id="pv-subject"></div><pre class="mail-text" id="pv-text"></pre></div>
+    </div>
+    <h2>Skickade mejl</h2>
     <p class="help">Alla mejl webbplatsen skickat: orderbekräftelser, aviseringar och påminnelser om förlängning.</p>
     <div class="table-wrap">${S.mailLog.length ? `<table><thead><tr><th>Tid</th><th>Till</th><th>Ämne</th><th>Status</th></tr></thead><tbody>
     ${S.mailLog.map((m) => `<tr><td class="num">${new Date(m.at).toLocaleString('sv-SE')}</td><td>${esc(m.to)}</td>
       <td><details><summary>${esc(m.subject)}</summary><div class="mail-text">${esc(m.text)}</div></details></td>
       <td><span class="pill ${m.status === 'skickat' ? 'aktiv' : 'unpaid'}">${esc(m.status)}</span></td></tr>`).join('')}
     </tbody></table>` : '<p class="empty">Inga utskick ännu.</p>'}</div>`;
+  bindTemplate();
+}
+function bindTemplate() {
+  const form = $('#tpl-form');
+  let lastField = form.elements.body;
+  form.querySelectorAll('input, textarea').forEach((el) => el.addEventListener('focus', () => (lastField = el)));
+  const data = () => ({ subject: form.elements.subject.value, body: form.elements.body.value, subject_en: form.elements.subject_en.value, body_en: form.elements.body_en.value });
+  let t = null;
+  const preview = async () => {
+    try {
+      const r = await api('POST', '/mail-template/preview', { ...data(), adId: $('#tpl-ad').value, lang: $('#tpl-lang').value });
+      $('#pv-subject').textContent = 'Ämne: ' + r.subject + (r.to ? '   ·   Till: ' + r.to : '');
+      $('#pv-text').textContent = r.text;
+    } catch (e) { $('#pv-text').textContent = e.message; }
+  };
+  const later = () => { clearTimeout(t); t = setTimeout(preview, 300); };
+  form.addEventListener('input', later);
+  $('#tpl-ad').onchange = preview; $('#tpl-lang').onchange = () => { if ($('#tpl-lang').value === 'en') form.querySelector('details').open = true; preview(); };
+  form.querySelectorAll('[data-insert]').forEach((b) => (b.onclick = () => {
+    const el = lastField, v = b.dataset.insert, s = el.selectionStart ?? el.value.length, e = el.selectionEnd ?? s;
+    el.value = el.value.slice(0, s) + v + el.value.slice(e);
+    el.focus(); el.selectionStart = el.selectionEnd = s + v.length; later();
+  }));
+  form.onsubmit = async (e) => { e.preventDefault(); try { await api('PUT', '/mail-template', data()); toast('Mallen är sparad'); await load(); } catch (err) { alert(err.message); } };
+  $('#tpl-reset').onclick = async () => { if (!confirm('Ersätta mallen med standardtexten? Dina ändringar i mallen försvinner.')) return; await api('POST', '/mail-template/reset', {}); toast('Standardtexten är återställd'); await load(); };
+  $('#tpl-test').onclick = async () => {
+    try {
+      if (form.querySelector(':invalid')) return alert('Fyll i ämne och text först.');
+      await api('PUT', '/mail-template', data());
+      const r = await api('POST', '/mail-template/test', { adId: $('#tpl-ad').value, lang: $('#tpl-lang').value });
+      toast(`Testmejl till ${r.to}: ${r.status}`); await load();
+    } catch (err) { alert(err.message); }
+  };
+  preview();
 }
 
 // ---------- Organisationer, användare och inställningar ----------
