@@ -1,0 +1,38 @@
+# Laddar upp PHP-versionen (mappen php/) till webbhotellet via FTP.
+# Körs bara när någon klickar "Run workflow" under fliken Actions i GitHub.
+# Kräver tre hemligheter under Settings → Secrets and variables → Actions:
+#   FTP_SERVER     t.ex. ftp.hosiannaskolan.se (från Websupports kontrollpanel)
+#   FTP_USERNAME   FTP-användaren
+#   FTP_PASSWORD   FTP-lösenordet
+#   FTP_DIR        (valfri) mappen för webbplatsen på servern, t.ex. web/ – annars roten
+# Data, uppladdade bilder och config.php på webbhotellet rörs aldrig.
+name: Publicera till webbhotellet
+
+on:
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ladda upp via FTP
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ftps
+          local-dir: ./php/
+          server-dir: ${{ secrets.FTP_DIR || './' }}
+          exclude: |
+            **/.git*
+            **/.git*/**
+            data/**
+            uploads/*.jpg
+            uploads/*.png
+            uploads/*.mp4
+            uploads/*.webm
+            uploads/*.mov
+            config.php
+            dev-router.php

@@ -1,0 +1,91 @@
+<?php
+// E-post via SMTP (uppgifterna fylls i under Admin → Inställningar).
+// Om SMTP inte är inställt sparas mejlet bara i utskicksloggen (Admin → Utskick),
+// så att inget försvinner tyst.
+
+declare(strict_types=1);
+
+function send_mail(string $to, string $subject, string $text): array
+{
+    $s = DB::$d['settings'];
+    $smtp = $s['smtp'];
+    $entry = ['id' => id(), 'to' => $to, 'subject' => $subject, 'text' => $text, 'at' => now_iso(), 'status' => 'ej skickat (SMTP saknas)'];
+    if (!empty($smtp['host']) && !empty($smtp['from'])) {
+        try {
+            smtp_send($smtp, (string) $s['siteName'], $to, $subject, $text);
+            $entry['status'] = 'skickat';
+        } catch (Throwable $e) {
+            $entry['status'] = 'fel: ' . $e->getMessage();
+        }
+    }
+    DB::upgrade();
+    array_unshift(DB::$d['mailLog'], $entry);
+    DB::$d['mailLog'] = array_slice(DB::$d['mailLog'], 0, 300);
+    DB::save();
+    return $entry;
+}
+
+function smtp_send(array $cfg, string $fromName, string $to, string $subject, string $text): void
+{
+    $clean = fn($s) => str_replace(["\r", "\n"], '', (string) $s);
+    $to = $clean($to); $from = $clean($cfg['from']);
+    if (!is_email($to)) throw new RuntimeException('ogiltig mottagare');
+    $host = $clean($cfg['host']);
+    $port = (int) ($cfg['port'] ?: 587);
+    $ssl = !empty($cfg['secure']) || $port === 465;
+
+    $ctx = stream_context_create(['ssl' => ['verify_peer' => true, 'verify_peer_name' => true, 'SNI_enabled' => true, 'peer_name' => $host]]);
+    $fp = @stream_socket_client(($ssl ? 'ssl://' : 'tcp://') . $host . ':' . $port, $errno, $errstr, 15, STREAM_CLIENT_CONNECT, $ctx);
+    if (!$fp) throw new RuntimeException("kunde inte ansluta till $host:$port ($errstr)");
+    stream_set_timeout($fp, 30);
+
+    $read = function () use ($fp): string {
+        $out = '';
+        while (($line = fgets($fp, 1024)) !== false) {
+            $out .= $line;
+            if (strlen($line) < 4 || $line[3] === ' ') break;
+        }
+        return $out;
+    };
+    $cmd = function (?string $c, array $ok) use ($fp, $read): string {
+        if ($c !== null) fwrite($fp, $c . "\r\n");
+        $r = $read();
+        if (!in_array((int) substr($r, 0, 3), $ok, true)) throw new RuntimeException(trim($r) !== '' ? trim(preg_replace('/\s+/', ' ', $r)) : 'inget svar från e-postservern');
+        return $r;
+    };
+
+    try {
+        $cmd(null, [220]);
+        $helo = preg_replace('/[^\w.-]/', '', explode('@', $from)[1] ?? 'localhost') ?: 'localhost';
+        $ehlo = $cmd("EHLO $helo", [250]);
+        if (!$ssl && stripos($ehlo, 'STARTTLS') !== false) {
+            $cmd('STARTTLS', [220]);
+            if (!stream_socket_enable_crypto($fp, true, STREAM_CRYPTO_METHOD_TLSv1_2_CLIENT | STREAM_CRYPTO_METHOD_TLSv1_3_CLIENT)) throw new RuntimeException('kunde inte starta kryptering (STARTTLS)');
+            $cmd("EHLO $helo", [250]);
+        }
+        if (!empty($cfg['user'])) {
+            $cmd('AUTH LOGIN', [334]);
+            $cmd(base64_encode((string) $cfg['user']), [334]);
+            $cmd(base64_encode((string) $cfg['pass']), [235]);
+        }
+        $cmd("MAIL FROM:<$from>", [250]);
+        $cmd("RCPT TO:<$to>", [250, 251]);
+        $cmd('DATA', [354]);
+        $body = preg_replace("/\r\n|\r|\n/", "\r\n", $text);
+        $headers = [
+            'Date: ' . date('r'),
+            'From: ' . mb_encode_mimeheader($fromName, 'UTF-8', 'B', "\r\n", 6) . " <$from>",
+            "To: <$to>",
+            'Subject: ' . mb_encode_mimeheader($clean($subject), 'UTF-8', 'B', "\r\n", 9),
+            'Message-ID: <' . id() . id() . '@' . $helo . '>',
+            'MIME-Version: 1.0',
+            'Content-Type: text/plain; charset=UTF-8',
+            'Content-Transfer-Encoding: base64',
+        ];
+        fwrite($fp, implode("\r\n", $headers) . "\r\n\r\n" . rtrim(chunk_split(base64_encode($body), 76, "\r\n")) . "\r\n");
+        $cmd('.', [250]);
+        try { $cmd('QUIT', [221]); } catch (Throwable) {}
+    } finally {
+        fclose($fp);
+    }
+}

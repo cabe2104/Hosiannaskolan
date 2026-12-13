@@ -1,0 +1,188 @@
+<?php
+// Grunden: inställningar, databasen (en JSON-fil), språk och hjälpfunktioner.
+
+declare(strict_types=1);
+date_default_timezone_set('Europe/Stockholm');
+mb_internal_encoding('UTF-8');
+
+define('ROOT', dirname(__DIR__));
+$CONFIG = array_merge(
+    ['admin_email' => '', 'admin_password' => '', 'data_dir' => ROOT . '/data', 'cron_key' => ''],
+    is_file(ROOT . '/config.php') ? (array) require ROOT . '/config.php' : []
+);
+define('DATA_DIR', rtrim($CONFIG['data_dir'], '/\\'));
+define('UPLOAD_DIR', ROOT . '/uploads');
+const ORGS = ['hosianna', 'nkc'];
+
+// Mapparna skapas vid första start. data/ får aldrig visas på webben.
+foreach ([DATA_DIR, DATA_DIR . '/sessions', UPLOAD_DIR] as $dir) if (!is_dir($dir)) mkdir($dir, 0775, true);
+if (!is_file(DATA_DIR . '/.htaccess')) file_put_contents(DATA_DIR . '/.htaccess', "Require all denied\nDeny from all\n");
+
+function id(): string { return bin2hex(random_bytes(8)); }
+function now_iso(): string { return gmdate('Y-m-d\TH:i:s.v\Z'); }
+function today(): string { return date('Y-m-d'); }
+
+// ---------- Databasen ----------
+// Allt innehåll ligger i data/db.json. En låsfil gör att två samtidiga
+// ändringar inte skriver över varandra.
+final class DB
+{
+    public static array $d = [];
+    private static $lock = null;
+    private static bool $write = false;
+    const FILE = DATA_DIR . '/db.json';
+
+    public static function open(bool $write): void
+    {
+        self::$lock = fopen(DATA_DIR . '/db.lock', 'c');
+        flock(self::$lock, $write ? LOCK_EX : LOCK_SH);
+        self::$write = $write;
+        self::load();
+    }
+    // Byt till skrivlås mitt i en läsning (t.ex. när påminnelser ska skickas).
+    public static function upgrade(): void
+    {
+        if (self::$write) return;
+        flock(self::$lock, LOCK_UN);
+        flock(self::$lock, LOCK_EX);
+        self::$write = true;
+        self::load();
+    }
+    private static function load(): void
+    {
+        if (is_file(self::FILE)) {
+            $d = json_decode((string) file_get_contents(self::FILE), true);
+            if (!is_array($d)) throw new RuntimeException('Databasfilen data/db.json kunde inte läsas.');
+            self::$d = migrate($d);
+        } else {
+            if (!self::$write) { self::upgrade(); return; }
+            self::$d = seed();
+            self::save();
+        }
+    }
+    public static function save(): void
+    {
+        // Ändringar måste göras efter upgrade(), annars kan de skriva över någon annans.
+        if (!self::$write) throw new LogicException('DB::save utan skrivlås');
+        $tmp = self::FILE . '.tmp';
+        file_put_contents($tmp, json_encode(self::$d, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+        rename($tmp, self::FILE);
+    }
+}
+
+function seed_data(): array
+{
+    static $s = null;
+    return $s ??= json_decode((string) file_get_contents(__DIR__ . '/seed.json'), true);
+}
+function seed_mail_templates(): array { return seed_data()['mailTemplates']; }
+
+function seed(): array
+{
+    $s = seed_data();
+    $s['settings']['baseUrl'] = '';
+    $d = [
+        'version' => 2,
+        'heroSlides' => array_map(fn($x) => ['id' => id()] + $x, $s['heroSlides']),
+        'homeMedia' => $s['homeMedia'],
+        'mailTemplates' => $s['mailTemplates'],
+        'admins' => [],
+        'settings' => $s['settings'],
+        'packages' => array_map(fn($x) => ['id' => id()] + $x, $s['packages']),
+        'sections' => [],
+        'ads' => [], 'posts' => [], 'gallery' => [], 'mailLog' => [],
+    ];
+    // Texter och dagboksinlägg hämtas från mappen innehall/ (redigeras i GitHub).
+    content_import($d);
+    return $d;
+}
+
+// Fyller i det som saknas i äldre databaser, t.ex. en db.json som flyttats från Node-versionen.
+function migrate(array $d): array
+{
+    $s = seed_data();
+    foreach (['heroSlides' => [], 'admins' => [], 'packages' => [], 'sections' => [], 'ads' => [], 'posts' => [], 'gallery' => [], 'mailLog' => []] as $k => $v) $d[$k] ??= $v;
+    $d['homeMedia'] ??= $s['homeMedia'];
+    $d['mailTemplates'] ??= $s['mailTemplates'];
+    $d['settings'] = array_merge($s['settings'], $d['settings'] ?? []);
+    $d['settings']['smtp'] = array_merge($s['settings']['smtp'], $d['settings']['smtp'] ?? []);
+    foreach (ORGS as $o) $d['settings']['orgs'][$o] = array_merge($s['settings']['orgs'][$o], $d['settings']['orgs'][$o] ?? []);
+    return $d;
+}
+
+// ---------- Språk ----------
+function i18n(): array
+{
+    static $s = null;
+    return $s ??= json_decode((string) file_get_contents(__DIR__ . '/i18n.json'), true);
+}
+function t(string $lang, string $key, array $vars = []): string
+{
+    $S = i18n();
+    $s = $S[$lang][$key] ?? $S['sv'][$key] ?? $key;
+    return preg_replace_callback('/\{(\w+)\}/', fn($m) => (string) ($vars[$m[1]] ?? ''), $s);
+}
+// Lokaliserat fält: heading_en om engelska och ifyllt, annars heading.
+function L(string $lang, ?array $o, string $f): string
+{
+    if (!$o) return '';
+    if ($lang === 'en' && !empty($o[$f . '_en'])) return (string) $o[$f . '_en'];
+    return (string) ($o[$f] ?? '');
+}
+const MONTHS = [
+    'sv' => ['januari', 'februari', 'mars', 'april', 'maj', 'juni', 'juli', 'augusti', 'september', 'oktober', 'november', 'december'],
+    'en' => ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+];
+function fmt_date(string $lang, ?string $d): string
+{
+    if (!$d) return '';
+    $ts = strtotime($d);
+    if ($ts === false) return $d;
+    return date('j', $ts) . ' ' . MONTHS[$lang === 'en' ? 'en' : 'sv'][(int) date('n', $ts) - 1] . ' ' . date('Y', $ts);
+}
+function kr($n, string $lang = 'sv'): string
+{
+    $n = round((float) $n);
+    return $lang === 'en' ? number_format($n, 0, '.', ',') . ' SEK' : number_format($n, 0, ',', "\u{00A0}") . ' kr';
+}
+
+// ---------- Hjälpfunktioner ----------
+function esc($s): string { return htmlspecialchars((string) ($s ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
+function str($v, int $max = 500): string { return mb_substr(trim(is_scalar($v) ? (string) $v : ''), 0, $max); }
+function is_email(string $s): bool { return (bool) preg_match('/^[^\s@]+@[^\s@]+\.[^\s@]+$/', $s); }
+function is_date($s): bool { return is_string($s) && (bool) preg_match('/^\d{4}-\d{2}-\d{2}$/', $s); }
+function truthy($v): bool { return $v === true || $v === 1 || $v === '1' || $v === 'true' || $v === 'on'; }
+function add_months(string $date, int $m): string
+{
+    $d = new DateTimeImmutable($date);
+    $day = (int) $d->format('j');
+    $x = $d->modify('first day of this month')->modify("+$m months");
+    $last = (int) $x->format('t');
+    return $x->setDate((int) $x->format('Y'), (int) $x->format('n'), min($day, $last))->format('Y-m-d'); // 31 jan + 1 mån = 28/29 feb
+}
+function org(?string $k): array { $o = DB::$d['settings']['orgs']; return $o[$k] ?? $o['hosianna']; }
+function owners(): array { return array_values(array_filter(DB::$d['admins'], fn($a) => $a['role'] === 'owner' && $a['status'] === 'active')); }
+function next_order_no(): int { $m = 1000; foreach (DB::$d['ads'] as $a) $m = max($m, (int) ($a['orderNo'] ?? 1000)); return $m + 1; }
+// Webbplatsens adress för mejl och delningslänkar. Tom inställning = adressen besökaren använder.
+function base_url(): string
+{
+    $u = rtrim((string) (DB::$d['settings']['baseUrl'] ?? ''), '/');
+    if ($u !== '') return $u;
+    $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
+    $host = preg_replace('/[^\w.:-]/', '', $_SERVER['HTTP_HOST'] ?? 'localhost');
+    return ($https ? 'https' : 'http') . '://' . $host;
+}
+function find_index(array $list, ?string $id): ?int
+{
+    foreach ($list as $i => $x) if (($x['id'] ?? null) === $id) return $i;
+    return null;
+}
+function &find_ref(string $coll, ?string $id): ?array
+{
+    $null = null;
+    $i = find_index(DB::$d[$coll], $id);
+    if ($i === null) return $null;
+    return DB::$d[$coll][$i];
+}
+function remove_where(string $coll, callable $fn): void { DB::$d[$coll] = array_values(array_filter(DB::$d[$coll], fn($x) => !$fn($x))); }
+function swish_digits(string $s): string { return preg_replace('/\D/', '', $s); }

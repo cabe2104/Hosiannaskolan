@@ -2,3 +2,9 @@ node_modules/
 data/
 data-demo/
 .claude/
+
+# PHP-versionen: data, uppladdningar och lösenord stannar på webbhotellet
+php/data/
+php/uploads/*
+!php/uploads/.htaccess
+php/config.php

@@ -1,0 +1,34 @@
+# Alla adresser som inte är en fil (CSS, JS, bilder) går till index.php.
+Options -Indexes
+DirectoryIndex index.php
+AddDefaultCharset UTF-8
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  # Tvinga https (ta bort # på raderna nedan när certifikatet är på plats)
+  # RewriteCond %{HTTPS} off
+  # RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+  # Mappar med kod, data och källtexter får aldrig visas direkt.
+  RewriteRule ^(app|data|innehall|scripts)(/|$) - [F,L]
+  RewriteRule ^(config\.php|config\.example\.php|dev-router\.php|\.user\.ini|README\.md)$ - [F,L]
+
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteRule ^ index.php [L,QSA]
+</IfModule>
+
+# Uppladdningsgränser (om webbhotellet kör PHP som Apache-modul; annars gäller .user.ini)
+<IfModule mod_php.c>
+  php_value upload_max_filesize 100M
+  php_value post_max_size 110M
+  php_value memory_limit 512M
+</IfModule>
+
+<IfModule mod_expires.c>
+  ExpiresActive On
+  ExpiresByType text/css "access plus 1 year"
+  ExpiresByType application/javascript "access plus 1 year"
+  ExpiresByType text/javascript "access plus 1 year"
+  ExpiresByType image/jpeg "access plus 7 days"
+  ExpiresByType image/png "access plus 7 days"
+</IfModule>
