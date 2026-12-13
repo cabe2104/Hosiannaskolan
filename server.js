@@ -36,11 +36,14 @@ app.use(express.static(path.join(__dirname, 'public'), {
 }));
 app.use('/uploads', express.static(db.UPLOAD_DIR, { maxAge: '7d' }));
 
-// Språk: ?lang=en sparas i en cookie, annars svenska.
+// Språk: ?lang=en sparas i en cookie. Utan eget val blir det engelska på de
+// domäner som står under Inställningar → Engelska domäner, annars svenska.
+const bareHost = (h) => String(h || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/[/:].*$/, '').replace(/^www\./, '');
+const isEnglishHost = (host) => String(db.data.settings.enDomains || '').split(/[\s,;]+/).map(bareHost).filter(Boolean).includes(bareHost(host));
 app.use((req, res, next) => {
   const q = req.query.lang;
   const cookie = /(?:^|;\s*)lang=(sv|en)/.exec(req.headers.cookie || '')?.[1];
-  let lang = cookie || 'sv';
+  let lang = cookie || (isEnglishHost(req.hostname) ? 'en' : 'sv');
   if (q === 'sv' || q === 'en') {
     lang = q;
     res.cookie('lang', q, { maxAge: 365 * 864e5, sameSite: 'lax', httpOnly: true });
@@ -560,7 +563,7 @@ api.delete('/gallery/:id', (req, res) => {
 // Inställningar (bara huvudadministratören – här finns Swishnummer och e-postserver)
 api.put('/settings', requireOwner, (req, res) => {
   const b = req.body, s = db.data.settings;
-  for (const k of ['siteName', 'siteName_en', 'tagline', 'tagline_en', 'baseUrl', 'notifyEmail']) if (b[k] !== undefined) s[k] = str(b[k], 300);
+  for (const k of ['siteName', 'siteName_en', 'tagline', 'tagline_en', 'baseUrl', 'notifyEmail', 'enDomains']) if (b[k] !== undefined) s[k] = str(b[k], 300);
   if (b.invoiceDueDays !== undefined) s.invoiceDueDays = Math.max(0, parseInt(b.invoiceDueDays) || 30);
   if (b.reminderDaysBefore !== undefined) s.reminderDaysBefore = Math.max(1, parseInt(b.reminderDaysBefore) || 7);
   if (b.slideSeconds !== undefined) s.slideSeconds = Math.min(30, Math.max(2, parseInt(b.slideSeconds) || 5));
