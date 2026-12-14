@@ -210,7 +210,7 @@ function api_routes(string $method, string $p): never
 
     // Annonser (skapa/redigera manuellt)
     if ($is('POST /ads')) {
-        $x = ['id' => id(), 'orderNo' => next_order_no(), 'org' => 'hosianna', 'company' => '', 'contactName' => '', 'email' => '', 'phone' => '', 'website' => '', 'adText' => '', 'payment' => 'faktura', 'orgNumber' => '', 'invoiceAddress' => '', 'invoiceRef' => '', 'packageName' => 'Manuell', 'months' => null, 'price' => 0, 'startDate' => today(), 'endDate' => null, 'status' => 'aktiv', 'paid' => true, 'lang' => 'sv', 'renewToken' => bin2hex(random_bytes(16)), 'renewalOf' => null, 'reminderSentAt' => null, 'createdAt' => now_iso(), 'note' => '', 'logo' => null];
+        $x = ['id' => id(), 'orderNo' => next_order_no(), 'org' => 'hosianna', 'company' => '', 'contactName' => '', 'email' => '', 'phone' => '', 'website' => '', 'facebook' => '', 'instagram' => '', 'adText' => '', 'payment' => 'faktura', 'orgNumber' => '', 'invoiceAddress' => '', 'invoiceRef' => '', 'invoiceEmail' => '', 'tier' => 'stor', 'recurring' => false, 'recurringSentAt' => null, 'packageName' => 'Manuell', 'months' => null, 'price' => 0, 'startDate' => today(), 'endDate' => null, 'status' => 'aktiv', 'paid' => true, 'lang' => 'sv', 'renewToken' => bin2hex(random_bytes(16)), 'renewalOf' => null, 'reminderSentAt' => null, 'createdAt' => now_iso(), 'note' => '', 'logo' => null];
         if ($err = apply_ad($x, $b)) json_out(['error' => $err], 400);
         if (!$x['company']) json_out(['error' => 'Ange företagsnamn.'], 400);
         if ($f = file_field('logo')) $x['logo'] = save_image($f, true);
@@ -220,6 +220,7 @@ function api_routes(string $method, string $p): never
         $i = idx_or_404('ads', $m[1]); $copy = $d['ads'][$i];
         if ($err = apply_ad($copy, $b)) json_out(['error' => $err], 400);
         if ($copy['endDate'] !== $d['ads'][$i]['endDate']) $copy['reminderSentAt'] = null; // ny period -> ny påminnelse
+        if ($copy['startDate'] !== $d['ads'][$i]['startDate']) $copy['recurringSentAt'] = null;
         if ($f = file_field('logo')) { remove_image($copy['logo'] ?? null); $copy['logo'] = save_image($f, true); }
         if (($b['removeLogo'] ?? '') === '1') { remove_image($copy['logo'] ?? null); $copy['logo'] = null; }
         $d['ads'][$i] = $copy; DB::save(); check_ads(true); json_out(['ok' => true]);
@@ -236,27 +237,28 @@ function api_routes(string $method, string $p): never
         $r = send_reminder($i); ok(['status' => $r['status']]);
     }
 
-    // Mejlmall för påminnelsen: spara, återställ, förhandsgranska och testa
+    // Mejlmallarna (påminnelse och flergångsstödjare): spara, återställ, förhandsgranska och testa
+    $key = in_array($b['key'] ?? '', MAIL_KEYS, true) ? $b['key'] : 'reminder';
     if ($is('PUT /mail-template')) {
         $tpl = clean_tpl($b);
         if (!$tpl['subject'] || !$tpl['body']) json_out(['error' => 'Ämne och text på svenska måste fyllas i.'], 400);
-        $d['mailTemplates']['reminder'] = $tpl; ok();
+        $d['mailTemplates'][$key] = $tpl; ok();
     }
-    if ($is('POST /mail-template/reset')) { $d['mailTemplates']['reminder'] = seed_mail_templates()['reminder']; ok(); }
+    if ($is('POST /mail-template/reset')) { $d['mailTemplates'][$key] = seed_mail_templates()[$key]; ok(); }
     if ($is('POST /mail-template/preview')) {
         $lang = ($b['lang'] ?? '') === 'en' ? 'en' : 'sv';
         $i = find_index($d['ads'], $b['adId'] ?? null);
         $ad = $i !== null ? $d['ads'][$i] : sample_ad($lang);
         $tpl = clean_tpl($b);
         $ad['lang'] = $lang;
-        json_out(['to' => ($ad['email'] ?? '') ?: '(exempel)'] + reminder_mail($ad, $tpl['subject'] ? $tpl : null));
+        json_out(['to' => ($ad['email'] ?? '') ?: '(exempel)'] + reminder_mail($ad, $tpl['subject'] ? $tpl : null, $key));
     }
     if ($is('POST /mail-template/test')) {
         $lang = ($b['lang'] ?? '') === 'en' ? 'en' : 'sv';
         $i = find_index($d['ads'], $b['adId'] ?? null);
         $ad = $i !== null ? $d['ads'][$i] : sample_ad($lang);
         $ad['lang'] = $lang;
-        $mm = reminder_mail($ad);
+        $mm = reminder_mail($ad, null, $key);
         $r = send_mail($me['email'], '[Test] ' . $mm['subject'], $mm['text']);
         json_out(['ok' => true, 'status' => $r['status'], 'to' => $me['email']]);
     }
@@ -294,15 +296,10 @@ function api_routes(string $method, string $p): never
         $mm = &$d['homeMedia'][$slot];
         $mm ??= ['type' => 'image', 'src' => '', 'caption' => '', 'caption_en' => '', 'autoplay' => false];
         if (($b['remove'] ?? '') === '1') { remove_image($mm['src']); $mm['type'] = 'image'; $mm['src'] = ''; ok(); }
-        $type = in_array($b['type'] ?? '', ['image', 'video', 'youtube'], true) ? $b['type'] : $mm['type'];
+        $type = in_array($b['type'] ?? '', ['image', 'video'], true) ? $b['type'] : ($mm['type'] === 'video' ? 'video' : 'image');
         $mm['caption'] = str($b['caption'] ?? '', 200); $mm['caption_en'] = str($b['caption_en'] ?? '', 200); $mm['autoplay'] = ($b['autoplay'] ?? '') === '1';
         $f = file_field('file');
-        if ($type === 'youtube') {
-            $url = str($b['url'] ?? '', 300);
-            if (!preg_match('#^https://(www\.|m\.)?(youtube\.com|youtu\.be|youtube-nocookie\.com)/#', $url)) json_out(['error' => 'Klistra in en länk till YouTube, t.ex. https://www.youtube.com/watch?v=…'], 400);
-            if ($mm['src'] !== $url) remove_image($mm['src']);
-            $mm['type'] = $type; $mm['src'] = $url;
-        } elseif ($f) {
+        if ($f) {
             if ($type === 'video') { $src = save_video($f); }
             else { if (!is_image_file($f)) json_out(['error' => 'Välj en bildfil.'], 400); $src = save_image($f); }
             remove_image($mm['src']); $mm['type'] = $type; $mm['src'] = $src;
@@ -328,15 +325,11 @@ function api_routes(string $method, string $p): never
         if (isset($b['invoiceDueDays'])) $s['invoiceDueDays'] = max(0, (int) $b['invoiceDueDays'] ?: 30);
         if (isset($b['reminderDaysBefore'])) $s['reminderDaysBefore'] = max(1, (int) $b['reminderDaysBefore'] ?: 7);
         if (isset($b['slideSeconds'])) $s['slideSeconds'] = min(30, max(2, (int) $b['slideSeconds'] ?: 5));
-        $money = fn($v) => max(0, (int) round((float) str_replace(',', '.', preg_replace('/[\s\x{00A0}]/u', '', (string) $v))));
+        if (isset($b['recurringMonths'])) $s['recurringMonths'] = min(60, max(1, (int) $b['recurringMonths'] ?: 12));
+        if (isset($b['notifyEmail']) && $s['notifyEmail'] !== '' && !is_email($s['notifyEmail'])) json_out(['error' => 'E-post för nya beställningar är inte en giltig e-postadress.'], 400);
         foreach (ORGS as $k) if (isset($b['orgs'][$k]) && is_array($b['orgs'][$k])) {
             $o = $b['orgs'][$k];
             foreach (['name', 'website', 'email', 'phone', 'address', 'orgNumber', 'swish', 'bankgiro', 'facebook', 'instagram'] as $f) if (isset($o[$f])) $s['orgs'][$k][$f] = str($o[$f], 300);
-            if (isset($o['goal'])) $s['orgs'][$k]['goal'] = $money($o['goal']);
-            if (isset($o['raised'])) {
-                $r = $money($o['raised']);
-                if ($r !== (int) ($s['orgs'][$k]['raised'] ?? 0)) { $s['orgs'][$k]['raised'] = $r; $s['orgs'][$k]['raisedDate'] = today(); }
-            }
         }
         if (isset($b['smtp']) && is_array($b['smtp'])) {
             $t = $b['smtp'];
@@ -396,13 +389,14 @@ function apply_section(array &$x, array $b): void
 function apply_package(array &$x, array $b): void
 {
     $x['name'] = str($b['name'] ?? '', 80); $x['name_en'] = str($b['name_en'] ?? '', 80);
+    $x['tier'] = ($b['tier'] ?? '') === 'bas' ? 'bas' : 'stor';
     $x['months'] = max(1, (int) ($b['months'] ?? 1)); $x['price'] = max(0, (int) ($b['price'] ?? 0));
     $x['description'] = str($b['description'] ?? '', 300); $x['description_en'] = str($b['description_en'] ?? '', 300);
     $x['active'] = truthy($b['active'] ?? false);
 }
 function apply_ad(array &$x, array $b): ?string
 {
-    foreach (['company', 'contactName', 'email', 'phone', 'website', 'adText', 'orgNumber', 'invoiceAddress', 'invoiceRef', 'note', 'packageName'] as $k)
+    foreach (['company', 'contactName', 'email', 'phone', 'website', 'facebook', 'instagram', 'adText', 'orgNumber', 'invoiceAddress', 'invoiceRef', 'invoiceEmail', 'note', 'packageName'] as $k)
         if (isset($b[$k])) $x[$k] = str($b[$k], $k === 'note' || $k === 'invoiceAddress' ? 1000 : 200);
     if (!empty($b['org'])) $x['org'] = org_of($b['org']);
     if (!empty($b['payment'])) $x['payment'] = $b['payment'] === 'faktura' ? 'faktura' : 'swish';
@@ -410,6 +404,8 @@ function apply_ad(array &$x, array $b): ?string
     if (is_date($b['startDate'] ?? null)) $x['startDate'] = $b['startDate'];
     if (is_date($b['endDate'] ?? null)) $x['endDate'] = $b['endDate'];
     if (isset($b['paid'])) $x['paid'] = truthy($b['paid']);
+    if (isset($b['recurring'])) $x['recurring'] = truthy($b['recurring']);
+    if (in_array($b['tier'] ?? '', ['bas', 'stor'], true)) $x['tier'] = $b['tier'];
     if (in_array($b['status'] ?? '', ['ny', 'aktiv', 'utgången', 'avböjd'], true)) $x['status'] = $b['status'];
     if (empty($x['endDate']) || $x['endDate'] <= $x['startDate']) return 'Slutdatum måste vara efter startdatum.';
     if ($x['status'] === 'aktiv' && $x['endDate'] <= today()) $x['status'] = 'utgången';
@@ -444,9 +440,9 @@ function clean_tpl(array $b): array
 function sample_ad(string $lang): array
 {
     $p = null; foreach (DB::$d['packages'] as $x) if (($x['active'] ?? true) !== false) { $p = $x; break; }
-    $p ??= ['id' => null, 'name' => '1 månad', 'price' => 300];
+    $p ??= ['id' => null, 'name' => 'Sponsor', 'price' => 0];
     $days = (int) (DB::$d['settings']['reminderDaysBefore'] ?? 7) ?: 7;
-    return ['org' => 'hosianna', 'lang' => $lang, 'company' => 'Exempelföretaget AB', 'contactName' => 'Anna Andersson', 'email' => '', 'packageId' => $p['id'], 'packageName' => $p['name'], 'price' => $p['price'], 'orderNo' => 1234, 'renewToken' => 'exempel', 'startDate' => today(), 'endDate' => date('Y-m-d', strtotime("+$days days"))];
+    return ['org' => 'hosianna', 'lang' => $lang, 'company' => 'Exempelföretaget AB', 'contactName' => 'Anna Andersson', 'email' => '', 'packageId' => $p['id'], 'packageName' => $p['name'], 'price' => max(500, (int) $p['price']), 'orderNo' => 1234, 'recurring' => true, 'renewToken' => 'exempel', 'startDate' => today(), 'endDate' => date('Y-m-d', strtotime("+$days days"))];
 }
 // Vilka filer som finns i innehall/ (visas under Inställningar).
 function content_status(): array

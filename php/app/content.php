@@ -12,7 +12,7 @@
 declare(strict_types=1);
 
 const CONTENT_DIR = ROOT . '/innehall';
-const PAGES = ['home', 'info', 'gava', 'annonser', 'galleri', 'hosianna', 'nkc'];
+const PAGES = ['home', 'info', 'gava', 'annonser', 'sponsorer', 'galleri', 'hosianna', 'nkc'];
 
 function content_read(string $file): string
 {

@@ -56,25 +56,46 @@ document.querySelectorAll('[data-carousel]').forEach((show) => {
   setPaused(paused);
 });
 
-// Beställningsformulär: summa, Swishnummer per organisation, fakturafält
+// Beställningsformulär: frånpris och eget belopp, länkfält för stora paketet,
+// Swishnummer per organisation, fakturafält
 const form = document.querySelector('.order-form');
 if (form) {
   const sum = form.querySelector('.sum-price');
   const inv = form.querySelector('.invoice-fields');
   const swishTo = form.querySelector('.swish-to');
   const swishRadio = form.querySelector('input[name=payment][value=swish]');
+  const amount = form.querySelector('input[name=amount]');
+  const amountErr = form.querySelector('.amount-error');
+  const amountLabel = form.querySelector('.amount-label');
+  const bigOnly = form.querySelector('.big-only');
   const update = () => {
     const p = form.querySelector('input[name=packageId]:checked');
-    sum.textContent = p ? Number(p.dataset.price).toLocaleString(sum.dataset.locale) + sum.dataset.cur : '–';
+    const min = p ? Number(p.dataset.price) : 0;
+    // Frånpris 0: företaget måste själv ange ett belopp. Annars är beloppet valfritt men minst frånpriset.
+    amount.min = Math.max(1, min);
+    amount.required = !min;
+    amountLabel.textContent = min ? amountLabel.dataset.opt : amountLabel.dataset.req;
+    amount.placeholder = min ? String(min) : '';
+    const own = amount.value === '' ? null : Number(amount.value);
+    const tooLow = own !== null && own < min;
+    amount.setCustomValidity(tooLow ? p.dataset.minText : '');
+    amountErr.textContent = tooLow ? p.dataset.minText : '';
+    amountErr.hidden = !tooLow;
+    const total = own !== null && own >= min ? own : min;
+    sum.textContent = p && total ? Number(total).toLocaleString(sum.dataset.locale) + sum.dataset.cur : '–';
+    if (bigOnly) bigOnly.hidden = !p || p.dataset.tier !== 'stor';
     const swish = form.querySelector('input[name=org]:checked')?.dataset.swish || '';
     swishTo.textContent = swish ? `${swishTo.dataset.to} ${swish}` : swishTo.dataset.missing;
     swishRadio.disabled = !swish;
     if (!swish && swishRadio.checked) form.querySelector('input[name=payment][value=faktura]').checked = true;
     const faktura = form.querySelector('input[name=payment]:checked')?.value === 'faktura';
     inv.hidden = !faktura;
-    inv.querySelectorAll('input[name=orgNumber], textarea').forEach((el) => (el.required = faktura));
+    inv.querySelectorAll('input[name=orgNumber], input[name=invoiceEmail], textarea').forEach((el) => (el.required = faktura));
   };
   form.addEventListener('change', update);
+  amount.addEventListener('input', update);
+  // Dolda fält (sidan för flergångsstödjare) visas om något i dem måste fyllas i.
+  form.addEventListener('invalid', (e) => { const d = e.target.closest('details'); if (d) d.open = true; }, true);
   update();
 }
 

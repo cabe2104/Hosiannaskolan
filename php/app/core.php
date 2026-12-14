@@ -13,6 +13,7 @@ $CONFIG = array_merge(
 define('DATA_DIR', rtrim($CONFIG['data_dir'], '/\\'));
 define('UPLOAD_DIR', ROOT . '/uploads');
 const ORGS = ['hosianna', 'nkc'];
+const SCHEMA = 3; // höjs när migrate() får nya steg
 
 // Mapparna skapas vid första start. data/ får aldrig visas på webben.
 foreach ([DATA_DIR, DATA_DIR . '/sessions', UPLOAD_DIR] as $dir) if (!is_dir($dir)) mkdir($dir, 0775, true);
@@ -53,7 +54,11 @@ final class DB
         if (is_file(self::FILE)) {
             $d = json_decode((string) file_get_contents(self::FILE), true);
             if (!is_array($d)) throw new RuntimeException('Databasfilen data/db.json kunde inte läsas.');
+            // Äldre data uppdateras och sparas en gång, så att t.ex. nya paket får fasta id.
+            $old = ($d['schema'] ?? 0) < SCHEMA;
+            if ($old && !self::$write) { self::upgrade(); return; }
             self::$d = migrate($d);
+            if ($old) self::save();
         } else {
             if (!self::$write) { self::upgrade(); return; }
             self::$d = seed();
@@ -82,7 +87,7 @@ function seed(): array
     $s = seed_data();
     $s['settings']['baseUrl'] = '';
     $d = [
-        'version' => 2,
+        'version' => 2, 'schema' => SCHEMA,
         'heroSlides' => array_map(fn($x) => ['id' => id()] + $x, $s['heroSlides']),
         'homeMedia' => $s['homeMedia'],
         'mailTemplates' => $s['mailTemplates'],
@@ -107,6 +112,12 @@ function migrate(array $d): array
     $d['settings'] = array_merge($s['settings'], $d['settings'] ?? []);
     $d['settings']['smtp'] = array_merge($s['settings']['smtp'], $d['settings']['smtp'] ?? []);
     foreach (ORGS as $o) $d['settings']['orgs'][$o] = array_merge($s['settings']['orgs'][$o], $d['settings']['orgs'][$o] ?? []);
+    $d['schema'] = SCHEMA;
+    $d['mailTemplates']['recurring'] ??= $s['mailTemplates']['recurring'];
+    // Prislistan med perioder ersätts av två paket (bas och stort). Gamla annonser behåller sina uppgifter.
+    if (!array_filter($d['packages'], fn($p) => isset($p['tier']))) $d['packages'] = array_map(fn($x) => ['id' => id()] + $x, $s['packages']);
+    // YouTube-klipp stöds inte längre på startsidan.
+    foreach ($d['homeMedia'] as $k => $m) if (($m['type'] ?? '') === 'youtube') $d['homeMedia'][$k] = ['type' => 'image', 'src' => '', 'caption' => '', 'caption_en' => '', 'autoplay' => false];
     return $d;
 }
 

@@ -7,6 +7,6 @@
 
 # Ge en gåva
 
-Varje gåva, stor som liten, hjälper oss att bygga upp igen. Välj vem du vill stödja och hur mycket du vill ge. Du får en Swish-kod som du skannar med mobilen, eller så betalar du till bankgiro.
+Varje gåva, stor som liten, hjälper oss att bygga upp igen. Välj vem du vill stödja och hur mycket du vill ge. Betala med Swish – du får en kod som du skannar med mobilen – eller via bankgiro. Skriv **branden** som meddelande.
 
 Vill du stötta både skolan och kyrkan? Ge en gåva till var och en.

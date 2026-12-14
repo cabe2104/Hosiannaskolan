@@ -31,7 +31,7 @@ function orgs(): array { return DB::$d['settings']['orgs']; }
 const ORG_PATH = ['hosianna' => '/hosiannaskolan', 'nkc' => '/nkc'];
 const ORG_LOGO = ['hosianna' => '/img/hosianna-mark.png', 'nkc' => '/img/nkc-logo.png'];
 const NAV = [
-    ['/', 'nav_diary', 'home'], ['/annonser', 'nav_ads', 'annonser'], ['/galleri', 'nav_gallery', 'galleri'],
+    ['/', 'nav_diary', 'home'], ['/annonser', 'nav_ads', 'annonser'], ['/sponsorer', 'nav_sponsors', 'sponsorer'], ['/galleri', 'nav_gallery', 'galleri'],
     ['/hosiannaskolan', 'nav_hosianna', 'hosianna'], ['/nkc', 'nav_nkc', 'nkc'], ['/ge', 'nav_give', 'gava'],
 ];
 
@@ -117,11 +117,12 @@ const ICONS = [
     'facebook' => '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M13.5 21v-7.5h2.6l.4-3h-3V8.6c0-.9.3-1.5 1.5-1.5h1.6V4.4c-.3 0-1.2-.1-2.3-.1-2.3 0-3.9 1.4-3.9 4v2.2H7.8v3h2.6V21h3.1z"/></svg>',
     'instagram' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.3" cy="6.7" r="1" fill="currentColor" stroke="none"/></svg>',
 ];
-function social_links(array $o, string $lang): string
+function social_links(array $o, string $lang, string $rel = 'noopener'): string
 {
+    $name = $o['name'] ?? $o['company'] ?? '';
     $links = array_filter([['website', $o['website'] ?? '', t($lang, 'website')], ['facebook', $o['facebook'] ?? '', 'Facebook'], ['instagram', $o['instagram'] ?? '', 'Instagram']], fn($l) => $l[1] !== '');
     if (!$links) return '';
-    return '<p class="social">' . implode('', array_map(fn($l) => '<a class="social-icon social-' . $l[0] . '" href="' . esc(ext_url($l[1])) . '" target="_blank" rel="noopener" aria-label="' . esc($l[2] . ' – ' . $o['name']) . '" title="' . esc($l[2]) . '">' . ICONS[$l[0]] . '</a>', $links)) . '</p>';
+    return '<p class="social">' . implode('', array_map(fn($l) => '<a class="social-icon social-' . $l[0] . '" href="' . esc(ext_url($l[1])) . '" target="_blank" rel="' . $rel . '" aria-label="' . esc($l[2] . ' – ' . $name) . '" title="' . esc($l[2]) . '">' . ICONS[$l[0]] . '</a>', $links)) . '</p>';
 }
 
 function page_sections(string $page): array
@@ -146,14 +147,32 @@ function page_head(string $lang, string $page, string $fallback): string
     return '<div class="page-head"><div class="wrap narrow"><h1>' . esc(L($lang, $f, 'heading') ?: $fallback) . '</h1>' . ($f ? '<div class="lead prose">' . rich_text(L($lang, $f, 'body')) . '</div>' : '') . '</div></div>';
 }
 
-function active_ads(): array
+// Paketnivå: 'stor' rullar på startsidan med länkar, 'bas' visas bara på sidan Sponsorer.
+// Annonser från före paketen fanns visades på startsidan och räknas som stora.
+function ad_tier(array $a): string { return ($a['tier'] ?? 'stor') === 'bas' ? 'bas' : 'stor'; }
+function active_ads(?string $tier = null): array
 {
     $d = today();
-    $ads = array_values(array_filter(DB::$d['ads'], fn($a) => $a['status'] === 'aktiv' && ($a['startDate'] ?? '') <= $d && ($a['endDate'] ?? '') > $d));
+    $ads = array_values(array_filter(DB::$d['ads'], fn($a) => $a['status'] === 'aktiv' && ($a['startDate'] ?? '') <= $d && ($a['endDate'] ?? '') > $d && (!$tier || ad_tier($a) === $tier)));
     usort($ads, fn($a, $b) => ((int) $b['price'] <=> (int) $a['price']) ?: strcasecmp((string) $a['company'], (string) $b['company']));
     return $ads;
 }
-function ad_href(array $a): string { return !empty($a['website']) ? ext_url($a['website']) : ''; }
+function active_packages(): array
+{
+    $p = array_values(array_filter(DB::$d['packages'], fn($p) => !empty($p['active'])));
+    usort($p, fn($a, $b) => ((($a['tier'] ?? '') === 'bas' ? 0 : 1) <=> (($b['tier'] ?? '') === 'bas' ? 0 : 1)) ?: ((int) $a['price'] <=> (int) $b['price']));
+    return $p;
+}
+function price_label(array $p, string $lang): string { return (int) $p['price'] > 0 ? t($lang, 'from_price', ['p' => kr($p['price'], $lang)]) : t($lang, 'any_amount'); }
+// Hjärta på loggan för flergångsstödjare.
+function heart(array $a, string $lang): string
+{
+    return !empty($a['recurring']) ? '<span class="heart" title="' . esc(t($lang, 'recurring_badge')) . '"><span aria-hidden="true">♥</span><span class="sr-only">' . esc(t($lang, 'recurring_badge')) . '</span></span>' : '';
+}
+function ad_logo(array $a, string $lang, string $cls): string
+{
+    return '<div class="' . $cls . (!empty($a['recurring']) ? ' is-recurring' : '') . '">' . (!empty($a['logo']) ? '<img src="' . esc($a['logo']) . '" alt="' . esc($a['company']) . '">' : '<span class="slide-name">' . esc($a['company']) . '</span>') . heart($a, $lang) . '</div>';
+}
 
 function carousel_controls(string $lang, int $n): string
 {
@@ -170,26 +189,26 @@ function carousel_controls(string $lang, int $n): string
 
 function ad_slideshow(string $lang): string
 {
-    $pkgs = array_filter(DB::$d['packages'], fn($p) => !empty($p['active']));
-    $minPrice = $pkgs ? min(array_map(fn($p) => (int) $p['price'], $pkgs)) : null;
+    $big = array_values(array_filter(active_packages(), fn($p) => ($p['tier'] ?? '') === 'stor'));
+    $minPrice = $big ? (int) $big[0]['price'] : 0;
     $slides = array_map(function ($a) use ($lang) {
-        $href = ad_href($a); $o = org($a['org'] ?? 'hosianna');
+        $o = org($a['org'] ?? 'hosianna');
         return '<li class="slide">
-      <div class="slide-logo">' . (!empty($a['logo']) ? '<img src="' . esc($a['logo']) . '" alt="' . esc($a['company']) . '">' : '<span class="slide-name">' . esc($a['company']) . '</span>') . '</div>
+      ' . ad_logo($a, $lang, 'slide-logo') . '
       <div class="slide-info">
         <strong>' . esc($a['company']) . '</strong>
         ' . (!empty($a['adText']) ? '<span>' . esc($a['adText']) . '</span>' : '') . '
         <span class="slide-org">' . t($lang, 'supports') . ' ' . esc($o['name']) . '</span>
-        ' . ($href ? '<a href="' . esc($href) . '" target="_blank" rel="noopener sponsored">' . t($lang, 'visit_site') . ' →</a>' : '') . '
+        ' . social_links($a, $lang, 'noopener sponsored') . '
       </div>
     </li>';
-    }, active_ads());
+    }, active_ads('stor'));
     $slides[] = '<li class="slide slide-cta">
       <div class="slide-info"><strong>' . t($lang, 'your_ad_here') . '</strong><span>' . t($lang, 'your_ad_here_text') . '</span>
       <a class="btn btn-sm" href="/annonser">' . t($lang, 'advertise_cta') . ($minPrice ? ' – ' . t($lang, 'from') . ' ' . kr($minPrice, $lang) : '') . '</a></div>
     </li>';
     return '<section class="slideshow" data-carousel aria-roledescription="carousel" aria-label="' . esc(t($lang, 'sponsors')) . '" data-interval="' . ((int) DB::$d['settings']['slideSeconds'] ?: 5) . '">
-    <div class="slideshow-head"><h2>' . t($lang, 'sponsors') . '</h2><a href="/annonser">' . t($lang, 'become_sponsor') . '</a></div>
+    <div class="slideshow-head"><h2>' . t($lang, 'sponsors') . '</h2><span><a href="/sponsorer">' . t($lang, 'sponsors_page_title') . '</a> · <a href="/annonser">' . t($lang, 'become_sponsor') . '</a></span></div>
     <div class="slideshow-frame carousel-frame">
       <ul class="slides">' . implode('', $slides) . '</ul>
       ' . carousel_controls($lang, count($slides)) . '
@@ -234,29 +253,26 @@ function hero_intro(string $lang, ?array $f): string
   </section>';
 }
 
-function yt_id(?string $u): ?string
-{
-    return preg_match('#(?:youtu\.be/|youtube(?:-nocookie)?\.com/(?:watch\?(?:.*&)?v=|embed/|shorts/|live/))([\w-]{11})#', (string) $u, $m) ? $m[1] : null;
-}
 function media_block(string $lang, string $slot): string
 {
     $m = DB::$d['homeMedia'][$slot] ?? null;
     if (!$m || empty($m['src'])) return '';
     $cap = L($lang, $m, 'caption');
-    if ($m['type'] === 'youtube' && ($yt = yt_id($m['src']))) $inner = '<div class="media-embed"><iframe src="https://www.youtube-nocookie.com/embed/' . $yt . '?rel=0" title="' . esc($cap ?: 'Video') . '" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>';
-    elseif ($m['type'] === 'video') $inner = '<video src="' . esc($m['src']) . '" playsinline preload="metadata" ' . (!empty($m['autoplay']) ? 'autoplay muted loop' : 'controls') . '></video>';
+    if ($m['type'] === 'youtube') return '';
+    if ($m['type'] === 'video') $inner = '<video src="' . esc($m['src']) . '" playsinline preload="metadata" ' . (!empty($m['autoplay']) ? 'autoplay muted loop' : 'controls') . '></video>';
     else $inner = '<img src="' . esc($m['src']) . '" alt="' . esc($cap) . '" loading="lazy">';
     return '<figure class="wrap media-block media-' . $slot . '">' . $inner . ($cap !== '' ? '<figcaption>' . esc($cap) . '</figcaption>' : '') . '</figure>';
 }
 
-function sponsor_grid(string $lang): string
+// Sidan Sponsorer: stora paketet först med länkar, sedan baspaketet (bara namn och logga).
+function sponsor_list(string $lang, array $ads, bool $links): string
 {
-    $ads = active_ads();
-    if (!$ads) return '';
-    return '<h2>' . t($lang, 'sponsors') . '</h2><ul class="sponsor-grid">' . implode('', array_map(function ($a) {
-        $href = ad_href($a);
-        $inner = !empty($a['logo']) ? '<img src="' . esc($a['logo']) . '" alt="' . esc($a['company']) . '">' : '<span class="sponsor-name">' . esc($a['company']) . '</span>';
-        return '<li class="sponsor">' . ($href ? '<a href="' . esc($href) . '" target="_blank" rel="noopener sponsored">' : '<div>') . $inner . (!empty($a['adText']) ? '<span class="sponsor-text">' . esc($a['adText']) . '</span>' : '') . ($href ? '</a>' : '</div>') . '</li>';
+    return '<ul class="sponsor-grid' . ($links ? ' sponsor-grid-lg' : '') . '">' . implode('', array_map(function ($a) use ($lang, $links) {
+        return '<li class="sponsor">' . ad_logo($a, $lang, 'sponsor-logo')
+            . (!empty($a['logo']) ? '<strong class="sponsor-company">' . esc($a['company']) . '</strong>' : '')
+            . ($links && !empty($a['adText']) ? '<span class="sponsor-text">' . esc($a['adText']) . '</span>' : '')
+            . '<span class="sponsor-org">' . t($lang, 'supports') . ' ' . esc(org($a['org'] ?? 'hosianna')['name']) . '</span>'
+            . ($links ? social_links($a, $lang, 'noopener sponsored') : '') . '</li>';
     }, $ads)) . '</ul>';
 }
 
@@ -303,25 +319,6 @@ function published_posts(string $org = ''): array
     return $p;
 }
 
-// Insamlingsmätare: visas bara när admin har angett ett mål.
-function goal_meter(string $lang, string $key, bool $link = true): string
-{
-    $o = orgs()[$key];
-    $goal = (float) ($o['goal'] ?? 0); $raised = max(0, (float) ($o['raised'] ?? 0));
-    if (!$goal) return '';
-    $pct = (int) min(100, round($raised / $goal * 100));
-    return '<div class="meter meter-' . $key . '">
-    <div class="meter-top"><strong>' . esc($o['name']) . '</strong><span>' . $pct . ' %</span></div>
-    <div class="meter-bar" role="progressbar" aria-valuemin="0" aria-valuemax="' . $goal . '" aria-valuenow="' . $raised . '" aria-label="' . esc(t($lang, 'fundraising') . ' ' . $o['name']) . '"><span style="width:' . $pct . '%"></span></div>
-    <div class="meter-sub"><span>' . esc(t($lang, 'raised_of', ['r' => kr($raised, $lang), 'g' => kr($goal, $lang)])) . '</span>' . (!empty($o['raisedDate']) ? '<span class="muted">' . esc(t($lang, 'raised_updated', ['d' => fmt_date($lang, $o['raisedDate'])])) . '</span>' : '') . '</div>
-    ' . ($link ? '<a class="btn btn-sm" href="/ge?org=' . $key . '#ge">' . t($lang, 'give_now') . '</a>' : '') . '
-  </div>';
-}
-function goal_meters(string $lang): string
-{
-    $m = array_filter(array_map(fn($k) => goal_meter($lang, $k), ORGS));
-    return $m ? '<section class="wrap meters"><h2>' . t($lang, 'fundraising') . '</h2><div class="meter-grid">' . implode('', $m) . '</div></section>' : '';
-}
 // De tre rutorna under bildspelet: Vad hände? Vad behövs? Så kan du hjälpa.
 function info_boxes(string $lang): string
 {
@@ -342,7 +339,7 @@ function view_home(array $ctx, string $org): string
     $lang = $ctx['lang'];
     $f = page_sections('home')[0] ?? null;
     $rest = implode("\n\n", array_slice(preg_split('/\n{2,}/', L($lang, $f, 'body')), 1));
-    $body = hero_show($lang, $f) . hero_intro($lang, $f) . media_block($lang, 'a') . info_boxes($lang) . goal_meters($lang) . media_block($lang, 'b')
+    $body = hero_show($lang, $f) . hero_intro($lang, $f) . media_block($lang, 'a') . info_boxes($lang) . media_block($lang, 'b')
         . '<div class="wrap">' . ad_slideshow($lang) . '</div>
   <div class="wrap narrow">' . sections_html($lang, 'home', true) . '</div>
   <section class="wrap feed">
@@ -352,19 +349,23 @@ function view_home(array $ctx, string $org): string
     return layout($ctx, ['active' => 'home', 'body' => $body, 'meta' => ['url' => '/']]);
 }
 
-function view_annonser(array $ctx, ?array $renewAd = null, ?string $error = null, array $values = []): string
+// Beställning av sponsorpaket. $mode 'stod' är den dolda sidan för flergångsstödjare
+// (/stod/<kod>), där uppgifterna redan är ifyllda och de bara väljer paket och belopp.
+function view_annonser(array $ctx, ?array $renewAd = null, ?string $error = null, array $values = [], string $mode = ''): string
 {
     $lang = $ctx['lang'];
     $s = DB::$d['settings']; $O = orgs();
-    $pkgs = array_values(array_filter(DB::$d['packages'], fn($p) => !empty($p['active'])));
-    usort($pkgs, fn($a, $b) => (int) $a['months'] <=> (int) $b['months']);
+    $pkgs = active_packages();
+    $stod = $mode === 'stod' && $renewAd;
     $v = [];
-    if ($renewAd) foreach (['company', 'contactName', 'email', 'phone', 'website', 'adText', 'orgNumber', 'invoiceAddress', 'invoiceRef', 'payment', 'packageId', 'org'] as $k) $v[$k] = $renewAd[$k] ?? '';
+    if ($renewAd) foreach (['company', 'contactName', 'email', 'phone', 'website', 'facebook', 'instagram', 'adText', 'orgNumber', 'invoiceAddress', 'invoiceRef', 'invoiceEmail', 'payment', 'packageId', 'org', 'recurring'] as $k) $v[$k] = $renewAd[$k] ?? '';
     $v = array_merge($v, array_filter($values, fn($x) => $x !== null));
     $val = fn($k) => esc($v[$k] ?? '');
-    $selPkg = ($v['packageId'] ?? '') ?: ($pkgs[0]['id'] ?? '');
+    $ids = array_column($pkgs, 'id');
+    $selPkg = in_array($v['packageId'] ?? '', $ids, true) ? $v['packageId'] : ($pkgs[count($pkgs) - 1]['id'] ?? '');
     $selOrg = ($v['org'] ?? '') ?: 'hosianna';
     $pay = ($v['payment'] ?? '') ?: ($O[$selOrg]['swish'] ? 'swish' : 'faktura');
+    $recurring = !empty($v['recurring']);
     $orgOpts = implode('', array_map(fn($k) => '
           <label class="org-option">
             <input type="radio" name="org" value="' . $k . '" ' . ($k === $selOrg ? 'checked' : '') . ' data-swish="' . esc($O[$k]['swish']) . '">
@@ -372,37 +373,28 @@ function view_annonser(array $ctx, ?array $renewAd = null, ?string $error = null
           </label>', ORGS));
     $pkgOpts = implode('', array_map(fn($p) => '
           <label class="package">
-            <input type="radio" name="packageId" value="' . esc($p['id']) . '" ' . ($p['id'] === $selPkg ? 'checked' : '') . ' required data-price="' . (int) $p['price'] . '">
+            <input type="radio" name="packageId" value="' . esc($p['id']) . '" ' . ($p['id'] === $selPkg ? 'checked' : '') . ' required data-price="' . (int) $p['price'] . '" data-tier="' . esc($p['tier'] ?? 'stor') . '" data-min-text="' . esc(t($lang, 'err_amount_min', ['p' => kr($p['price'], $lang)])) . '">
             <span class="package-card">
               <span class="package-name">' . esc(L($lang, $p, 'name')) . '</span>
-              <span class="package-price">' . kr($p['price'], $lang) . '</span>
+              <span class="package-price">' . esc(price_label($p, $lang)) . '</span>
               <span class="package-desc">' . esc(L($lang, $p, 'description')) . '</span>
             </span>
           </label>', $pkgs));
-    $body = page_head($lang, 'annonser', t($lang, 'nav_ads')) . '
-  <div class="wrap narrow">
-    ' . sections_html($lang, 'annonser', true) . sponsor_grid($lang) . '
-    ' . ($renewAd ? '<div class="notice">' . esc(t($lang, 'renewing', ['c' => $renewAd['company'], 'd' => fmt_date($lang, $renewAd['endDate'])])) . '</div>' : '') . '
-    ' . ($error ? '<div class="notice notice-error" role="alert">' . esc($error) . '</div>' : '') . '
-    <form class="order-form" id="bestall" method="post" action="/annonser" enctype="multipart/form-data">
-      ' . ($renewAd ? '<input type="hidden" name="renewToken" value="' . esc($renewAd['renewToken']) . '">' : '') . '
-      <fieldset>
-        <legend><span class="step">1</span> ' . t($lang, 'step_org') . '</legend>
-        <div class="org-options">' . $orgOpts . '</div>
-      </fieldset>
-      <fieldset>
-        <legend><span class="step">2</span> ' . t($lang, 'step_period') . '</legend>
-        <div class="packages">' . $pkgOpts . '</div>
-        ' . ($renewAd ? '' : '<label class="field field-sm">' . t($lang, 'start_date') . '<input type="date" name="startDate" value="' . esc(($v['startDate'] ?? '') ?: today()) . '" min="' . today() . '"></label>') . '
-      </fieldset>
+    $details = '
       <fieldset>
         <legend><span class="step">3</span> ' . t($lang, 'step_ad') . '</legend>
-        <div class="grid-2">
-          <label class="field">' . t($lang, 'company') . ' *<input name="company" required maxlength="120" value="' . $val('company') . '" autocomplete="organization"></label>
-          <label class="field">' . t($lang, 'website') . '<input name="website" maxlength="200" placeholder="www.foretaget.se" value="' . $val('website') . '" autocomplete="url"></label>
-        </div>
-        <label class="field">' . t($lang, 'ad_text') . '<input name="adText" maxlength="90" placeholder="' . esc(t($lang, 'ad_text_ph')) . '" value="' . $val('adText') . '"></label>
+        <label class="field">' . t($lang, 'company') . ' *<input name="company" required maxlength="120" value="' . $val('company') . '" autocomplete="organization"></label>
         <label class="field">' . t($lang, 'logo') . (!empty($renewAd['logo']) ? t($lang, 'logo_keep') : '') . '<input type="file" name="logo" accept="image/png,image/jpeg,image/webp"></label>
+        <div class="big-only">
+          <label class="field">' . t($lang, 'ad_text') . '<input name="adText" maxlength="90" placeholder="' . esc(t($lang, 'ad_text_ph')) . '" value="' . $val('adText') . '"></label>
+          <p class="field-title">' . t($lang, 'links_title') . '</p>
+          <div class="grid-3">
+            <label class="field">' . t($lang, 'website') . '<input name="website" maxlength="200" placeholder="www.foretaget.se" value="' . $val('website') . '" autocomplete="url"></label>
+            <label class="field">Facebook<input name="facebook" maxlength="200" placeholder="facebook.com/foretaget" value="' . $val('facebook') . '"></label>
+            <label class="field">Instagram<input name="instagram" maxlength="200" placeholder="instagram.com/foretaget" value="' . $val('instagram') . '"></label>
+          </div>
+          <small class="muted">' . t($lang, 'links_help') . '</small>
+        </div>
       </fieldset>
       <fieldset>
         <legend><span class="step">4</span> ' . t($lang, 'step_contact') . '</legend>
@@ -411,7 +403,31 @@ function view_annonser(array $ctx, ?array $renewAd = null, ?string $error = null
           <label class="field">' . t($lang, 'phone') . '<input name="phone" type="tel" maxlength="40" value="' . $val('phone') . '" autocomplete="tel"></label>
         </div>
         <label class="field">' . t($lang, 'email') . ' *<input name="email" type="email" required maxlength="160" value="' . $val('email') . '" autocomplete="email"><small>' . t($lang, 'email_help') . '</small></label>
+      </fieldset>';
+    $head = $stod
+        ? '<div class="page-head"><div class="wrap narrow"><h1>' . esc(t($lang, 'stod_title', ['c' => $renewAd['company']])) . '</h1><p class="lead">' . esc(t($lang, 'stod_lead')) . '</p></div></div>'
+        : page_head($lang, 'annonser', t($lang, 'nav_ads'));
+    $body = $head . '
+  <div class="wrap narrow">
+    ' . ($stod ? '' : sections_html($lang, 'annonser', true)) . '
+    ' . ($renewAd && !$stod ? '<div class="notice">' . esc(t($lang, 'renewing', ['c' => $renewAd['company'], 'd' => fmt_date($lang, $renewAd['endDate'])])) . '</div>' : '') . '
+    ' . ($error ? '<div class="notice notice-error" role="alert">' . esc($error) . '</div>' : '') . '
+    <form class="order-form" id="bestall" method="post" action="/annonser" enctype="multipart/form-data">
+      ' . ($renewAd ? '<input type="hidden" name="renewToken" value="' . esc($renewAd['renewToken']) . '">' : '') . ($stod ? '<input type="hidden" name="mode" value="stod">' : '') . '
+      <fieldset>
+        <legend><span class="step">1</span> ' . t($lang, 'step_org') . '</legend>
+        <div class="org-options">' . $orgOpts . '</div>
       </fieldset>
+      <fieldset>
+        <legend><span class="step">2</span> ' . t($lang, 'step_period') . '</legend>
+        <div class="packages">' . $pkgOpts . '</div>
+        <div class="grid-2">
+          <label class="field amount-field"><span class="amount-label" data-opt="' . esc(t($lang, 'own_amount')) . '" data-req="' . esc(t($lang, 'own_amount_req')) . ' *">' . t($lang, 'own_amount') . '</span><input type="number" name="amount" min="1" max="1000000" step="1" inputmode="numeric" value="' . $val('amount') . '"><small>' . t($lang, 'own_amount_help') . '</small><small class="amount-error" role="alert" hidden></small></label>
+          ' . ($renewAd ? '' : '<label class="field">' . t($lang, 'start_date') . '<input type="date" name="startDate" value="' . esc(($v['startDate'] ?? '') ?: today()) . '" min="' . today() . '"></label>') . '
+        </div>
+        <label class="check recurring-check"><input type="checkbox" name="recurring" value="1"' . ($recurring ? ' checked' : '') . '> <span><strong>' . t($lang, 'recurring') . '</strong> <span class="heart-inline" aria-hidden="true">♥</span><br><small class="muted">' . esc(t($lang, 'recurring_help', ['m' => (int) ($s['recurringMonths'] ?? 12)])) . '</small></span></label>
+      </fieldset>
+      ' . ($stod ? '<details class="stod-details"><summary>' . t($lang, 'stod_edit') . '</summary>' . $details . '</details>' : $details) . '
       <fieldset>
         <legend><span class="step">5</span> ' . t($lang, 'step_payment') . '</legend>
         <div class="pay-options">
@@ -421,9 +437,10 @@ function view_annonser(array $ctx, ?array $renewAd = null, ?string $error = null
         <div class="invoice-fields" ' . ($pay === 'faktura' ? '' : 'hidden') . '>
           <div class="grid-2">
             <label class="field">' . t($lang, 'org_number_req') . ' *<input name="orgNumber" maxlength="20" placeholder="556677-8899" value="' . $val('orgNumber') . '"></label>
-            <label class="field">' . t($lang, 'your_ref') . '<input name="invoiceRef" maxlength="80" value="' . $val('invoiceRef') . '"></label>
+            <label class="field">' . t($lang, 'invoice_email') . ' *<input name="invoiceEmail" type="email" maxlength="160" placeholder="faktura@foretaget.se" value="' . $val('invoiceEmail') . '"></label>
           </div>
           <label class="field">' . t($lang, 'invoice_address') . ' *<textarea name="invoiceAddress" rows="3" maxlength="300">' . $val('invoiceAddress') . '</textarea></label>
+          <label class="field">' . t($lang, 'your_ref') . '<input name="invoiceRef" maxlength="80" value="' . $val('invoiceRef') . '"></label>
         </div>
       </fieldset>
       <div class="order-summary">
@@ -433,7 +450,23 @@ function view_annonser(array $ctx, ?array $renewAd = null, ?string $error = null
       <p class="muted small">' . t($lang, 'order_note') . '</p>
     </form>
   </div>';
-    return layout($ctx, ['title' => t($lang, 'nav_ads'), 'active' => 'annonser', 'body' => $body, 'meta' => ['url' => '/annonser']]);
+    return layout($ctx, ['title' => $stod ? t($lang, 'stod_title', ['c' => $renewAd['company']]) : t($lang, 'nav_ads'), 'active' => 'annonser', 'body' => $body, 'meta' => $stod ? [] : ['url' => '/annonser']]);
+}
+
+function view_sponsorer(array $ctx): string
+{
+    $lang = $ctx['lang'];
+    $big = active_ads('stor'); $bas = active_ads('bas');
+    usort($bas, fn($a, $b) => strcasecmp((string) $a['company'], (string) $b['company']));
+    $body = page_head($lang, 'sponsorer', t($lang, 'sponsors_page_title')) . '
+  <div class="wrap">
+    ' . sections_html($lang, 'sponsorer', true) . '
+    ' . (!$big && !$bas ? '<div class="empty-sponsors"><p>' . t($lang, 'no_sponsors') . '</p><a class="btn" href="/annonser">' . t($lang, 'advertise_cta') . '</a></div>' : '') . '
+    ' . ($big ? '<section class="sponsor-level"><h2>' . t($lang, 'sponsor_level_stor') . '</h2>' . sponsor_list($lang, $big, true) . '</section>' : '') . '
+    ' . ($bas ? '<section class="sponsor-level"><h2>' . t($lang, 'sponsor_level_bas') . '</h2>' . sponsor_list($lang, $bas, false) . '</section>' : '') . '
+    ' . ($big || $bas ? '<p class="sponsor-cta"><a class="btn" href="/annonser">' . t($lang, 'advertise_cta') . '</a></p>' : '') . '
+  </div>';
+    return layout($ctx, ['title' => t($lang, 'nav_sponsors'), 'active' => 'sponsorer', 'body' => $body, 'meta' => ['url' => '/sponsorer']]);
 }
 
 function view_tack(array $ctx, array $ad, ?string $qr): string
@@ -450,16 +483,17 @@ function view_tack(array $ctx, array $ad, ?string $qr): string
           <p class="swish-rows">' . t($lang, 'number') . ': <strong>' . esc($o['swish']) . '</strong> (' . esc($o['name']) . ')<br>' . t($lang, 'amount') . ': <strong>' . kr($ad['price'], $lang) . '</strong><br>' . t($lang, 'message') . ': <strong>' . t($lang, 'ad_word') . ' ' . (int) $ad['orderNo'] . '</strong></p>
         </div>
       </div>' : '
-      <div class="swish-box"><div><h2>' . t($lang, 'invoice') . '</h2><p>' . esc(t($lang, 'invoice_text', ['c' => $ad['company'], 'o' => $ad['orgNumber'], 'd' => $s['invoiceDueDays']])) . '</p></div></div>';
+      <div class="swish-box"><div><h2>' . t($lang, 'invoice') . '</h2><p>' . esc(t($lang, 'invoice_text', ['c' => $ad['company'], 'o' => $ad['orgNumber'], 'e' => ($ad['invoiceEmail'] ?? '') ?: $ad['email'], 'd' => $s['invoiceDueDays']])) . '</p></div></div>';
     $body = '
   <div class="page-head"><div class="wrap narrow"><h1>' . t($lang, 'thanks') . '</h1><p class="lead">' . esc(t($lang, 'order_received', ['n' => $ad['orderNo'], 'e' => $ad['email']])) . '</p></div></div>
   <div class="wrap narrow">
     <div class="receipt">
       <dl>
-        <dt>' . t($lang, 'company') . '</dt><dd>' . esc($ad['company']) . '</dd>
+        <dt>' . t($lang, 'company') . '</dt><dd>' . esc($ad['company']) . heart($ad, $lang) . '</dd>
         <dt>' . t($lang, 'supporting') . '</dt><dd>' . esc($o['name']) . '</dd>
         <dt>' . t($lang, 'period') . '</dt><dd>' . esc($pkg ? L($lang, $pkg, 'name') : $ad['packageName']) . ' · ' . fmt_date($lang, $ad['startDate']) . ' – ' . fmt_date($lang, $ad['endDate']) . '</dd>
         <dt>' . t($lang, 'amount') . '</dt><dd>' . kr($ad['price'], $lang) . '</dd>
+        ' . (!empty($ad['recurring']) ? '<dt>' . t($lang, 'recurring_badge') . '</dt><dd>' . esc(t($lang, 'recurring_help', ['m' => (int) ($s['recurringMonths'] ?? 12)])) . '</dd>' : '') . '
       </dl>' . $payBox . '
     </div>
     <p><a href="/">' . t($lang, 'to_start') . '</a></p>
@@ -522,7 +556,6 @@ function view_org(array $ctx, string $key): string
     <div class="org-main">' . sections_html($lang, $key, true) . '</div>
     <aside class="support-box">
       <h2>' . t($lang, 'give_gift') . '</h2>
-      ' . goal_meter($lang, $key, false) . '
       ' . ($pay ? '<dl>' . implode('', array_map(fn($x) => '<dt>' . $x[0] . '</dt><dd>' . esc($x[1]) . '</dd>', $pay)) . '</dl>' : '') . '
       <p class="support-cta"><a class="btn btn-sm" href="/ge?org=' . $key . '#ge">' . t($lang, 'give_now') . '</a> <a class="btn btn-sm btn-ghost" href="/annonser?org=' . $key . '#bestall">' . t($lang, 'advertise_cta') . '</a></p>
       <h3>' . t($lang, 'contact') . '</h3>
@@ -535,50 +568,65 @@ function view_org(array $ctx, string $key): string
     return layout($ctx, ['title' => $o['name'], 'active' => $key, 'body' => $body, 'meta' => ['url' => ORG_PATH[$key]]]);
 }
 
-// Ge en gåva: välj organisation och belopp, få en Swish-kod.
+// Ge en gåva: välj organisation, belopp och Swish eller bankgiro.
 // Swish-länken öppnar appen med nummer, belopp och meddelande ifyllt (för den som besöker sidan med mobilen).
 function swish_link(string $num, int $amount, string $msg): string
 {
     return 'swish://payment?data=' . rawurlencode(json_encode(['version' => 1, 'payee' => ['value' => swish_digits($num)], 'amount' => ['value' => $amount], 'message' => ['value' => $msg, 'editable' => true]], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 }
 const GIFT_AMOUNTS = [100, 250, 500, 1000];
-function view_gava(array $ctx, ?string $org, ?int $amount, ?string $qr): string
+const GIFT_MESSAGE = 'branden'; // meddelandet på alla gåvor, så att de syns i bokföringen
+function view_gava(array $ctx, ?string $org, ?int $amount, ?string $qr, string $method = 'swish'): string
 {
     $lang = $ctx['lang'];
     $o = $org ? orgs()[$org] : null;
+    $contact = $o && $o['email'] ? ' <a href="mailto:' . esc($o['email']) . '">' . esc($o['email']) . '</a>' : '';
     $result = '';
-    if ($o && $amount) {
+    if ($o && $amount && $method === 'bankgiro') {
         $result = '
-    <div class="gift-result" id="swish">
-      ' . ($o['swish'] ? '
+    <div class="gift-result" id="betala">' . ($o['bankgiro'] ? '
+      <div class="swish-box"><div>
+        <h2>' . t($lang, 'gift_bg_title') . '</h2>
+        <div class="prose">' . rich_text(t($lang, 'gift_bg_text', ['bg' => $o['bankgiro'], 'o' => $o['name']])) . '</div>
+        <p class="swish-rows">' . t($lang, 'bankgiro') . ': <strong>' . esc($o['bankgiro']) . '</strong> (' . esc($o['name']) . ')<br>' . t($lang, 'amount') . ': <strong>' . kr($amount, $lang) . '</strong><br>' . t($lang, 'message') . ': <strong>' . GIFT_MESSAGE . '</strong></p>
+      </div></div>' : '<p class="notice">' . t($lang, 'gift_no_bg') . $contact . '</p>') . '
+    </div>';
+    } elseif ($o && $amount) {
+        $result = '
+    <div class="gift-result" id="betala">' . ($o['swish'] ? '
       <div class="swish-box">
         ' . ($qr ? '<img src="' . $qr . '" alt="Swish QR" width="200" height="200">' : '') . '
         <div>
           <h2>' . t($lang, 'gift_thanks') . '</h2>
           <p>' . t($lang, 'gift_scan') . '</p>
-          <p class="swish-rows">' . t($lang, 'number') . ': <strong>' . esc($o['swish']) . '</strong> (' . esc($o['name']) . ')<br>' . t($lang, 'amount') . ': <strong>' . kr($amount, $lang) . '</strong><br>' . t($lang, 'message') . ': <strong>' . t($lang, 'gift_msg') . '</strong></p>
-          <a class="btn swish-app" href="' . esc(swish_link($o['swish'], $amount, t($lang, 'gift_msg'))) . '">' . t($lang, 'open_swish') . '</a>
-          ' . ($o['bankgiro'] ? '<p class="muted">' . t($lang, 'gift_bg') . ' ' . esc($o['bankgiro']) . '.</p>' : '') . '
+          <p class="swish-rows">' . t($lang, 'number') . ': <strong>' . esc($o['swish']) . '</strong> (' . esc($o['name']) . ')<br>' . t($lang, 'amount') . ': <strong>' . kr($amount, $lang) . '</strong><br>' . t($lang, 'message') . ': <strong>' . GIFT_MESSAGE . '</strong></p>
+          <a class="btn swish-app" href="' . esc(swish_link($o['swish'], $amount, GIFT_MESSAGE)) . '">' . t($lang, 'open_swish') . '</a>
         </div>
-      </div>' : '<p class="notice">' . t($lang, 'gift_no_swish') . ' ' . ($o['email'] ? '<a href="mailto:' . esc($o['email']) . '">' . esc($o['email']) . '</a>' : '') . ($o['bankgiro'] ? '<br>' . t($lang, 'gift_bg') . ' ' . esc($o['bankgiro']) . '.' : '') . '</p>') . '
+      </div>' : '<p class="notice">' . t($lang, 'gift_no_swish') . $contact . '</p>') . '
     </div>';
     }
-    $card = function (string $k) use ($lang, $org, $amount) {
+    $card = function (string $k) use ($lang, $org, $amount, $method) {
         $x = orgs()[$k]; $on = $org === $k;
         $amt = $on && $amount ? $amount : 250;
         $preset = in_array($amt, GIFT_AMOUNTS, true);
         $amts = implode('', array_map(fn($a) => '<label class="amount"><input type="radio" name="belopp" value="' . $a . '"' . ($preset && $a === $amt ? ' checked' : '') . '><span>' . kr($a, $lang) . '</span></label>', GIFT_AMOUNTS));
-        return '<form class="gift-card' . ($on ? ' is-selected' : '') . '" method="get" action="/ge#swish">
+        $m = $on ? $method : ($x['swish'] || !$x['bankgiro'] ? 'swish' : 'bankgiro');
+        return '<form class="gift-card' . ($on ? ' is-selected' : '') . '" method="get" action="/ge#betala">
       <input type="hidden" name="org" value="' . $k . '">
       <div class="gift-org"><span class="gift-logo gift-logo-' . $k . '"><img src="' . ORG_LOGO[$k] . '" alt=""></span><h2>' . esc($x['name']) . '</h2></div>
-      ' . goal_meter($lang, $k, false) . '
       <fieldset><legend>' . t($lang, 'gift_amount') . '</legend>
         <div class="amounts">' . $amts . '
           <label class="amount amount-other"><input type="radio" name="belopp" value="other"' . ($preset ? '' : ' checked') . '><span>' . t($lang, 'gift_other') . '</span></label></div>
         <label class="field other-field">' . t($lang, 'gift_other') . ' (kr)<input type="number" name="annat" min="1" max="1000000" step="1" inputmode="numeric" value="' . ($preset ? '' : $amt) . '"></label>
       </fieldset>
+      <fieldset><legend>' . t($lang, 'gift_method') . '</legend>
+        <div class="amounts gift-methods">
+          <label class="amount"><input type="radio" name="satt" value="swish"' . ($m === 'swish' ? ' checked' : '') . '><span>Swish</span></label>
+          <label class="amount"><input type="radio" name="satt" value="bankgiro"' . ($m === 'bankgiro' ? ' checked' : '') . '><span>' . t($lang, 'bankgiro') . '</span></label>
+        </div>
+      </fieldset>
       <button class="btn" type="submit">' . t($lang, 'gift_show_qr') . '</button>
-      ' . ($x['bankgiro'] ? '<p class="muted gift-bg">' . t($lang, 'bankgiro') . ': <strong>' . esc($x['bankgiro']) . '</strong></p>' : '') . '
+      <p class="muted gift-bg">' . t($lang, 'message') . ': <strong>' . GIFT_MESSAGE . '</strong>' . ($x['swish'] ? ' · Swish ' . esc($x['swish']) : '') . ($x['bankgiro'] ? ' · ' . t($lang, 'bankgiro') . ' ' . esc($x['bankgiro']) : '') . '</p>
     </form>';
     };
     $body = page_head($lang, 'gava', t($lang, 'give_gift')) . '

@@ -2,10 +2,13 @@
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const kr = (n) => Number(n || 0).toLocaleString('sv-SE') + ' kr';
-const PAGE_NAMES = { home: 'Startsidan (Dagbok)', info: 'Startsidan – de tre rutorna', gava: 'Ge en gåva', annonser: 'Annonser', galleri: 'Galleri', hosianna: 'Hosiannaskolan', nkc: 'Nordanstigs Kristna Center' };
+const PAGE_NAMES = { home: 'Startsidan (Dagbok)', info: 'Startsidan – de tre rutorna', gava: 'Ge en gåva', annonser: 'Annonser', sponsorer: 'Sponsorer', galleri: 'Galleri', hosianna: 'Hosiannaskolan', nkc: 'Nordanstigs Kristna Center' };
 const ORG_NAMES = { hosianna: 'Hosiannaskolan', nkc: 'Nordanstigs Kristna Center' };
 const ORG_OPTS = [['hosianna', 'Hosiannaskolan'], ['nkc', 'Nordanstigs Kristna Center']];
 const isOwner = () => S.me.role === 'owner';
+const TIER_NAMES = { bas: 'Sponsor (bas)', stor: 'Stora paketet' };
+const tierOf = (a) => (a.tier === 'bas' ? 'bas' : 'stor');
+const HEART = '<span class="heart-tag" title="Flergångsstödjare">♥</span>';
 // Engelska fält läggs i en hopfällbar ruta i formulären.
 const EN_OPEN = { type: 'html', html: '<details class="en-fields"><summary>English – engelsk översättning (valfritt, annars visas svenskan)</summary>' };
 const EN_CLOSE = { type: 'html', html: '</details>' };
@@ -98,6 +101,7 @@ function renderAds() {
   const total = S.ads.filter((a) => a.paid).reduce((s, a) => s + a.price, 0);
   $('#view').innerHTML = `
     <div class="toolbar"><h1>Annonser</h1><button class="btn btn-sm" id="new-ad">+ Lägg till annons manuellt</button></div>
+    ${isOwner() ? `<p class="help">Nya beställningar mejlas till <strong>${esc(S.settings.notifyEmail || 'huvudadministratören')}</strong>. Ändra under <a href="#settings">Inställningar</a>.</p>` : ''}
     <div class="stat-row">
       <div class="stat"><span>Aktiva annonser</span><strong>${active.length}</strong></div>
       <div class="stat"><span>Nya beställningar</span><strong>${S.ads.filter((a) => a.status === 'ny').length}</strong></div>
@@ -112,20 +116,20 @@ function renderAds() {
         return `<tr>
         <td class="num">${a.orderNo}</td>
         <td>${a.logo ? `<img src="${esc(a.logo)}" class="thumb" alt="">` : ''}</td>
-        <td><strong>${esc(a.company)}</strong> <span class="tag tag-${a.org}">${a.org === 'nkc' ? 'NKC' : 'Hosianna'}</span><span class="sub">${esc(a.contactName)} · ${esc(a.email)}</span></td>
-        <td class="num">${a.startDate} – ${a.endDate}<span class="sub">${esc(a.packageName)}${a.status === 'aktiv' ? ` · ${d} dagar kvar` : ''}${a.reminderSentAt ? ' · påminnelse skickad' : ''}${a.renewedBy ? ' · förlängd' : ''}</span></td>
+        <td><strong>${esc(a.company)}</strong>${a.recurring ? ' ' + HEART : ''} <span class="tag tag-${a.org}">${a.org === 'nkc' ? 'NKC' : 'Hosianna'}</span><span class="sub">${esc(TIER_NAMES[tierOf(a)])}${a.recurring ? ' · flergångsstödjare' : ''}</span><span class="sub">${esc(a.contactName)} · ${esc(a.email)}</span></td>
+        <td class="num">${a.startDate} – ${a.endDate}<span class="sub">${esc(a.packageName)}${a.status === 'aktiv' ? ` · ${d} dagar kvar` : ''}${a.reminderSentAt ? ' · påminnelse skickad' : ''}${a.recurringSentAt ? ' · stödmejl skickat' : ''}${a.renewedBy ? ' · förlängd' : ''}</span></td>
         <td class="num">${kr(a.price)}</td>
-        <td>${a.payment === 'faktura' ? 'Faktura' : 'Swish'}<br><span class="pill ${a.paid ? 'paid' : 'unpaid'}">${a.paid ? 'Betald' : 'Ej betald'}</span></td>
+        <td>${a.payment === 'faktura' ? `Faktura${a.invoiceEmail ? `<span class="sub">${esc(a.invoiceEmail)}</span>` : ''}` : 'Swish'}<br><span class="pill ${a.paid ? 'paid' : 'unpaid'}">${a.paid ? 'Betald' : 'Ej betald'}</span></td>
         <td><span class="pill ${esc(a.status)}">${esc(a.status)}</span>${a.status === 'aktiv' && d <= S.settings.reminderDaysBefore ? ' <span class="pill soon">går snart ut</span>' : ''}</td>
         <td><div class="actions">
           ${a.status === 'ny' ? `<button class="primary" data-act="activate" data-id="${a.id}">Betald – publicera</button>` : ''}
           ${!a.paid && a.status !== 'ny' ? `<button data-act="paid" data-id="${a.id}">Markera betald</button>` : ''}
           <button data-act="edit" data-id="${a.id}">Redigera</button>
-          ${a.status === 'aktiv' ? `<button data-act="remind" data-id="${a.id}">Skicka påminnelse</button>` : ''}
+          ${a.status === 'aktiv' || (a.recurring && a.paid && !a.renewedBy) ? `<button data-act="remind" data-id="${a.id}">${a.recurring ? 'Skicka stödmejl' : 'Skicka påminnelse'}</button>` : ''}
           <button class="danger" data-act="del" data-id="${a.id}">Ta bort</button>
         </div></td></tr>`;
       }).join('')}</tbody></table>` : '<p class="empty">Inga annonser här.</p>'}</div>
-    <p class="help" style="margin-top:14px">Annonser syns på startsidan när status är <em>aktiv</em> och dagens datum är inom perioden. De försvinner automatiskt efter slutdatum. Påminnelse mejlas ${S.settings.reminderDaysBefore} dagar innan (ändras under Inställningar).</p>`;
+    <p class="help" style="margin-top:14px">Annonser syns på startsidan när status är <em>aktiv</em> och dagens datum är inom perioden. De försvinner automatiskt efter slutdatum. <em>Stora paketet</em> rullar på startsidan, alla syns på sidan Sponsorer. Påminnelse mejlas ${S.settings.reminderDaysBefore} dagar innan. Flergångsstödjare (${HEART}) får i stället ett mejl ${S.settings.recurringMonths || 12} månader efter startdatum, där de själva väljer belopp. Båda ändras under Inställningar.</p>`;
   document.querySelectorAll('.filters button').forEach((b) => (b.onclick = () => { adFilter = b.dataset.f; renderAds(); }));
   $('#new-ad').onclick = () => adForm();
   document.querySelectorAll('[data-act]').forEach((b) => (b.onclick = async () => {
@@ -143,14 +147,22 @@ function renderAds() {
 }
 function adForm(a) {
   const isNew = !a;
-  a = a || { startDate: S.today, payment: 'faktura', status: 'aktiv', paid: true };
+  a = a || { startDate: S.today, payment: 'faktura', status: 'aktiv', paid: true, tier: 'stor' };
   openForm({
     title: isNew ? 'Ny annons' : `Annons #${a.orderNo} – ${a.company}`,
     fields: [
       { name: 'org', label: 'Stödjer', type: 'select', value: a.org || 'hosianna', options: ORG_OPTS },
       { name: 'company', label: 'Företag *', value: a.company, required: true },
+      { type: 'html', html: '<div class="grid-2">' },
+      { name: 'tier', label: 'Paket', type: 'select', value: tierOf(a), options: [['bas', 'Sponsor (bas) – bara på sidan Sponsorer'], ['stor', 'Stora paketet – rullar på startsidan med länkar']] },
+      { name: 'recurring', label: 'Flergångsstödjare (hjärta vid loggan)', type: 'checkbox', value: a.recurring },
+      { type: 'html', html: '</div>' },
+      { name: 'adText', label: 'Annonstext (kort, bara stora paketet)', value: a.adText },
+      { type: 'html', html: '<div class="grid-3">' },
       { name: 'website', label: 'Webbplats', value: a.website },
-      { name: 'adText', label: 'Annonstext (kort)', value: a.adText },
+      { name: 'facebook', label: 'Facebook', value: a.facebook },
+      { name: 'instagram', label: 'Instagram', value: a.instagram },
+      { type: 'html', html: '</div>' },
       { type: 'file', name: 'logo', label: 'Logotyp', current: a.logo, removeName: 'removeLogo' },
       { type: 'html', html: '<div class="grid-2">' },
       { name: 'startDate', label: 'Startdatum *', type: 'date', value: a.startDate, required: true },
@@ -166,8 +178,9 @@ function adForm(a) {
       { name: 'payment', label: 'Betalsätt', type: 'select', value: a.payment, options: [['swish', 'Swish'], ['faktura', 'Faktura']] },
       { type: 'html', html: '</div><div class="grid-2">' },
       { name: 'orgNumber', label: 'Org.nr', value: a.orgNumber },
-      { name: 'invoiceRef', label: 'Fakturareferens', value: a.invoiceRef },
+      { name: 'invoiceEmail', label: 'E-post för fakturan', type: 'email', value: a.invoiceEmail },
       { type: 'html', html: '</div>' },
+      { name: 'invoiceRef', label: 'Fakturareferens', value: a.invoiceRef },
       { name: 'invoiceAddress', label: 'Fakturaadress', type: 'textarea', rows: 3, value: a.invoiceAddress },
       { name: 'status', label: 'Status', type: 'select', value: a.status, options: [['ny', 'Ny (ej publicerad)'], ['aktiv', 'Aktiv (syns på sidan)'], ['utgången', 'Utgången'], ['avböjd', 'Avböjd']] },
       { name: 'paid', label: 'Betald', type: 'checkbox', value: a.paid },
@@ -271,20 +284,18 @@ function renderHero() {
 }
 
 // ---------- Bild/video-platserna på startsidan ----------
-const SLOT_NAMES = { a: 'Plats 1 – under texten och knapparna, före rutorna 1–3', b: 'Plats 2 – efter insamlingen, före företagen' };
-const ytId = (u) => (String(u || '').match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/))([\w-]{11})/) || [])[1];
+const SLOT_NAMES = { a: 'Plats 1 – under texten och knapparna, före rutorna 1–3', b: 'Plats 2 – efter rutorna 1–3, före företagen' };
 function mediaPreview(m) {
   if (!m || !m.src) return '<div class="media-empty">Tom – visas inte på startsidan</div>';
-  if (m.type === 'youtube') return ytId(m.src) ? `<img src="https://i.ytimg.com/vi/${ytId(m.src)}/hqdefault.jpg" alt="" class="hero-thumb">` : '<div class="media-empty">Ogiltig YouTube-länk</div>';
   if (m.type === 'video') return `<video src="${esc(m.src)}" class="hero-thumb" muted preload="metadata"></video>`;
   return `<img src="${esc(m.src)}" alt="" class="hero-thumb">`;
 }
 function renderMediaSlots() {
   const M = S.homeMedia || {};
-  const kind = { image: 'Stillbild', video: 'Videofil', youtube: 'YouTube-video' };
+  const kind = { image: 'Stillbild', video: 'Videofil' };
   $('#view').insertAdjacentHTML('beforeend', `
     <div class="toolbar" style="margin-top:40px"><h1>Bilder och video på startsidan</h1></div>
-    <p class="help">Två platser mellan texterna på startsidan. Varje plats kan ha en stillbild, en videofil eller en YouTube-video. YouTube är bäst för längre filmer, eftersom stora videofiler gör sidan långsam.</p>
+    <p class="help">Två platser mellan texterna på startsidan. Varje plats kan ha en stillbild eller en kort videofil. Håll videofilerna korta, eftersom stora filer gör sidan långsam.</p>
     <div class="cards">${['a', 'b'].map((k) => { const m = M[k] || {}; return `
       <div class="card">${mediaPreview(m)}
         <div class="card-body"><span class="sub muted">${esc(SLOT_NAMES[k])}</span><h3>${m.src ? esc(m.caption || '(ingen bildtext)') : 'Tom'}</h3>${m.src ? `<span class="sub muted">${kind[m.type] || ''}${m.type === 'video' && m.autoplay ? ' · spelas automatiskt utan ljud' : ''}</span>` : ''}</div>
@@ -295,9 +306,8 @@ function renderMediaSlots() {
     openForm({
       title: SLOT_NAMES[k],
       fields: [
-        { type: 'select', name: 'type', label: 'Typ', value: m.type || 'image', options: [['image', 'Stillbild'], ['video', 'Videofil (mp4, webm eller mov, max 80 MB)'], ['youtube', 'YouTube-video (länk)']] },
-        { type: 'file', name: 'file', label: 'Bild eller videofil', accept: 'image/*,video/mp4,video/webm,video/quicktime', help: m.src && m.type !== 'youtube' ? 'Lämna tomt för att behålla nuvarande fil.' : '' },
-        { name: 'url', label: 'YouTube-länk', value: m.type === 'youtube' ? m.src : '', help: 'Bara för typen YouTube-video, t.ex. https://www.youtube.com/watch?v=…' },
+        { type: 'select', name: 'type', label: 'Typ', value: m.type || 'image', options: [['image', 'Stillbild'], ['video', 'Videofil (mp4, webm eller mov, max 80 MB)']] },
+        { type: 'file', name: 'file', label: 'Bild eller videofil', accept: 'image/*,video/mp4,video/webm,video/quicktime', help: m.src ? 'Lämna tomt för att behålla nuvarande fil.' : '' },
         { type: 'checkbox', name: 'autoplay', label: 'Videofil: spela automatiskt utan ljud och i loop (som en rörlig bild)', value: m.autoplay },
         { name: 'caption', label: 'Bildtext (valfri)', value: m.caption },
         EN_OPEN, { name: 'caption_en', label: 'Caption', value: m.caption_en }, EN_CLOSE,
@@ -383,28 +393,31 @@ function sectionForm(s, page) {
   });
 }
 
-// ---------- Priser ----------
+// ---------- Paket och priser ----------
 function renderPackages() {
-  const list = [...S.packages].sort((a, b) => a.months - b.months);
-  $('#view').innerHTML = `<div class="toolbar"><h1>Priser & perioder</h1><button class="btn btn-sm" id="new-p">+ Nytt alternativ</button></div>
-    <div class="table-wrap"><table><thead><tr><th>Namn</th><th>Längd</th><th>Pris</th><th>Beskrivning</th><th>Visas</th><th></th></tr></thead><tbody>
-    ${list.map((p) => `<tr><td><strong>${esc(p.name)}</strong></td><td class="num">${p.months} mån</td><td class="num">${kr(p.price)}</td><td>${esc(p.description)}</td>
+  const list = [...S.packages].sort((a, b) => (tierOf(a) === 'bas' ? 0 : 1) - (tierOf(b) === 'bas' ? 0 : 1) || a.price - b.price);
+  $('#view').innerHTML = `<div class="toolbar"><h1>Paket & priser</h1><button class="btn btn-sm" id="new-p">+ Nytt paket</button></div>
+    <p class="help"><strong>Sponsor (bas):</strong> företagets namn och logga visas på sidan Sponsorer, utan länkar. <strong>Stora paketet:</strong> loggan rullar på startsidan med länk till hemsida, Facebook och Instagram, och visas också på sidan Sponsorer.</p>
+    <p class="help">Priset är ett <em>frånpris</em>. Företaget kan skriva in ett högre belopp, och det beloppet står då på beställningen. Ett lägre belopp går inte att skicka. Med frånpris 0 väljer företaget själv beloppet.</p>
+    <div class="table-wrap"><table><thead><tr><th>Namn</th><th>Typ</th><th>Frånpris</th><th>Längd</th><th>Beskrivning</th><th>Visas</th><th></th></tr></thead><tbody>
+    ${list.map((p) => `<tr><td><strong>${esc(p.name)}</strong></td><td>${esc(TIER_NAMES[tierOf(p)])}</td><td class="num">${p.price ? 'från ' + kr(p.price) : '<span class="pill unpaid">Ej satt</span>'}</td><td class="num">${p.months} mån</td><td>${esc(p.description)}</td>
       <td><span class="pill ${p.active ? 'aktiv' : 'utgången'}">${p.active ? 'Ja' : 'Dold'}</span></td>
       <td><div class="actions"><button data-edit="${p.id}">Redigera</button><button class="danger" data-del="${p.id}">Ta bort</button></div></td></tr>`).join('')}
     </tbody></table></div>`;
   $('#new-p').onclick = () => packageForm();
   document.querySelectorAll('[data-edit]').forEach((b) => (b.onclick = () => packageForm(S.packages.find((p) => p.id === b.dataset.edit))));
-  document.querySelectorAll('[data-del]').forEach((b) => (b.onclick = async () => { if (!confirmDel('alternativet')) return; await api('DELETE', '/packages/' + b.dataset.del); load(); }));
+  document.querySelectorAll('[data-del]').forEach((b) => (b.onclick = async () => { if (!confirmDel('paketet')) return; await api('DELETE', '/packages/' + b.dataset.del); load(); }));
 }
 function packageForm(p) {
-  const isNew = !p; p = p || { active: true, months: 1 };
+  const isNew = !p; p = p || { active: true, months: 12, tier: 'bas', price: 0 };
   openForm({
-    title: isNew ? 'Nytt prisalternativ' : 'Redigera prisalternativ', json: true,
+    title: isNew ? 'Nytt paket' : 'Redigera paket', json: true,
     fields: [
-      { name: 'name', label: 'Namn *', value: p.name, required: true, help: 'T.ex. ”3 månader”' },
+      { name: 'name', label: 'Namn *', value: p.name, required: true, help: 'T.ex. ”Sponsor” eller ”Stora paketet”' },
+      { name: 'tier', label: 'Typ', type: 'select', value: tierOf(p), options: [['bas', 'Sponsor (bas) – namn och logga på sidan Sponsorer'], ['stor', 'Stora paketet – rullar på startsidan med länkar']] },
       { type: 'html', html: '<div class="grid-2">' },
-      { name: 'months', label: 'Antal månader *', type: 'number', min: 1, value: p.months, required: true },
-      { name: 'price', label: 'Pris (kr) *', type: 'number', min: 0, value: p.price, required: true },
+      { name: 'price', label: 'Frånpris (kr)', type: 'number', min: 0, value: p.price, help: 'Lägsta belopp. 0 = företaget väljer själv.' },
+      { name: 'months', label: 'Antal månader annonsen visas *', type: 'number', min: 1, value: p.months, required: true },
       { type: 'html', html: '</div>' },
       { name: 'description', label: 'Beskrivning', value: p.description },
       EN_OPEN, { name: 'name_en', label: 'Name', value: p.name_en }, { name: 'description_en', label: 'Description', value: p.description_en }, EN_CLOSE,
@@ -415,14 +428,19 @@ function packageForm(p) {
 }
 
 // ---------- Utskick ----------
+const TPL_INFO = {
+  reminder: ['Påminnelse om förlängning', (st) => `Skickas automatiskt ${esc(st.reminderDaysBefore)} dagar innan en annons går ut, och när du klickar <em>Skicka påminnelse</em> på en annons. Skickas inte till flergångsstödjare.`],
+  recurring: ['Flergångsstödjare – stöd igen', (st) => `Skickas automatiskt ${esc(st.recurringMonths || 12)} månader efter startdatum till företag som kryssat i <em>flergångsstödjare</em> och har betalat. Länken <code>{stödlänk}</code> leder till en dold sida där de själva väljer belopp.`],
+};
+let tplKey = 'reminder';
 const TPL_FIELDS = [
   ['kontaktperson', 'Kontaktpersonens namn'], ['företag', 'Företagets namn'], ['organisation', 'Hosiannaskolan eller NKC'],
-  ['slutdatum', 'När annonsen går ut'], ['dagar_kvar', 'Antal dagar kvar'], ['paket', 'Nuvarande period, t.ex. 2 månader'],
-  ['pris', 'Vad de betalade senast'], ['förnyelsepris', 'Pris för att förnya samma period'], ['prisalternativ', 'Lista med alla perioder och priser'],
-  ['förnyelselänk', 'Länk till förlängning med uppgifterna ifyllda'], ['ordernummer', 'Ordernummer'], ['webbplats', 'Webbplatsens adress'],
+  ['slutdatum', 'När annonsen går ut'], ['dagar_kvar', 'Antal dagar kvar'], ['paket', 'Paketet de har, t.ex. Stora paketet'],
+  ['pris', 'Vad de betalade senast'], ['förnyelsepris', 'Pris för att förnya samma paket'], ['prisalternativ', 'Lista med alla paket och frånpriser'],
+  ['förnyelselänk', 'Länk till förlängning med uppgifterna ifyllda'], ['stödlänk', 'Flergångsstödjare: länk till dold sida där de väljer belopp'], ['ordernummer', 'Ordernummer'], ['webbplats', 'Webbplatsens adress'],
 ];
 function renderMail() {
-  const tpl = S.mailTemplates.reminder;
+  const tpl = S.mailTemplates[tplKey] || S.mailTemplates.reminder;
   const smtpOk = S.settings.smtp ? !!(S.settings.smtp.host && S.settings.smtp.from) : null;
   const status = S.demo
     ? '<div class="notice">Det här är testversionen: inga mejl skickas på riktigt. De hamnar bara i listan längst ned, så att du kan se exakt vad som skulle ha skickats.</div>'
@@ -432,8 +450,9 @@ function renderMail() {
   const ads = [...S.ads].sort((a, b) => (b.endDate || '').localeCompare(a.endDate || ''));
   $('#view').innerHTML = `<div class="toolbar"><h1>Utskick</h1></div>
     ${status}
-    <div class="panel"><h2>Påminnelse om förlängning</h2>
-      <p class="help">Skickas automatiskt ${esc(S.settings.reminderDaysBefore)} dagar innan en annons går ut (antalet dagar ändras under Inställningar), och när du klickar <em>Påminn</em> på en annons. Ord inom klammerparentes, som <code>{företag}</code>, byts mot uppgifterna för varje annons.</p>
+    <div class="filters">${Object.entries(TPL_INFO).map(([k, [n]]) => `<button data-tpl="${k}" class="${k === tplKey ? 'on' : ''}">${esc(n)}</button>`).join('')}</div>
+    <div class="panel"><h2>${esc(TPL_INFO[tplKey][0])}</h2>
+      <p class="help">${TPL_INFO[tplKey][1](S.settings)} Tiden ändras under Inställningar. Ord inom klammerparentes, som <code>{företag}</code>, byts mot uppgifterna för varje annons.</p>
       <form id="tpl-form">
         <label class="field">Ämnesrad<input name="subject" value="${esc(tpl.subject)}" required></label>
         <label class="field">Text<textarea name="body" rows="16" required>${esc(tpl.body)}</textarea></label>
@@ -459,19 +478,20 @@ function renderMail() {
       <div class="mail-preview"><div class="mail-subject" id="pv-subject"></div><pre class="mail-text" id="pv-text"></pre></div>
     </div>
     <h2>Skickade mejl</h2>
-    <p class="help">Alla mejl webbplatsen skickat: orderbekräftelser, aviseringar och påminnelser om förlängning.</p>
+    <p class="help">Alla mejl webbplatsen skickat: orderbekräftelser, aviseringar om nya beställningar, påminnelser och mejl till flergångsstödjare.</p>
     <div class="table-wrap">${S.mailLog.length ? `<table><thead><tr><th>Tid</th><th>Till</th><th>Ämne</th><th>Status</th></tr></thead><tbody>
     ${S.mailLog.map((m) => `<tr><td class="num">${new Date(m.at).toLocaleString('sv-SE')}</td><td>${esc(m.to)}</td>
       <td><details><summary>${esc(m.subject)}</summary><div class="mail-text">${esc(m.text)}</div></details></td>
       <td><span class="pill ${m.status === 'skickat' ? 'aktiv' : 'unpaid'}">${esc(m.status)}</span></td></tr>`).join('')}
     </tbody></table>` : '<p class="empty">Inga utskick ännu.</p>'}</div>`;
+  document.querySelectorAll('[data-tpl]').forEach((b) => (b.onclick = () => { tplKey = b.dataset.tpl; renderMail(); }));
   bindTemplate();
 }
 function bindTemplate() {
   const form = $('#tpl-form');
   let lastField = form.elements.body;
   form.querySelectorAll('input, textarea').forEach((el) => el.addEventListener('focus', () => (lastField = el)));
-  const data = () => ({ subject: form.elements.subject.value, body: form.elements.body.value, subject_en: form.elements.subject_en.value, body_en: form.elements.body_en.value });
+  const data = () => ({ key: tplKey, subject: form.elements.subject.value, body: form.elements.body.value, subject_en: form.elements.subject_en.value, body_en: form.elements.body_en.value });
   let t = null;
   const preview = async () => {
     try {
@@ -489,12 +509,12 @@ function bindTemplate() {
     el.focus(); el.selectionStart = el.selectionEnd = s + v.length; later();
   }));
   form.onsubmit = async (e) => { e.preventDefault(); try { await api('PUT', '/mail-template', data()); toast('Mallen är sparad'); await load(); } catch (err) { alert(err.message); } };
-  $('#tpl-reset').onclick = async () => { if (!confirm('Ersätta mallen med standardtexten? Dina ändringar i mallen försvinner.')) return; await api('POST', '/mail-template/reset', {}); toast('Standardtexten är återställd'); await load(); };
+  $('#tpl-reset').onclick = async () => { if (!confirm('Ersätta mallen med standardtexten? Dina ändringar i mallen försvinner.')) return; await api('POST', '/mail-template/reset', { key: tplKey }); toast('Standardtexten är återställd'); await load(); };
   $('#tpl-test').onclick = async () => {
     try {
       if (form.querySelector(':invalid')) return alert('Fyll i ämne och text först.');
       await api('PUT', '/mail-template', data());
-      const r = await api('POST', '/mail-template/test', { adId: $('#tpl-ad').value, lang: $('#tpl-lang').value });
+      const r = await api('POST', '/mail-template/test', { key: tplKey, adId: $('#tpl-ad').value, lang: $('#tpl-lang').value });
       toast(`Testmejl till ${r.to}: ${r.status}`); await load();
     } catch (err) { alert(err.message); }
   };
@@ -540,9 +560,7 @@ function renderOrgs() {
     const o = s.orgs[k], n = (f) => `orgs.${k}.${f}`;
     return `<div class="panel"><h2>${esc(ORG_NAMES[k])}</h2>
       <h3>Gåvor och betalning</h3>
-      <div class="grid-3">${inp(n('swish'), 'Swishnummer', o.swish, 'text', 'Visas i sidfoten och används för QR-koden vid annonsbeställning.', '123 456 78 90')}${inp(n('bankgiro'), 'Bankgiro', o.bankgiro, 'text', '', '123-4567')}${inp(n('orgNumber'), 'Organisationsnummer', o.orgNumber)}</div>
-      <h3>Insamling (mätare på startsidan och sidan Ge en gåva)</h3>
-      <div class="grid-3">${inp(n('goal'), 'Insamlingsmål (kr)', o.goal || '', 'number', 'Lämna tomt eller 0 för att dölja mätaren.', '2000000')}${inp(n('raised'), 'Insamlat hittills (kr)', o.raised || '', 'number', o.raisedDate ? 'Senast uppdaterat ' + o.raisedDate + '.' : 'Uppdatera när nya gåvor kommit in.')}</div>
+      <div class="grid-3">${inp(n('swish'), 'Swishnummer', o.swish, 'text', 'Visas i sidfoten och används för QR-koderna för gåvor och annonser.', '123 456 78 90')}${inp(n('bankgiro'), 'Bankgiro', o.bankgiro, 'text', 'Visas på sidan Ge en gåva.', '123-4567')}${inp(n('orgNumber'), 'Organisationsnummer', o.orgNumber)}</div>
       <h3>Kontakt</h3>
       <div class="grid-3">${inp(n('email'), 'E-post', o.email, 'email')}${inp(n('phone'), 'Telefon', o.phone)}${inp(n('address'), 'Adress', o.address)}</div>
       <h3>Länkar (visas som ikoner)</h3>
@@ -593,8 +611,11 @@ function renderSettings() {
       <div class="grid-2">${inp('tagline', 'Slogan (svenska)', s.tagline)}${inp('tagline_en', 'Slogan (engelska)', s.tagline_en)}</div>
       ${inp('baseUrl', 'Webbplatsens adress', s.baseUrl, 'url', 'T.ex. https://www.hosiannaskolan.se – används i mejl och delningslänkar. Lämna tomt för att använda adressen besökaren har.')}
       ${inp('enDomains', 'Engelska domäner', s.enDomains || '', 'text', 'Besökare på de här adresserna får engelska från början, alla andra svenska. Skriv bara domänen, flera skiljs med komma, t.ex. rebuildgnarp.com. Domänerna måste också vara kopplade till webbhotellet. Besökaren kan alltid byta språk själv.')}
-      ${inp('notifyEmail', 'Avisera nya beställningar till', s.notifyEmail, 'email', 'Lämna tomt för att skicka till huvudadministratören.')}
-      <div class="grid-3">${inp('invoiceDueDays', 'Betalningsvillkor faktura (dagar)', s.invoiceDueDays, 'number')}${inp('reminderDaysBefore', 'Påminnelse – dagar innan annonsen går ut', s.reminderDaysBefore, 'number')}${inp('slideSeconds', 'Sekunder per annons i bildspelet', s.slideSeconds, 'number')}</div>
+      <div class="grid-3">${inp('slideSeconds', 'Sekunder per annons i bildspelet', s.slideSeconds, 'number')}</div>
+    </div>
+    <div class="panel"><h2>Beställningar</h2>
+      ${inp('notifyEmail', 'E-post för nya beställningar', s.notifyEmail, 'email', 'Hit skickas ett mejl med länk till admin varje gång ett företag beställer, så att du vet att något ska hanteras. Lämna tomt för att skicka till huvudadministratören.')}
+      <div class="grid-3">${inp('invoiceDueDays', 'Betalningsvillkor faktura (dagar)', s.invoiceDueDays, 'number')}${inp('reminderDaysBefore', 'Påminnelse – dagar innan annonsen går ut', s.reminderDaysBefore, 'number')}${inp('recurringMonths', 'Flergångsstödjare – mejl efter antal månader', s.recurringMonths || 12, 'number', 'Räknas från annonsens startdatum.')}</div>
     </div>
     <div class="panel"><h2>E-post (SMTP)</h2>
       ${S.demo ? '<p class="notice">I testversionen skickas inga mejl och e-postinställningarna kan inte ändras.</p>' : ''}

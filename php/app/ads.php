@@ -1,7 +1,10 @@
 <?php
-// Annonser: avpublicering när perioden är slut och påminnelsemejl innan dess.
+// Annonser: avpublicering när perioden är slut, påminnelsemejl innan dess och
+// mejl till flergångsstödjare efter x månader.
 
 declare(strict_types=1);
+
+const MAIL_KEYS = ['reminder', 'recurring'];
 
 /**
  * Går igenom annonserna. Körs högst en gång i timmen när någon besöker sidan
@@ -20,33 +23,42 @@ function check_ads(bool $force = false): void
 
     $today = today();
     $days = (int) (DB::$d['settings']['reminderDaysBefore'] ?? 7) ?: 7;
+    $months = (int) (DB::$d['settings']['recurringMonths'] ?? 12) ?: 12;
     $limit = date('Y-m-d', strtotime("+$days days"));
     foreach (array_keys(DB::$d['ads']) as $i) {
         $ad = &DB::$d['ads'][$i];
         if ($ad['status'] === 'aktiv' && ($ad['endDate'] ?? '') <= $today) $ad['status'] = 'utgången';
-        $send = $ad['status'] === 'aktiv' && empty($ad['reminderSentAt']) && empty($ad['renewedBy']) && !empty($ad['email']) && ($ad['endDate'] ?? '') <= $limit;
+        $open = empty($ad['renewedBy']) && !empty($ad['email']);
+        // Flergångsstödjare får ett mejl där de själva väljer belopp, i stället för den vanliga påminnelsen.
+        $recurring = !empty($ad['recurring']);
+        $sendRecurring = $recurring && $open && !empty($ad['paid']) && in_array($ad['status'], ['aktiv', 'utgången'], true)
+            && empty($ad['recurringSentAt']) && !empty($ad['startDate']) && add_months($ad['startDate'], $months) <= $today;
+        $sendReminder = !$recurring && $open && $ad['status'] === 'aktiv' && empty($ad['reminderSentAt']) && ($ad['endDate'] ?? '') <= $limit;
         unset($ad);
-        if ($send) send_reminder($i);
+        if ($sendRecurring) send_ad_mail($i, 'recurring');
+        if ($sendReminder) send_ad_mail($i, 'reminder');
     }
     DB::save();
 }
 
-// Påminnelsemejlet byggs från mallen under Admin → Utskick. {fält} byts mot annonsens uppgifter.
+// Mejlen byggs från mallarna under Admin → Utskick. {fält} byts mot annonsens uppgifter.
 function reminder_vars(array $ad): array
 {
     $en = ($ad['lang'] ?? 'sv') === 'en'; $lang = $en ? 'en' : 'sv'; $o = org($ad['org'] ?? 'hosianna');
     $pkg = null; foreach (DB::$d['packages'] as $p) if ($p['id'] === ($ad['packageId'] ?? null)) $pkg = $p;
-    $renewPrice = $pkg && ($pkg['active'] ?? true) !== false ? $pkg['price'] : ($ad['price'] ?? 0);
+    $renewPrice = $pkg && ($pkg['active'] ?? true) !== false ? max((int) $pkg['price'], (int) ($ad['price'] ?? 0)) : ($ad['price'] ?? 0);
     $daysLeft = !empty($ad['endDate']) ? max(0, (int) round((strtotime($ad['endDate']) - strtotime(today())) / 86400)) : '';
-    $alts = array_map(fn($p) => '– ' . ($en && !empty($p['name_en']) ? $p['name_en'] : $p['name']) . ': ' . kr($p['price'], $lang),
+    $alts = array_map(fn($p) => '– ' . ($en && !empty($p['name_en']) ? $p['name_en'] : $p['name']) . ': ' . price_label($p, $lang),
         array_filter(DB::$d['packages'], fn($p) => ($p['active'] ?? true) !== false));
+    $token = $ad['renewToken'] ?? '';
     return [
         'kontaktperson' => ($ad['contactName'] ?? '') ?: ($ad['company'] ?? ''), 'företag' => $ad['company'] ?? '', 'organisation' => $o['name'],
         'slutdatum' => fmt_date($lang, $ad['endDate'] ?? ''), 'startdatum' => fmt_date($lang, $ad['startDate'] ?? ''), 'dagar_kvar' => $daysLeft,
         'paket' => $pkg ? ($en && !empty($pkg['name_en']) ? $pkg['name_en'] : $pkg['name']) : ($ad['packageName'] ?? ''),
         'pris' => kr($ad['price'] ?? 0, $lang), 'förnyelsepris' => kr($renewPrice ?: 0, $lang),
         'prisalternativ' => implode("\n", $alts),
-        'förnyelselänk' => base_url() . '/annonser?forlang=' . ($ad['renewToken'] ?? '') . ($en ? '&lang=en' : ''),
+        'förnyelselänk' => base_url() . '/annonser?forlang=' . $token . ($en ? '&lang=en' : ''),
+        'stödlänk' => base_url() . '/stod/' . $token . ($en ? '?lang=en' : ''),
         'ordernummer' => $ad['orderNo'] ?? '', 'webbplats' => base_url(),
     ];
 }
@@ -54,18 +66,19 @@ function fill_tpl($tpl, array $vars): string
 {
     return preg_replace_callback('/\{([\wåäöÅÄÖ_]+)\}/u', fn($m) => array_key_exists($m[1], $vars) ? (string) $vars[$m[1]] : $m[0], (string) $tpl);
 }
-function reminder_mail(array $ad, ?array $tpl = null): array
+function reminder_mail(array $ad, ?array $tpl = null, string $key = 'reminder'): array
 {
-    $tpl ??= DB::$d['mailTemplates']['reminder'];
+    $tpl ??= DB::$d['mailTemplates'][$key];
     $en = ($ad['lang'] ?? 'sv') === 'en'; $vars = reminder_vars($ad);
     $subject = ($en && !empty($tpl['subject_en'])) ? $tpl['subject_en'] : $tpl['subject'];
     $body = ($en && !empty($tpl['body_en'])) ? $tpl['body_en'] : $tpl['body'];
     return ['subject' => fill_tpl($subject, $vars), 'text' => fill_tpl($body, $vars)];
 }
-function send_reminder(int $i): array
+function send_ad_mail(int $i, string $key): array
 {
-    DB::$d['ads'][$i]['reminderSentAt'] = now_iso();
+    DB::$d['ads'][$i][$key === 'recurring' ? 'recurringSentAt' : 'reminderSentAt'] = now_iso();
     $ad = DB::$d['ads'][$i];
-    $m = reminder_mail($ad);
+    $m = reminder_mail($ad, null, $key);
     return send_mail($ad['email'], $m['subject'], $m['text']);
 }
+function send_reminder(int $i): array { return send_ad_mail($i, !empty(DB::$d['ads'][$i]['recurring']) ? 'recurring' : 'reminder'); }

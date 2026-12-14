@@ -23,6 +23,7 @@ Varje sida har en svensk fil (`.sv.md`) och en engelsk (`.en.md`).
 | `home` | Startsidan: rubriken över bildspelet. Första stycket visas under bildspelet, resten ovanför dagboksinläggen |
 | `info` | Startsidan: de tre numrerade rutorna |
 | `gava` | Ge en gåva |
+| `sponsorer` | Sponsorer: texten överst. Företagen visas automatiskt under |
 | `annonser` | Annonser |
 | `galleri` | Galleri |
 | `hosianna` | Hosiannaskolan |

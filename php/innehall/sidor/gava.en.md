@@ -6,6 +6,6 @@
 
 # Give a gift
 
-Every gift, large or small, helps us rebuild. Choose who you want to support and how much you want to give. You get a Swish code to scan with your phone, or you can pay by bank giro.
+Every gift, large or small, helps us rebuild. Choose who you want to support and how much you want to give. Pay by Swish – you get a code to scan with your phone – or by bank giro. Write **branden** as the message.
 
 Want to support both the school and the church? Give a gift to each of them.

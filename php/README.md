@@ -43,7 +43,9 @@ När du har loggat in kan du tömma lösenordet i `config.php`. Det sparas krypt
 1. Under **Inställningar**, fyll i webbplatsens adress, till exempel `https://www.hosiannaskolan.se`.
 2. Fyll i den engelska domänen under **Engelska domäner**.
 3. Fyll i e-postuppgifterna (SMTP). Klicka sedan på **Skicka testmejl till mig**.
-4. Under **Organisationer**, fyll i Swishnummer, bankgiro och insamlingsmål.
+4. Under **Organisationer**, fyll i Swishnummer och bankgiro.
+5. Under **Paket & priser**, sätt frånpris för de två paketen.
+6. Under **Inställningar → Beställningar**, fyll i vilken e-postadress som ska få mejl om nya beställningar.
 
 ### 5. Två domäner
 
