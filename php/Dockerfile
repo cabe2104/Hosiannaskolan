@@ -21,5 +21,7 @@ RUN mkdir -p /var/www/html/data /var/www/html/uploads \
 
 # Render bestämmer porten med variabeln PORT (standard 10000).
 COPY docker-start.sh /usr/local/bin/docker-start.sh
-RUN sed -i 's/$//' /usr/local/bin/docker-start.sh && chmod +x /usr/local/bin/docker-start.sh  && rm -f /var/www/html/docker-start.sh
+RUN sed -i 's/\r$//' /usr/local/bin/docker-start.sh \
+ && chmod +x /usr/local/bin/docker-start.sh \
+ && rm -f /var/www/html/docker-start.sh /var/www/html/Dockerfile
 CMD ["/usr/local/bin/docker-start.sh"]
