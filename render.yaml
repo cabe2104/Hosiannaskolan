@@ -7,7 +7,7 @@
 # blir huvudadministratör. Testversionen har också ett demokonto (visas överst på sidan).
 services:
   - type: web
-    name: hosiannaskolan-demo
+    name: efterbranden-demo
     runtime: docker
     plan: free
     dockerfilePath: ./php/Dockerfile

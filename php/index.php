@@ -207,9 +207,10 @@ function order_ad(array $ctx): never
         'recurring' => truthy($b['recurring'] ?? false), 'amount' => $rawAmount,
     ];
     $min = $pkg ? (int) $pkg['price'] : 0;
-    $amount = $rawAmount === '' ? $min : (ctype_digit($rawAmount) ? (int) $rawAmount : -1);
+    $amount = $rawAmount === '' ? 0 : (ctype_digit($rawAmount) ? (int) $rawAmount : -1);
     $error = null;
     if (!$pkg) $error = t($lang, 'err_package');
+    elseif ($rawAmount === '') $error = t($lang, 'err_amount_required');
     elseif ($amount < 0 || $amount > 1000000) $error = t($lang, 'err_amount');
     elseif ($amount < max(1, $min)) $error = $min > 0 ? t($lang, 'err_amount_min', ['p' => kr($min, $lang)]) : t($lang, 'own_amount_req') . '.';
     elseif (!$v['company'] || !$v['contactName']) $error = t($lang, 'err_required');

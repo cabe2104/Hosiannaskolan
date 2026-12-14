@@ -18,3 +18,21 @@ Vår kyrka är mer än sina väggar. Vi är fortfarande en församling och vår 
 Många har hört av sig och frågat hur de kan hjälpa till. Det betyder mycket för oss. Gåvorna hjälper oss att bygga upp verksamheten igen och ge församlingen ett hem där vi kan fortsätta skapa mötesplatser för alla generationer.
 
 Alla gåvor, stora som små, har stor betydelse. Hjälp oss att tillsammans bygga upp något nytt!
+
+# Om Nordanstigs Kristna Center
+
+Nordanstigs Kristna Center är en församling i Gnarp med gudstjänster, barn- och ungdomsverksamhet och en gemenskap för alla åldrar. Huset på Bergevägen var vårt hem, men också en mötesplats för hela bygden: i caféet, på konferenserna och i musikstudion.
+
+Sedan 2008 arrangerar vi också det internationella ungdomslägret Acts Camp, som samlar unga från flera länder.
+
+# Det här förlorades i branden
+
+**Kyrkan:** kyrksalen där vi firade gudstjänst, döpte, vigde och samlades i både glädje och sorg.
+
+**Caféet och konferensdelen:** vårt nybyggda café på över 200 kvadratmeter, färdigställt 2026, med tillhörande konferenslokaler.
+
+**Musikstudion:** en fullt utrustad studio med instrument och teknik.
+
+**Acts Camp:** allt material som samlats in för lägret sedan starten 2008.
+
+**Skolan:** grundskolan F–9, fritids och förskolan, som delade huset med oss.

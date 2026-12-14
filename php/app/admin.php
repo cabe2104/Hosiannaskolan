@@ -29,6 +29,10 @@ function demo_seed(): void
     if (!empty(DB::$d['demoSeeded'])) return;
     $d = &DB::$d;
     $d['demoSeeded'] = true;
+    foreach (ORGS as $k) {
+        if (($d['settings']['orgs'][$k]['swish'] ?? '') === '') $d['settings']['orgs'][$k]['swish'] = '123 118 11 89'; // Swish testnummer
+        if (($d['settings']['orgs'][$k]['bankgiro'] ?? '') === '') $d['settings']['orgs'][$k]['bankgiro'] = '000-0000';
+    }
     $d['admins'][] = ['id' => id(), 'email' => DEMO_USER, 'name' => 'Demo', 'hash' => password_hash(DEMO_PASS, PASSWORD_BCRYPT, ['cost' => 10]), 'role' => 'admin', 'status' => 'active', 'createdAt' => now_iso()];
     $pkg = []; foreach ($d['packages'] as $p) $pkg[$p['tier'] ?? 'stor'] ??= $p;
     $ads = [

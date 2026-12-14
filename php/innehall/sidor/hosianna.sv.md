@@ -18,3 +18,19 @@ Tack för varje gåva och för att du delar insamlingen vidare.
 # Om Hosiannaskolan
 
 Hosiannaskolan i Gnarp är en friskola med kristen profil för förskoleklass till årskurs 9, med fritidshem och förskola. Skolan startade 1996. Hos oss är trygghet, allas lika värde och små elevgrupper viktiga, och varje elev ska få växa som person.
+
+# En skola där varje barn blir sett
+
+Hosiannaskolan har funnits i Gnarp sedan 1996. Här går barn från förskolan ända upp till årskurs 9, och många familjer har haft flera generationer av barn hos oss. Det gör skolan till en trygg punkt i bygden, där lärare, föräldrar och barn känner varandra.
+
+Vi har små elevgrupper och ser varje barn. Den kristna profilen märks i hur vi möter varandra: med respekt, omtanke och tron på att alla är lika mycket värda.
+
+# Det här förlorade vi i branden
+
+**Lokalerna:** klassrum, förskolans och fritidshemmets rum, matsal och de gemensamma utrymmen där barnen lekte och samlades.
+
+**Läromedel och skolmaterial:** böcker, material som lärarna byggt upp under många år och elevernas egna arbeten.
+
+**Utrustning:** möbler, teknik, leksaker och allt som behövs för att förskolan, fritids och skolan ska fungera en vanlig dag.
+
+Men det svåraste att förlora är platsen i sig: den plats där barnen kände sig hemma. Det är den vi vill bygga upp igen.

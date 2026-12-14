@@ -17,3 +17,21 @@ Our church is more than its walls. We are still a congregation and our fellowshi
 Many people have asked how they can help. That means a great deal to us. Your gifts help us rebuild and give the congregation a home where we can keep creating meeting places for all generations.
 
 Every gift, large or small, matters. Help us build something new together!
+
+# About Nordanstigs Kristna Center
+
+Nordanstigs Kristna Center is a church in Gnarp with services, children's and youth work and a community for all ages. The building on Bergevägen was our home, but also a meeting place for the whole area: in the café, at conferences and in the music studio.
+
+Since 2008 we have also run the international youth camp Acts Camp, which brings together young people from several countries.
+
+# What was lost in the fire
+
+**The church:** the sanctuary where we held services, baptisms and weddings, and gathered in both joy and grief.
+
+**The café and conference area:** our newly built café of more than 200 square metres, completed in 2026, with its conference rooms.
+
+**The music studio:** a fully equipped studio with instruments and technology.
+
+**Acts Camp:** all the material gathered for the camp since it began in 2008.
+
+**The school:** the F–9 school, after-school centre and preschool, which shared the building with us.

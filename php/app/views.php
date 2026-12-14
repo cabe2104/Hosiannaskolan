@@ -229,7 +229,7 @@ function hero_show(string $lang, ?array $f): string
     if (!$slides) return '<section class="hero-show hero-empty">' . $text . '</section>';
     $imgs = ''; $caps = '';
     foreach ($slides as $i => $s) {
-        $imgs .= '<li class="slide hero-slide"><img src="' . esc($s['image']) . '" alt="' . esc(L($lang, $s, 'caption')) . '" ' . ($i ? 'loading="lazy"' : 'fetchpriority="high"') . '></li>';
+        $imgs .= '<li class="slide hero-slide"><span class="hero-bg" style="background-image:url(\'' . esc($s['image']) . '\')"></span><img src="' . esc($s['image']) . '" alt="' . esc(L($lang, $s, 'caption')) . '" ' . ($i ? 'loading="lazy"' : 'fetchpriority="high"') . '></li>';
         $caps .= '<li class="carousel-caption' . ($i ? '' : ' on') . '">' . esc(L($lang, $s, 'caption')) . '</li>';
     }
     return '<section class="hero-show" data-carousel aria-roledescription="carousel" aria-label="' . esc(t($lang, 'fire_images')) . '" data-interval="6">
@@ -440,7 +440,7 @@ function view_annonser(array $ctx, ?array $renewAd = null, ?string $error = null
         <legend><span class="step">2</span> ' . t($lang, 'step_period') . '</legend>
         <div class="packages">' . $pkgOpts . '</div>
         <div class="grid-2">
-          <label class="field amount-field"><span class="amount-label" data-opt="' . esc(t($lang, 'own_amount')) . '" data-req="' . esc(t($lang, 'own_amount_req')) . ' *">' . t($lang, 'own_amount') . '</span><input type="number" name="amount" min="1" max="1000000" step="1" inputmode="numeric" value="' . $val('amount') . '"><small>' . t($lang, 'own_amount_help') . '</small><small class="amount-error" role="alert" hidden></small></label>
+          <label class="field amount-field"><span class="amount-label">' . t($lang, 'own_amount_req') . ' *</span><input type="number" name="amount" min="1" max="1000000" step="1" inputmode="numeric" required value="' . $val('amount') . '"><small class="amount-help" data-tpl="' . esc(t($lang, 'own_amount_help', ['p' => '{p}'])) . '">' . t($lang, 'own_amount_help0') . '</small><small class="amount-error" role="alert" hidden></small></label>
           ' . ($renewAd ? '' : '<label class="field">' . t($lang, 'start_date') . '<input type="date" name="startDate" value="' . esc(($v['startDate'] ?? '') ?: today()) . '" min="' . today() . '"></label>') . '
         </div>
         <label class="check recurring-check"><input type="checkbox" name="recurring" value="1"' . ($recurring ? ' checked' : '') . '> <span><strong>' . t($lang, 'recurring') . '</strong> <span class="heart-inline" aria-hidden="true">♥</span><br><small class="muted">' . esc(t($lang, 'recurring_help', ['m' => (int) ($s['recurringMonths'] ?? 12)])) . '</small></span></label>
@@ -583,7 +583,6 @@ function view_org(array $ctx, string $key): string
       ' . international_box($lang, $key) . '
     </aside>
   </div>
-  <section class="wrap"><h2>' . t($lang, 'news_from') . ' ' . esc($o['name']) . '</h2>' . post_cards($lang, published_posts($key)) . '</section>
   <section class="wrap"><h2>' . t($lang, 'images') . '</h2>' . gallery_items($lang, array_values(array_filter(DB::$d['gallery'], fn($g) => $g['org'] === $key))) . '</section>';
     return layout($ctx, ['title' => $o['name'], 'active' => $key, 'body' => $body, 'meta' => ['url' => ORG_PATH[$key]]]);
 }
@@ -612,29 +611,28 @@ function view_gava(array $ctx, ?string $org, ?int $amount, ?string $qr, string $
 {
     $lang = $ctx['lang'];
     $o = $org ? orgs()[$org] : null;
-    $contact = $o && $o['email'] ? ' <a href="mailto:' . esc($o['email']) . '">' . esc($o['email']) . '</a>' : '';
     $result = '';
     if ($o && $amount && $method === 'bankgiro') {
         $result = '
-    <div class="gift-result" id="betala">' . ($o['bankgiro'] ? '
+    <div class="gift-result" id="betala">
       <div class="swish-box"><div>
         <h2>' . t($lang, 'gift_bg_title') . '</h2>
-        <div class="prose">' . rich_text(t($lang, 'gift_bg_text', ['bg' => $o['bankgiro'], 'o' => $o['name']])) . '</div>
-        <p class="swish-rows">' . t($lang, 'bankgiro') . ': <strong>' . esc($o['bankgiro']) . '</strong> (' . esc($o['name']) . ')<br>' . t($lang, 'amount') . ': <strong>' . kr($amount, $lang) . '</strong><br>' . t($lang, 'message') . ': <strong>' . GIFT_MESSAGE . '</strong></p>
-      </div></div>' : '<p class="notice">' . t($lang, 'gift_no_bg') . $contact . '</p>') . '
+        ' . ($o['bankgiro'] ? '<div class="prose">' . rich_text(t($lang, 'gift_bg_text', ['bg' => $o['bankgiro'], 'o' => $o['name']])) . '</div>' : '') . '
+        <p class="swish-rows">' . ($o['bankgiro'] ? t($lang, 'bankgiro') . ': <strong>' . esc($o['bankgiro']) . '</strong> (' . esc($o['name']) . ')<br>' : '') . t($lang, 'amount') . ': <strong>' . kr($amount, $lang) . '</strong><br>' . t($lang, 'message') . ': <strong>' . GIFT_MESSAGE . '</strong></p>
+      </div></div>
     </div>';
     } elseif ($o && $amount) {
         $result = '
-    <div class="gift-result" id="betala">' . ($o['swish'] ? '
+    <div class="gift-result" id="betala">
       <div class="swish-box">
         ' . ($qr ? '<img src="' . $qr . '" alt="Swish QR" width="200" height="200">' : '') . '
         <div>
           <h2>' . t($lang, 'gift_thanks') . '</h2>
           <p>' . t($lang, 'gift_scan') . '</p>
-          <p class="swish-rows">' . t($lang, 'number') . ': <strong>' . esc($o['swish']) . '</strong> (' . esc($o['name']) . ')<br>' . t($lang, 'amount') . ': <strong>' . kr($amount, $lang) . '</strong><br>' . t($lang, 'message') . ': <strong>' . GIFT_MESSAGE . '</strong></p>
-          <a class="btn swish-app" href="' . esc(swish_link($o['swish'], $amount, GIFT_MESSAGE)) . '">' . t($lang, 'open_swish') . '</a>
+          <p class="swish-rows">' . ($o['swish'] ? t($lang, 'number') . ': <strong>' . esc($o['swish']) . '</strong> (' . esc($o['name']) . ')<br>' : '') . t($lang, 'amount') . ': <strong>' . kr($amount, $lang) . '</strong><br>' . t($lang, 'message') . ': <strong>' . GIFT_MESSAGE . '</strong></p>
+          ' . ($o['swish'] ? '<a class="btn swish-app" href="' . esc(swish_link($o['swish'], $amount, GIFT_MESSAGE)) . '">' . t($lang, 'open_swish') . '</a>' : '') . '
         </div>
-      </div>' : '<p class="notice">' . t($lang, 'gift_no_swish') . $contact . '</p>') . '
+      </div>
     </div>';
     }
     $card = function (string $k) use ($lang, $org, $amount, $method) {

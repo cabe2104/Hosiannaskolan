@@ -20,7 +20,7 @@ const DEMO_PASS = 'hosianna-demo';
 define('DATA_DIR', rtrim($CONFIG['data_dir'], '/\\'));
 define('UPLOAD_DIR', ROOT . '/uploads');
 const ORGS = ['hosianna', 'nkc'];
-const SCHEMA = 4; // höjs när migrate() får nya steg
+const SCHEMA = 5; // höjs när migrate() får nya steg
 
 // Mapparna skapas vid första start. data/ får aldrig visas på webben.
 foreach ([DATA_DIR, DATA_DIR . '/sessions', UPLOAD_DIR] as $dir) if (!is_dir($dir)) mkdir($dir, 0775, true);
@@ -102,7 +102,8 @@ function seed(): array
         'settings' => $s['settings'],
         'packages' => array_map(fn($x) => ['id' => id()] + $x, $s['packages']),
         'sections' => [],
-        'ads' => [], 'posts' => [], 'gallery' => [], 'gifts' => [], 'mailLog' => [],
+        'ads' => [], 'posts' => [], 'gifts' => [], 'mailLog' => [],
+        'gallery' => array_map(fn($x) => ['id' => id()] + $x, $s['gallery']),
     ];
     // Texter och dagboksinlägg hämtas från mappen innehall/ (redigeras i GitHub).
     content_import($d);
@@ -126,6 +127,8 @@ function migrate(array $d): array
     if ($old < 4 && (int) ($d['settings']['recurringMonths'] ?? 12) === 12) $d['settings']['recurringMonths'] = 6;
     foreach ($d['ads'] as &$a) if (!empty($a['paid']) && empty($a['paidAt'])) $a['paidAt'] = $a['createdAt'] ?? now_iso();
     unset($a);
+    // Schema 5: galleriet får före/efter-bilder om det är tomt.
+    if ($old < 5 && !$d['gallery']) $d['gallery'] = array_map(fn($x) => ['id' => id()] + $x, $s['gallery']);
     // YouTube-klipp stöds inte längre på startsidan.
     $d['schema'] = SCHEMA;
     foreach ($d['homeMedia'] as $k => $m) if (($m['type'] ?? '') === 'youtube') $d['homeMedia'][$k] = ['type' => 'image', 'src' => '', 'caption' => '', 'caption_en' => '', 'autoplay' => false];

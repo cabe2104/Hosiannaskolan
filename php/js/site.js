@@ -66,23 +66,20 @@ if (form) {
   const swishRadio = form.querySelector('input[name=payment][value=swish]');
   const amount = form.querySelector('input[name=amount]');
   const amountErr = form.querySelector('.amount-error');
-  const amountLabel = form.querySelector('.amount-label');
+  const amountHelp = form.querySelector('.amount-help');
   const bigOnly = form.querySelector('.big-only');
   const update = () => {
     const p = form.querySelector('input[name=packageId]:checked');
     const min = p ? Number(p.dataset.price) : 0;
-    // Frånpris 0: företaget måste själv ange ett belopp. Annars är beloppet valfritt men minst frånpriset.
+    // Beloppsfältet är tomt från början. Beloppet måste vara minst det valda paketets frånpris.
     amount.min = Math.max(1, min);
-    amount.required = !min;
-    amountLabel.textContent = min ? amountLabel.dataset.opt : amountLabel.dataset.req;
-    amount.placeholder = min ? String(min) : '';
+    if (p && min) amountHelp.textContent = amountHelp.dataset.tpl.replace('{p}', Number(min).toLocaleString(sum.dataset.locale) + sum.dataset.cur);
     const own = amount.value === '' ? null : Number(amount.value);
     const tooLow = own !== null && own < min;
     amount.setCustomValidity(tooLow ? p.dataset.minText : '');
     amountErr.textContent = tooLow ? p.dataset.minText : '';
     amountErr.hidden = !tooLow;
-    const total = own !== null && own >= min ? own : min;
-    sum.textContent = p && total ? Number(total).toLocaleString(sum.dataset.locale) + sum.dataset.cur : '–';
+    sum.textContent = p && own !== null && own >= Math.max(1, min) ? Number(own).toLocaleString(sum.dataset.locale) + sum.dataset.cur : '–';
     if (bigOnly) bigOnly.hidden = !p || p.dataset.tier !== 'stor';
     const bas = !!p && p.dataset.tier === 'bas';
     form.querySelectorAll('.logo-field').forEach((el) => (el.hidden = bas));

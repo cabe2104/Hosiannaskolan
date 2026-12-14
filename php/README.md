@@ -69,7 +69,8 @@ Webbplatsens adress blir **efterbranden.se**. Koppla den, och en eventuell engel
 Testversionen på Render kör den här PHP-koden i en Docker-behållare (`Dockerfile` i den här mappen, `render.yaml` i roten av repot). Websupport använder inte de filerna.
 
 - Render bygger om testversionen automatiskt när ny kod pushas till GitHub.
-- Byter du från den gamla Node-testversionen: öppna tjänsten i Render, välj **Settings** och kontrollera att **Runtime** är Docker. Annars skapar du den på nytt med **New → Blueprint**.
+- Tjänsten heter **efterbranden-demo** och får adressen `https://efterbranden-demo.onrender.com` (om namnet är ledigt visar Render den adressen under tjänstens namn).
+- Den gamla Node-tjänsten **hosiannaskolan-demo** kan inte byta till PHP. Ta bort den i Render under **Settings → Delete Web Service** när den nya fungerar.
 - Fyll i `ADMIN_EMAIL` och `ADMIN_PASSWORD` under **Environment** i Render. Det kontot blir huvudadministratör.
 - Testversionen (`DEMO=1`) har också ett demokonto (en vanlig administratör) som visas överst på sidan, några påhittade sponsorer och givare, och skickar inga mejl.
 - Gratisnivån har ingen beständig disk. Ändringar i admin försvinner när tjänsten startar om. Texter och dagboksinlägg i `innehall/` finns alltid kvar.

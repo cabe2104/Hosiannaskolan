@@ -209,10 +209,12 @@ p { margin: 0 0 1em; }
 
 /* Bildspel med brandbilder överst på startsidan */
 .hero-show { background: #141210; color: #fff; }
-.hero-show .carousel-frame { position: relative; height: clamp(440px, 64vh, 580px); overflow: hidden; }
+.hero-show .carousel-frame { position: relative; height: clamp(480px, 80vh, 780px); overflow: hidden; }
 .hero-show .slides { list-style: none; margin: 0; padding: 0; display: grid; height: 100%; }
 .hero-show .hero-slide { position: relative; display: block; padding: 0; min-height: 0; height: 100%; }
-.hero-slide img { width: 100%; height: 100%; object-fit: cover; }
+.hero-slide { overflow: hidden; }
+.hero-bg { position: absolute; inset: -40px; background-size: cover; background-position: center; filter: blur(28px) brightness(.55); }
+.hero-slide img { position: relative; width: 100%; height: 100%; object-fit: contain; object-position: right center; }
 .hero-slide::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(12, 10, 8, .82) 0%, rgba(12, 10, 8, .55) 45%, rgba(12, 10, 8, .12) 100%), linear-gradient(0deg, rgba(0, 0, 0, .55) 0%, transparent 35%); }
 .hero-text { position: absolute; inset: 0; margin: 0 auto; z-index: 2; display: flex; flex-direction: column; justify-content: center; pointer-events: none; }
 .hero-text > * { max-width: 620px; }
@@ -233,7 +235,8 @@ p { margin: 0 0 1em; }
 .hero-empty .hero-text { position: relative; padding: 64px 24px; }
 .home-lead { margin-top: 32px; color: var(--ink-2); font-size: 1.04rem; }
 @media (max-width: 700px) {
-  .hero-show .carousel-frame { height: 520px; }
+  .hero-show .carousel-frame { height: 560px; }
+  .hero-slide img { object-position: center top; }
   .hero-slide::after { background: linear-gradient(0deg, rgba(12, 10, 8, .88) 0%, rgba(12, 10, 8, .6) 55%, rgba(12, 10, 8, .25) 100%); }
   .hero-text { justify-content: flex-end; padding-bottom: 72px; }
   .hero-text p { font-size: .98rem; }

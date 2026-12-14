@@ -51,7 +51,7 @@ Så här publicerar du testversionen första gången:
 1. Logga in på [render.com](https://render.com) med ditt GitHub-konto.
 2. Välj **New → Blueprint** och sedan repot **Hosiannaskolan**. Render läser filen `render.yaml`.
 3. Fyll i `ADMIN_EMAIL` och `ADMIN_PASSWORD`. Det kontot blir huvudadministratör.
-4. Klicka **Apply**. Efter några minuter får du en adress, till exempel `https://hosiannaskolan-demo.onrender.com`, som du kan dela.
+4. Klicka **Apply**. Efter några minuter får du en adress, till exempel `https://efterbranden-demo.onrender.com`, som du kan dela.
 
 I testversionen (`DEMO=1`):
 - Det finns påhittade sponsorer och givare.

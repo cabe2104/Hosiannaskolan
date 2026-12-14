@@ -119,8 +119,8 @@
     "from_price": "från {p}",
     "any_amount": "Valfritt belopp",
     "own_amount": "Vill ni ge mer? Ange ert belopp (kr)",
-    "own_amount_help": "Lämna tomt för att betala frånpriset. Ett högre belopp blir det som står på beställningen.",
-    "own_amount_req": "Ange belopp (kr)",
+    "own_amount_help": "Minst {p} för det paket ni valt. Beloppet blir det som står på beställningen.",
+    "own_amount_req": "Belopp (kr)",
     "err_amount_min": "Annonsen gäller från {p}. Ange minst det beloppet.",
     "err_amount": "Ange ett belopp i hela kronor.",
     "links_title": "Länkar (bara stora paketet, valfria)",
@@ -149,7 +149,9 @@
     "gift_name_saved": "Tack! Ditt namn visas på sidan Sponsorer när gåvan har kommit in.",
     "intl_title": "Ge från utlandet",
     "intl_text": "Använd uppgifterna nedan för en banköverföring från ett annat land. Skriv **branden** som meddelande.",
-    "logo_help_bas": "Baspaketet visar bara ert företagsnamn."
+    "logo_help_bas": "Baspaketet visar bara ert företagsnamn.",
+    "own_amount_help0": "Välj ett paket ovan. Beloppet måste vara minst paketets frånpris.",
+    "err_amount_required": "Ange ett belopp. Det måste vara minst paketets frånpris."
   },
   "en": {
     "nav_diary": "Diary",
@@ -271,8 +273,8 @@
     "from_price": "from {p}",
     "any_amount": "Any amount",
     "own_amount": "Would you like to give more? Enter your amount (SEK)",
-    "own_amount_help": "Leave empty to pay the starting price. A higher amount is what will appear on the order.",
-    "own_amount_req": "Enter amount (SEK)",
+    "own_amount_help": "At least {p} for the package you chose. This amount is what will appear on the order.",
+    "own_amount_req": "Amount (SEK)",
     "err_amount_min": "The ad starts at {p}. Please enter at least that amount.",
     "err_amount": "Enter an amount in whole kronor.",
     "links_title": "Links (large package only, optional)",
@@ -301,6 +303,8 @@
     "gift_name_saved": "Thank you! Your name will be shown on the Sponsors page once the gift has arrived.",
     "intl_title": "Giving from abroad",
     "intl_text": "Use the details below for a bank transfer from another country. Please write **branden** as the reference.",
-    "logo_help_bas": "The basic package shows your company name only."
+    "logo_help_bas": "The basic package shows your company name only.",
+    "own_amount_help0": "Choose a package above. The amount must be at least the package starting price.",
+    "err_amount_required": "Please enter an amount. It must be at least the package starting price."
   }
 }
