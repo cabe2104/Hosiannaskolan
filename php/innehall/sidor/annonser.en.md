@@ -8,17 +8,19 @@
 
 Show that your company supports the rebuilding. You choose whether your support goes to Hosiannaskolan or Nordanstigs Kristna Center.
 
-**Sponsor:** your company name and logo are shown on the Sponsors page.
+**Basic package, from SEK 2,500:** your company name is shown on the Sponsors page.
 
-**Large package:** your logo appears in the slideshow on the front page, linked to your website, Facebook and Instagram. You are also shown on the Sponsors page.
+**Medium package, from SEK 10,000:** your logo is shown on the Sponsors page.
 
-Both packages have a starting price. If you would like to give more, just enter your amount.
+**Large package, from SEK 50,000:** your logo appears in the slideshow on the front page, linked to your website, Facebook and Instagram. Your logo is also shown on the Sponsors page.
+
+All packages have a starting price. If you would like to give more, just enter your amount.
 
 # How it works
 
 **1.** Choose an organisation and a package.
-**2.** Fill in your details and upload your logo.
+**2.** Fill in your details and upload your logo (medium and large packages).
 **3.** Pay by Swish or receive an invoice by email (companies).
 **4.** The ad is published once payment is registered.
 
-Tick **recurring supporter** if you would like to support us again. We will then email you after a while with a link where you choose the amount yourself, and your logo gets a heart.
+Tick **recurring supporter** if you would like to support us again. We will then email you after six months with a link where you choose the amount yourself, and your logo gets a heart.

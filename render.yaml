@@ -1,19 +1,21 @@
-# Render Blueprint: skapar en gratis testversion av webbplatsen.
-# Gratisnivån har ingen beständig disk – demodatan återställs vid varje omstart.
-# ADMIN_EMAIL och ADMIN_PASSWORD fylls i i Render när tjänsten skapas (de sparas
-# inte i koden). Det kontot blir huvudadministratör och godkänner andra.
+# Render Blueprint: en gratis testversion av PHP-versionen (mappen php/).
+# Den skarpa sidan körs på webbhotellet (websupport.se) – Render är bara för att prova.
+# Gratisnivån har ingen beständig disk: allt som ändras i admin nollställs när
+# tjänsten startar om eller när ny kod pushas.
+#
+# ADMIN_EMAIL och ADMIN_PASSWORD fylls i i Render (de sparas inte i koden). Det kontot
+# blir huvudadministratör. Testversionen har också ett demokonto (visas överst på sidan).
 services:
   - type: web
     name: hosiannaskolan-demo
-    runtime: node
+    runtime: docker
     plan: free
-    buildCommand: npm install
-    startCommand: npm start
+    dockerfilePath: ./php/Dockerfile
+    dockerContext: ./php
+    healthCheckPath: /
     envVars:
       - key: DEMO
         value: "1"
-      - key: NODE_ENV
-        value: production
       - key: ADMIN_EMAIL
         sync: false
       - key: ADMIN_PASSWORD

@@ -8,7 +8,7 @@ return [
     'admin_password' => '',
 
     // Valfritt: en lång slumpad text. Då kan webbhotellets schemalagda jobb (cron)
-    // anropa https://din-domän.se/cron?key=<texten> en gång i timmen.
+    // anropa https://efterbranden.se/cron?key=<texten> en gång i timmen.
     // Utan detta kontrolleras annonserna ändå när någon besöker sidan.
     'cron_key' => '',
 

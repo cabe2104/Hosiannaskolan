@@ -44,6 +44,8 @@ npm run demo       # testversion med exempelinnehåll på http://localhost:3001
 - **GitHub** lagrar koden.
 - **Render** kör koden som en webbplats. Render bygger om sidan automatiskt varje gång ny kod pushas till GitHub.
 
+> Testversionen på Render kör nu **PHP-versionen** i mappen `php/` (samma kod som flyttas till Websupport). Se [php/README.md](php/README.md#testversion-på-render). Node-versionen i resten av repot används inte längre.
+
 Så här publicerar du testversionen första gången:
 
 1. Logga in på [render.com](https://render.com) med ditt GitHub-konto.
@@ -52,7 +54,7 @@ Så här publicerar du testversionen första gången:
 4. Klicka **Apply**. Efter några minuter får du en adress, till exempel `https://hosiannaskolan-demo.onrender.com`, som du kan dela.
 
 I testversionen (`DEMO=1`):
-- Det finns exempelinnehåll, och Swish använder Swish testnummer.
+- Det finns påhittade sponsorer och givare.
 - Inga mejl skickas.
 - En banner visar ett delat demokonto (`demo` / `hosianna-demo`). Det är en vanlig administratör, inte huvudadministratör.
 

@@ -10,7 +10,8 @@ function send_mail(string $to, string $subject, string $text): array
     $s = DB::$d['settings'];
     $smtp = $s['smtp'];
     $entry = ['id' => id(), 'to' => $to, 'subject' => $subject, 'text' => $text, 'at' => now_iso(), 'status' => 'ej skickat (SMTP saknas)'];
-    if (!empty($smtp['host']) && !empty($smtp['from'])) {
+    if (DEMO) $entry['status'] = 'testversion – skickas inte';
+    elseif (!empty($smtp['host']) && !empty($smtp['from'])) {
         try {
             smtp_send($smtp, (string) $s['siteName'], $to, $subject, $text);
             $entry['status'] = 'skickat';

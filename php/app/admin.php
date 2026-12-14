@@ -20,6 +20,40 @@ function bootstrap_owner(): void
     DB::save();
 }
 
+// Testversionen (DEMO=1): ett demokonto och några påhittade sponsorer och givare,
+// så att sidan Sponsorer och adminpanelen går att prova direkt. Allt nollställs när
+// Render startar om tjänsten (gratisnivån har ingen beständig disk).
+function demo_seed(): void
+{
+    DB::upgrade();
+    if (!empty(DB::$d['demoSeeded'])) return;
+    $d = &DB::$d;
+    $d['demoSeeded'] = true;
+    $d['admins'][] = ['id' => id(), 'email' => DEMO_USER, 'name' => 'Demo', 'hash' => password_hash(DEMO_PASS, PASSWORD_BCRYPT, ['cost' => 10]), 'role' => 'admin', 'status' => 'active', 'createdAt' => now_iso()];
+    $pkg = []; foreach ($d['packages'] as $p) $pkg[$p['tier'] ?? 'stor'] ??= $p;
+    $ads = [
+        ['Exempelbygg AB', 'stor', 'hosianna', 60000, 'Vi bygger Gnarp – tillsammans', 'https://example.com', 2],
+        ['Påhittade Måleriet', 'mellan', 'nkc', 10000, '', '', 5],
+        ['Testbolaget i Nordanstig', 'mellan', 'hosianna', 12000, '', '', 9],
+        ['Demo Elektriska', 'bas', 'hosianna', 2500, '', '', 1],
+        ['Fiktiva Fönster HB', 'bas', 'nkc', 3000, '', '', 12],
+    ];
+    foreach ($ads as [$company, $tier, $org, $price, $text, $web, $daysAgo]) {
+        $p = $pkg[$tier] ?? ['id' => null, 'name' => $tier, 'months' => 12];
+        $paid = gmdate('Y-m-d\TH:i:s.000\Z', time() - $daysAgo * 86400);
+        $d['ads'][] = ['id' => id(), 'orderNo' => next_order_no(), 'org' => $org, 'company' => $company, 'contactName' => 'Demo', 'email' => '', 'phone' => '',
+            'website' => $web, 'facebook' => $web ? 'https://facebook.com' : '', 'instagram' => '', 'adText' => $text, 'payment' => 'faktura', 'orgNumber' => '', 'invoiceAddress' => '', 'invoiceRef' => '', 'invoiceEmail' => '',
+            'tier' => $tier, 'recurring' => $tier === 'stor', 'recurringSentAt' => null, 'packageId' => $p['id'], 'packageName' => $p['name'], 'months' => (int) $p['months'], 'price' => $price, 'minPrice' => (int) ($p['price'] ?? 0),
+            'startDate' => date('Y-m-d', time() - $daysAgo * 86400), 'endDate' => date('Y-m-d', strtotime('+11 months')), 'status' => 'aktiv', 'paid' => true, 'paidAt' => $paid, 'lang' => 'sv',
+            'renewToken' => bin2hex(random_bytes(16)), 'renewalOf' => null, 'reminderSentAt' => null, 'createdAt' => $paid, 'note' => 'Påhittad sponsor i testversionen.', 'logo' => null];
+    }
+    foreach ([['Anna och Erik', 'hosianna', 500, 'visas', 1], ['Familjen Exempelsson', 'nkc', 1000, 'visas', 3], ['Maria', 'hosianna', 250, 'väntar', 0]] as [$name, $org, $amount, $status, $daysAgo]) {
+        $at = gmdate('Y-m-d\TH:i:s.000\Z', time() - $daysAgo * 86400);
+        $d['gifts'][] = ['id' => id(), 'org' => $org, 'amount' => $amount, 'method' => 'swish', 'name' => $name, 'status' => $status, 'createdAt' => $at, 'paidAt' => $status === 'visas' ? $at : null, 'lang' => 'sv'];
+    }
+    DB::save();
+}
+
 // Enkel spärr mot många inloggningsförsök från samma adress.
 function limited(string $key, int $max, int $minutes): bool
 {
@@ -173,11 +207,11 @@ function api_routes(string $method, string $p): never
         $settings['smtp'] = $isOwner ? array_merge($settings['smtp'], ['pass' => $settings['smtp']['pass'] ? '********' : '']) : null;
         json_out([
             'me' => ['id' => $me['id'], 'email' => $me['email'], 'role' => $me['role']],
-            'demo' => false,
+            'demo' => DEMO,
             'admins' => array_map(fn($a) => ['id' => $a['id'], 'email' => $a['email'], 'name' => $a['name'] ?? '', 'role' => $a['role'], 'status' => $a['status'], 'message' => $isOwner ? ($a['message'] ?? null) : null, 'createdAt' => $a['createdAt'] ?? ''], $d['admins']),
             'settings' => $settings,
             'heroSlides' => $d['heroSlides'], 'homeMedia' => (object) $d['homeMedia'], 'mailTemplates' => $d['mailTemplates'], 'packages' => $d['packages'], 'sections' => $d['sections'],
-            'ads' => $d['ads'], 'posts' => $d['posts'], 'gallery' => $d['gallery'], 'mailLog' => array_slice($d['mailLog'], 0, 100),
+            'ads' => $d['ads'], 'gifts' => $d['gifts'], 'posts' => $d['posts'], 'gallery' => $d['gallery'], 'mailLog' => array_slice($d['mailLog'], 0, 100),
             'today' => today(),
             'content' => content_status(),
         ]);
@@ -236,6 +270,25 @@ function api_routes(string $method, string $p): never
         if (empty($d['ads'][$i]['email'])) json_out(['error' => 'Annonsen saknar e-postadress.'], 400);
         $r = send_reminder($i); ok(['status' => $r['status']]);
     }
+
+    // Gåvor från privatpersoner som vill synas på sidan Sponsorer
+    if ($is('PUT /gifts/(\w+)')) {
+        $i = idx_or_404('gifts', $m[1]); $x = &$d['gifts'][$i];
+        if (isset($b['name'])) $x['name'] = str($b['name'], 80);
+        if (isset($b['amount'])) $x['amount'] = max(0, (int) $b['amount']);
+        if (!empty($b['org'])) $x['org'] = org_of($b['org']);
+        if (in_array($b['status'] ?? '', ['väntar', 'visas', 'dold'], true)) {
+            if ($b['status'] === 'visas' && empty($x['paidAt'])) $x['paidAt'] = now_iso();
+            $x['status'] = $b['status'];
+        }
+        ok();
+    }
+    if ($is('POST /gifts')) {
+        $x = ['id' => id(), 'org' => org_of($b['org'] ?? ''), 'amount' => max(0, (int) ($b['amount'] ?? 0)), 'method' => 'manuell', 'name' => str($b['name'] ?? '', 80), 'status' => 'visas', 'createdAt' => now_iso(), 'paidAt' => now_iso(), 'lang' => 'sv'];
+        if ($x['name'] === '') json_out(['error' => 'Ange ett namn.'], 400);
+        $d['gifts'][] = $x; ok(['item' => $x]);
+    }
+    if ($is('DELETE /gifts/(\w+)')) { $i = idx_or_404('gifts', $m[1]); array_splice($d['gifts'], $i, 1); ok(); }
 
     // Mejlmallarna (påminnelse och flergångsstödjare): spara, återställ, förhandsgranska och testa
     $key = in_array($b['key'] ?? '', MAIL_KEYS, true) ? $b['key'] : 'reminder';
@@ -322,6 +375,7 @@ function api_routes(string $method, string $p): never
         require_owner($me);
         $s = &$d['settings'];
         foreach (['siteName', 'siteName_en', 'tagline', 'tagline_en', 'baseUrl', 'notifyEmail', 'enDomains'] as $k) if (isset($b[$k])) $s[$k] = str($b[$k], 300);
+        if (isset($b['showTierLabel'])) $s['showTierLabel'] = truthy($b['showTierLabel']);
         if (isset($b['invoiceDueDays'])) $s['invoiceDueDays'] = max(0, (int) $b['invoiceDueDays'] ?: 30);
         if (isset($b['reminderDaysBefore'])) $s['reminderDaysBefore'] = max(1, (int) $b['reminderDaysBefore'] ?: 7);
         if (isset($b['slideSeconds'])) $s['slideSeconds'] = min(30, max(2, (int) $b['slideSeconds'] ?: 5));
@@ -330,8 +384,9 @@ function api_routes(string $method, string $p): never
         foreach (ORGS as $k) if (isset($b['orgs'][$k]) && is_array($b['orgs'][$k])) {
             $o = $b['orgs'][$k];
             foreach (['name', 'website', 'email', 'phone', 'address', 'orgNumber', 'swish', 'bankgiro', 'facebook', 'instagram'] as $f) if (isset($o[$f])) $s['orgs'][$k][$f] = str($o[$f], 300);
+            if (isset($o['international'])) $s['orgs'][$k]['international'] = str($o['international'], 1000);
         }
-        if (isset($b['smtp']) && is_array($b['smtp'])) {
+        if (isset($b['smtp']) && is_array($b['smtp']) && !DEMO) {
             $t = $b['smtp'];
             $s['smtp']['host'] = str($t['host'] ?? '', 200); $s['smtp']['port'] = (int) ($t['port'] ?? 0) ?: 587; $s['smtp']['secure'] = truthy($t['secure'] ?? false);
             $s['smtp']['user'] = str($t['user'] ?? '', 200); $s['smtp']['from'] = str($t['from'] ?? '', 200);
@@ -341,6 +396,7 @@ function api_routes(string $method, string $p): never
     }
     if ($is('POST /test-mail')) {
         require_owner($me);
+        if (DEMO) json_out(['error' => 'Inte tillgängligt i testversionen.'], 403);
         $r = send_mail($me['email'], 'Testmejl från webbplatsen', 'Det här är ett testmejl. E-postinställningarna fungerar!');
         json_out(['ok' => $r['status'] === 'skickat', 'status' => $r['status']]);
     }
@@ -369,9 +425,11 @@ function api_routes(string $method, string $p): never
     if ($is('DELETE /admins/(\w+)')) {
         require_owner($me);
         if ($m[1] === $me['id']) json_out(['error' => 'Du kan inte ta bort dig själv.'], 400);
+        if (DEMO) foreach ($d['admins'] as $a) if ($a['id'] === $m[1] && $a['email'] === DEMO_USER) json_out(['error' => 'Demokontot kan inte tas bort.'], 400);
         remove_where('admins', fn($a) => $a['id'] === $m[1]); ok();
     }
     if ($is('PUT /admins/me/password')) {
+        if (DEMO) json_out(['error' => 'Inte tillgängligt i testversionen.'], 403);
         if (!password_verify((string) ($b['current'] ?? ''), $me['hash'])) json_out(['error' => 'Nuvarande lösenord stämmer inte.'], 400);
         if (strlen((string) ($b['password'] ?? '')) < 10) json_out(['error' => 'Nytt lösenord måste vara minst 10 tecken.'], 400);
         $d['admins'][admin_index($me['id'])]['hash'] = password_hash((string) $b['password'], PASSWORD_BCRYPT, ['cost' => 12]); ok();
@@ -389,7 +447,7 @@ function apply_section(array &$x, array $b): void
 function apply_package(array &$x, array $b): void
 {
     $x['name'] = str($b['name'] ?? '', 80); $x['name_en'] = str($b['name_en'] ?? '', 80);
-    $x['tier'] = ($b['tier'] ?? '') === 'bas' ? 'bas' : 'stor';
+    $x['tier'] = in_array($b['tier'] ?? '', TIERS, true) ? $b['tier'] : 'stor';
     $x['months'] = max(1, (int) ($b['months'] ?? 1)); $x['price'] = max(0, (int) ($b['price'] ?? 0));
     $x['description'] = str($b['description'] ?? '', 300); $x['description_en'] = str($b['description_en'] ?? '', 300);
     $x['active'] = truthy($b['active'] ?? false);
@@ -404,8 +462,10 @@ function apply_ad(array &$x, array $b): ?string
     if (is_date($b['startDate'] ?? null)) $x['startDate'] = $b['startDate'];
     if (is_date($b['endDate'] ?? null)) $x['endDate'] = $b['endDate'];
     if (isset($b['paid'])) $x['paid'] = truthy($b['paid']);
+    if (!empty($x['paid']) && empty($x['paidAt'])) $x['paidAt'] = now_iso(); // senast betalda visas först på sidan Sponsorer
+    if (empty($x['paid'])) $x['paidAt'] = null;
     if (isset($b['recurring'])) $x['recurring'] = truthy($b['recurring']);
-    if (in_array($b['tier'] ?? '', ['bas', 'stor'], true)) $x['tier'] = $b['tier'];
+    if (in_array($b['tier'] ?? '', TIERS, true)) $x['tier'] = $b['tier'];
     if (in_array($b['status'] ?? '', ['ny', 'aktiv', 'utgången', 'avböjd'], true)) $x['status'] = $b['status'];
     if (empty($x['endDate']) || $x['endDate'] <= $x['startDate']) return 'Slutdatum måste vara efter startdatum.';
     if ($x['status'] === 'aktiv' && $x['endDate'] <= today()) $x['status'] = 'utgången';

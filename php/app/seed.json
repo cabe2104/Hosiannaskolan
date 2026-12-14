@@ -1,55 +1,55 @@
 {
   "heroSlides": [
     {
-      "image": "/img/brand/brand-1.jpg",
-      "caption": "Branden natten till den 30 november 2026",
-      "caption_en": "The fire on the night of 30 November 2026",
+      "image": "/img/brand/natten-gnarp.jpg",
+      "caption": "Natten till den 30 november 2026 brann det i Gnarp",
+      "caption_en": "The night of 30 November 2026, fire broke out in Gnarp",
       "order": 1
     },
     {
-      "image": "/img/brand/brand-2.jpg",
-      "caption": "Räddningstjänsten kämpade under natten",
-      "caption_en": "Firefighters worked through the night",
+      "image": "/img/brand/fonstren.jpg",
+      "caption": "Lågor bakom fönstren",
+      "caption_en": "Flames behind the windows",
       "order": 2
     },
     {
-      "image": "/img/brand/brand-3.jpg",
-      "caption": "Byggnaden brann ned till grunden",
-      "caption_en": "The building burned to the ground",
+      "image": "/img/brand/vattenstralen.jpg",
+      "caption": "Räddningstjänsten kämpade mot elden",
+      "caption_en": "Firefighters battling the flames",
       "order": 3
     },
     {
-      "image": "/img/brand/brand-4.jpg",
-      "caption": "Det som finns kvar efter branden",
-      "caption_en": "What remains after the fire",
+      "image": "/img/brand/raddningstjansten.jpg",
+      "caption": "Räddningstjänsten på plats",
+      "caption_en": "The fire and rescue service on site",
       "order": 4
     },
     {
-      "image": "/img/brand/brand-5.jpg",
-      "caption": "Morgonen efter branden",
-      "caption_en": "The morning after the fire",
+      "image": "/img/brand/glodande-rum.jpg",
+      "caption": "Rummen där vi brukade samlas",
+      "caption_en": "The rooms where we used to gather",
       "order": 5
     },
     {
-      "image": "/img/brand/brand-6.jpg",
-      "caption": "Nu börjar arbetet med att bygga upp igen",
-      "caption_en": "Now the work of rebuilding begins",
+      "image": "/img/brand/ruinerna.jpg",
+      "caption": "Det som finns kvar efter branden",
+      "caption_en": "What remains after the fire",
       "order": 6
     }
   ],
   "homeMedia": {
     "a": {
       "type": "image",
-      "src": "/img/brand/brand-6.jpg",
-      "caption": "Nu börjar arbetet med att bygga upp igen",
-      "caption_en": "Now the work of rebuilding begins",
+      "src": "/img/brand/genom-traden.jpg",
+      "caption": "Elden lyste upp natthimlen över Gnarp",
+      "caption_en": "The fire lit up the night sky over Gnarp",
       "autoplay": false
     },
     "b": {
       "type": "image",
-      "src": "/img/brand/brand-4.jpg",
-      "caption": "Det som finns kvar efter branden",
-      "caption_en": "What remains after the fire",
+      "src": "/img/brand/skorstenen.jpg",
+      "caption": "Skorstenen står kvar bland ruinerna – nu bygger vi upp igen",
+      "caption_en": "The chimney still stands among the ruins – now we rebuild",
       "autoplay": false
     }
   },
@@ -70,12 +70,22 @@
   "packages": [
     {
       "tier": "bas",
-      "name": "Sponsor",
-      "name_en": "Sponsor",
+      "name": "Baspaket",
+      "name_en": "Basic package",
       "months": 12,
-      "price": 0,
-      "description": "Ert företagsnamn och er logga visas på sidan Sponsorer.",
-      "description_en": "Your company name and logo are shown on the Sponsors page.",
+      "price": 2500,
+      "description": "Ert företagsnamn visas på sidan Sponsorer.",
+      "description_en": "Your company name is shown on the Sponsors page.",
+      "active": true
+    },
+    {
+      "tier": "mellan",
+      "name": "Mellanpaket",
+      "name_en": "Medium package",
+      "months": 12,
+      "price": 10000,
+      "description": "Er företagslogga visas på sidan Sponsorer.",
+      "description_en": "Your company logo is shown on the Sponsors page.",
       "active": true
     },
     {
@@ -83,8 +93,8 @@
       "name": "Stora paketet",
       "name_en": "Large package",
       "months": 12,
-      "price": 0,
-      "description": "Er logga rullar på startsidan, med länk till er hemsida, Facebook och Instagram. Ni syns också på sidan Sponsorer.",
+      "price": 50000,
+      "description": "Er logga rullar på startsidan med länk till er hemsida, Facebook och Instagram. Ni syns också på sidan Sponsorer.",
       "description_en": "Your logo appears in the slideshow on the front page, linked to your website, Facebook and Instagram. You are also shown on the Sponsors page.",
       "active": true
     }
@@ -119,7 +129,8 @@
         "swish": "",
         "bankgiro": "",
         "facebook": "https://www.facebook.com/profile.php?id=61586333605920",
-        "instagram": "https://www.instagram.com/hosiannaskolan/"
+        "instagram": "https://www.instagram.com/hosiannaskolan/",
+        "international": ""
       },
       "nkc": {
         "name": "Nordanstigs Kristna Center",
@@ -131,9 +142,11 @@
         "swish": "",
         "bankgiro": "",
         "facebook": "https://www.facebook.com/Nordanstigs-Kristna-Center-110469788975827/",
-        "instagram": "https://www.instagram.com/nordanstigskristnacenter/"
+        "instagram": "https://www.instagram.com/nordanstigskristnacenter/",
+        "international": "Account holder: Nordanstigs Kristna Cente, Bergevagen 7a, 82077 Gnarp, Sweden\nIBAN: SE0380000812990437413362\nBIC: SWEDSESS\nBank name: Halsinglands Sparbank\nBank address: Storgatan 28, Box 1202, 82415 Hudiksvall"
       }
     },
-    "recurringMonths": 12
+    "recurringMonths": 6,
+    "showTierLabel": true
   }
 }

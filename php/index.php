@@ -83,6 +83,7 @@ set_exception_handler(function (Throwable $e) use ($ctx, $path) {
 });
 
 bootstrap_owner();
+if (DEMO && empty(DB::$d['demoSeeded'])) demo_seed();
 if ($path !== '/cron') check_ads();
 
 $org_param = fn($v) => in_array($v, ORGS, true) ? $v : '';
@@ -104,14 +105,10 @@ if ($method === 'GET' || $method === 'HEAD') {
 
     // Ge en gåva: Swish-kod eller bankgiro för vald organisation och belopp. Meddelandet är alltid "branden".
     if ($path === '/ge') {
-        $k = $org_param($_GET['org'] ?? '') ?: null;
-        $raw = ($_GET['belopp'] ?? '') === 'other' ? ($_GET['annat'] ?? '') : ($_GET['belopp'] ?? '');
-        $n = is_numeric($raw) ? (int) round((float) $raw) : 0;
-        $amount = $k && $n >= 1 && $n <= 1000000 ? $n : null;
-        $method = ($_GET['satt'] ?? '') === 'bankgiro' ? 'bankgiro' : 'swish';
+        [$k, $amount, $method] = gift_params($_GET, $org_param);
         $num = $k ? swish_digits(org($k)['swish']) : '';
         $qr = $amount && $num && $method === 'swish' ? QR::svgDataUrl("C$num;$amount;" . GIFT_MESSAGE . ';0') : null;
-        html(view_gava($ctx, $k, $amount, $qr, $method));
+        html(view_gava($ctx, $k, $amount, $qr, $method, !empty($_GET['sparad']) ? t($lang, 'gift_name_saved') : null));
     }
     if ($path === '/sponsorer' || $path === '/sponsors') html(view_sponsorer($ctx));
     if ($path === '/gava' || $path === '/give') redirect('/ge', 301);
@@ -153,11 +150,41 @@ if ($method === 'GET' || $method === 'HEAD') {
 }
 
 if ($method === 'POST' && ($path === '/annonser' || $path === '/annonsera')) order_ad($ctx);
+if ($method === 'POST' && $path === '/ge') register_gift($ctx, $org_param);
 
 // ---------- Admin ----------
 admin_routes($ctx, $method, $path);
 
 html(view_not_found($ctx), 404);
+
+// Organisation, belopp och sätt från gåvoformuläret.
+function gift_params(array $q, callable $org_param): array
+{
+    $k = $org_param($q['org'] ?? '') ?: null;
+    $raw = ($q['belopp'] ?? '') === 'other' ? ($q['annat'] ?? '') : ($q['belopp'] ?? '');
+    $raw = str_replace([' ', "\u{00A0}"], '', (string) $raw);
+    $n = is_numeric($raw) ? (int) round((float) $raw) : 0;
+    return [$k, $k && $n >= 1 && $n <= 1000000 ? $n : null, ($q['satt'] ?? '') === 'bankgiro' ? 'bankgiro' : 'swish'];
+}
+// Gåvoformuläret skickas med POST. Har givaren kryssat i att namnet ska synas sparas
+// gåvan (namn, organisation, belopp) så att admin kan markera den som inkommen.
+// Annars sparas ingenting. Sedan visas Swish-koden eller bankgirot som vanligt.
+function register_gift(array $ctx, callable $org_param): never
+{
+    [$k, $amount, $method] = gift_params($_POST, $org_param);
+    $name = str($_POST['namn'] ?? '', 80);
+    $show = truthy($_POST['visa'] ?? false);
+    $q = ['org' => $k, 'satt' => $method] + ($amount ? ['belopp' => $amount] : []);
+    if ($show && $k && $amount) {
+        if ($name === '') html(view_gava($ctx, $k, null, null, $method, t($ctx['lang'], 'err_gift_name')), 400);
+        if (!limited('gift:' . client_ip(), 20, 60)) {
+            DB::$d['gifts'][] = ['id' => id(), 'org' => $k, 'amount' => $amount, 'method' => $method, 'name' => $name, 'status' => 'väntar', 'createdAt' => now_iso(), 'paidAt' => null, 'lang' => $ctx['lang']];
+            DB::save();
+            $q['sparad'] = 1;
+        }
+    }
+    redirect('/ge?' . http_build_query($q) . '#betala', 303);
+}
 
 // Beställning av sponsorpaket från det publika formuläret (även från /stod/<kod>).
 function order_ad(array $ctx): never
@@ -167,7 +194,8 @@ function order_ad(array $ctx): never
     if (!empty($b['renewToken'])) foreach (DB::$d['ads'] as $i => $a) if (($a['renewToken'] ?? '') === $b['renewToken']) { $renewAd = $a; $renewIdx = $i; }
     $mode = !empty($b['renewToken']) && !empty($renewAd['recurring']) && ($b['mode'] ?? '') === 'stod' ? 'stod' : '';
     $pkg = null; foreach (DB::$d['packages'] as $p) if ($p['id'] === ($b['packageId'] ?? '') && !empty($p['active'])) $pkg = $p;
-    $big = $pkg && ($pkg['tier'] ?? 'stor') === 'stor';
+    $big = $pkg && ad_tier($pkg) === 'stor';
+    $hasLogo = $pkg && ad_tier($pkg) !== 'bas';
     $rawAmount = trim(str_replace([' ', "\u{00A0}"], '', (string) ($b['amount'] ?? '')));
     $v = [
         'org' => ($b['org'] ?? '') === 'nkc' ? 'nkc' : 'hosianna',
@@ -194,7 +222,7 @@ function order_ad(array $ctx): never
     $logo = $renewAd['logo'] ?? null;
     try {
         $f = upload_file($_FILES['logo'] ?? null);
-        if ($f) $logo = save_image($f, true);
+        if ($f && $hasLogo) $logo = save_image($f, true);
     } catch (Throwable) {
         html(view_annonser($ctx, $renewAd, t($lang, 'err_logo'), $v, $mode), 400);
     }
@@ -204,7 +232,7 @@ function order_ad(array $ctx): never
 
     unset($v['amount']);
     $ad = ['id' => id(), 'orderNo' => next_order_no()] + $v + [
-        'logo' => $logo, 'lang' => $lang, 'tier' => $pkg['tier'] ?? 'stor', 'packageName' => $pkg['name'], 'months' => (int) $pkg['months'], 'price' => $amount, 'minPrice' => $min,
+        'logo' => $logo, 'lang' => $lang, 'tier' => ad_tier($pkg), 'packageName' => $pkg['name'], 'months' => (int) $pkg['months'], 'price' => $amount, 'minPrice' => $min,
         'endDate' => add_months($startDate, (int) $pkg['months']), 'status' => 'ny', 'paid' => false, 'renewToken' => bin2hex(random_bytes(16)),
         'renewalOf' => $renewAd['id'] ?? null, 'reminderSentAt' => null, 'recurringSentAt' => null, 'createdAt' => now_iso(), 'note' => '',
     ];

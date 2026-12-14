@@ -432,3 +432,31 @@ p { margin: 0 0 1em; }
   .hero-bar-inner { flex-direction: column; align-items: flex-start; gap: 8px; }
   .info-boxes { margin-top: 28px; }
 }
+
+/* Sponsorer: företag (bas = bara namnet, mellan/stor = logga) och privatpersoner */
+.sponsor-grid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.sponsor-stor .sponsor-logo { height: 110px; }
+.sponsor-stor .sponsor-logo img { max-height: 110px; }
+.sponsor-bas { justify-content: center; }
+.sponsor-bas .sponsor-logo { height: auto; min-height: 56px; }
+.sponsor-tier { display: inline-block; font-size: .72rem; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; background: #efe9e1; color: var(--ink-2); }
+.sponsor-tier.tier-mellan { background: #e6eef4; color: #2b4a63; }
+.sponsor-tier.tier-stor { background: #f6e2c6; color: #6a3f08; }
+.giver-list { list-style: none; padding: 0; margin: 0 0 40px; display: flex; flex-wrap: wrap; gap: 10px; }
+.giver-list li { background: var(--white); border: 1px solid var(--line); border-radius: 999px; padding: 8px 16px; display: flex; gap: 8px; align-items: baseline; }
+.giver-name { font-weight: 600; }
+.giver-list .sponsor-org { font-size: .8rem; }
+.sponsor-cta { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-bottom: 48px; }
+
+/* Gåva: visa mitt namn */
+.gift-name { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--line); padding-top: 12px; }
+.gift-name .check small { font-weight: 400; }
+
+/* Gåvor från utlandet (bara engelska) */
+.intl-box { background: var(--white); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px; margin: 32px 0 48px; }
+.intl-box h2 { margin-top: 0; }
+.intl-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; }
+.intl-org h3 { font-size: 1rem; margin: 0 0 6px; }
+.intl-org p { margin: 0; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .88rem; line-height: 1.6; overflow-wrap: anywhere; }
+aside .intl-box { padding: 16px; margin: 16px 0 0; }
+.gift-name-field[hidden], .logo-field[hidden], .bas-only[hidden] { display: none; }

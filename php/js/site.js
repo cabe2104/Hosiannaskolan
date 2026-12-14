@@ -84,6 +84,9 @@ if (form) {
     const total = own !== null && own >= min ? own : min;
     sum.textContent = p && total ? Number(total).toLocaleString(sum.dataset.locale) + sum.dataset.cur : '–';
     if (bigOnly) bigOnly.hidden = !p || p.dataset.tier !== 'stor';
+    const bas = !!p && p.dataset.tier === 'bas';
+    form.querySelectorAll('.logo-field').forEach((el) => (el.hidden = bas));
+    form.querySelectorAll('.bas-only').forEach((el) => (el.hidden = !bas));
     const swish = form.querySelector('input[name=org]:checked')?.dataset.swish || '';
     swishTo.textContent = swish ? `${swishTo.dataset.to} ${swish}` : swishTo.dataset.missing;
     swishRadio.disabled = !swish;
@@ -132,3 +135,14 @@ if (share) {
     say(image ? T.ig_downloaded : T.ig_noimage);
   });
 }
+
+// Gåva: namnet måste fyllas i om givaren vill synas på sidan Sponsorer.
+document.querySelectorAll('.gift-card').forEach((card) => {
+  const show = card.querySelector('input[name=visa]');
+  const name = card.querySelector('input[name=namn]');
+  if (!show || !name) return;
+  const field = name.closest('.gift-name-field');
+  const update = () => { name.required = show.checked; field.hidden = !show.checked; };
+  show.addEventListener('change', () => { update(); if (show.checked) name.focus(); });
+  update();
+});

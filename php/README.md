@@ -40,16 +40,17 @@ När du har loggat in kan du tömma lösenordet i `config.php`. Det sparas krypt
 
 ### 4. Öppna sidan och logga in på `/admin`
 
-1. Under **Inställningar**, fyll i webbplatsens adress, till exempel `https://www.hosiannaskolan.se`.
+1. Under **Inställningar**, fyll i webbplatsens adress: `https://efterbranden.se`.
 2. Fyll i den engelska domänen under **Engelska domäner**.
 3. Fyll i e-postuppgifterna (SMTP). Klicka sedan på **Skicka testmejl till mig**.
 4. Under **Organisationer**, fyll i Swishnummer och bankgiro.
-5. Under **Paket & priser**, sätt frånpris för de två paketen.
-6. Under **Inställningar → Beställningar**, fyll i vilken e-postadress som ska få mejl om nya beställningar.
+5. Under **Organisationer**, kontrollera bankuppgifterna för gåvor från utlandet (visas bara på engelska).
+6. Under **Paket & priser**, kontrollera frånpriserna: Baspaket 2 500 kr, Mellanpaket 10 000 kr och Stora paketet 50 000 kr.
+7. Under **Inställningar → Beställningar**, fyll i vilken e-postadress som ska få mejl om nya beställningar.
 
-### 5. Två domäner
+### 5. Domänen efterbranden.se och en engelsk domän
 
-Koppla båda domänerna till samma webbplats i Websupports kontrollpanel, till exempel som alias. Skriv den engelska domänen under **Inställningar → Engelska domäner**. Besökare där får engelska från början.
+Webbplatsens adress blir **efterbranden.se**. Koppla den, och en eventuell engelsk domän, till samma webbplats till samma webbplats i Websupports kontrollpanel, till exempel som alias. Skriv den engelska domänen under **Inställningar → Engelska domäner**. Besökare där får engelska från början.
 
 ## Bra att veta
 
@@ -62,6 +63,16 @@ Koppla båda domänerna till samma webbplats i Websupports kontrollpanel, till e
 - **Https:** När certifikatet är på plats kan du ta bort `#` på de två raderna för https i `.htaccess`.
 - **Stora filer:** Bilder får vara upp till 20 MB och video upp till 80 MB. Gränserna sätts i `.user.ini`. Om webbhotellet har lägre gränser kan Websupport höja dem.
 - **Data från testversionen:** Data från Node-versionen kan läsas av PHP-versionen. Kopiera dess `db.json` till `data/` och bilderna till `uploads/`. Lösenorden fungerar som förut.
+
+## Testversion på Render
+
+Testversionen på Render kör den här PHP-koden i en Docker-behållare (`Dockerfile` i den här mappen, `render.yaml` i roten av repot). Websupport använder inte de filerna.
+
+- Render bygger om testversionen automatiskt när ny kod pushas till GitHub.
+- Byter du från den gamla Node-testversionen: öppna tjänsten i Render, välj **Settings** och kontrollera att **Runtime** är Docker. Annars skapar du den på nytt med **New → Blueprint**.
+- Fyll i `ADMIN_EMAIL` och `ADMIN_PASSWORD` under **Environment** i Render. Det kontot blir huvudadministratör.
+- Testversionen (`DEMO=1`) har också ett demokonto (en vanlig administratör) som visas överst på sidan, några påhittade sponsorer och givare, och skickar inga mejl.
+- Gratisnivån har ingen beständig disk. Ändringar i admin försvinner när tjänsten startar om. Texter och dagboksinlägg i `innehall/` finns alltid kvar.
 
 ## Testa lokalt
 

@@ -1,0 +1,6 @@
+config.php
+data
+uploads/*
+!uploads/.htaccess
+Dockerfile
+.dockerignore

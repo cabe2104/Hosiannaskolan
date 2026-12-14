@@ -7,4 +7,6 @@
 
 # Våra sponsorer
 
-Tack till alla företag som stödjer återuppbyggnaden av Hosiannaskolan och Nordanstigs Kristna Center. Ett hjärta vid loggan betyder att företaget är flergångsstödjare.
+Tack till alla företag och privatpersoner som stödjer återuppbyggnaden av Hosiannaskolan och Nordanstigs Kristna Center. Ett hjärta vid loggan betyder att företaget är flergångsstödjare.
+
+När du ger en gåva kan du kryssa i att ditt namn ska synas här.

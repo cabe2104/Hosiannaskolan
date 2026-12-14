@@ -91,6 +91,7 @@ function layout(array $ctx, array $o): string
 <link rel="stylesheet" href="/css/style.css?v=' . $v . '">
 </head>
 <body class="page-' . esc($active) . '">
+' . (DEMO ? '<div class="demo-banner">' . esc(t($lang, 'demo_banner')) . ' <code>' . DEMO_USER . '</code>, ' . t($lang, 'password') . ' <code>' . DEMO_PASS . '</code>.</div>' : '') . '
 <header class="site-header">
   <div class="wrap header-inner">
     <a class="brand" href="/"><img src="/img/hosianna-mark.png" alt="Hosiannaskolan"><span class="brand-nkc"><img src="/img/nkc-logo.png" alt="NKC"></span><span class="brand-name">' . esc($site) . '</span></a>
@@ -147,9 +148,10 @@ function page_head(string $lang, string $page, string $fallback): string
     return '<div class="page-head"><div class="wrap narrow"><h1>' . esc(L($lang, $f, 'heading') ?: $fallback) . '</h1>' . ($f ? '<div class="lead prose">' . rich_text(L($lang, $f, 'body')) . '</div>' : '') . '</div></div>';
 }
 
-// Paketnivå: 'stor' rullar på startsidan med länkar, 'bas' visas bara på sidan Sponsorer.
-// Annonser från före paketen fanns visades på startsidan och räknas som stora.
-function ad_tier(array $a): string { return ($a['tier'] ?? 'stor') === 'bas' ? 'bas' : 'stor'; }
+// Paketnivå: 'bas' = bara företagsnamnet på sidan Sponsorer, 'mellan' = loggan på sidan Sponsorer,
+// 'stor' = loggan rullar även på startsidan med länkar. Annonser från före paketen räknas som stora.
+const TIERS = ['bas', 'mellan', 'stor'];
+function ad_tier(array $a): string { return in_array($a['tier'] ?? 'stor', TIERS, true) ? ($a['tier'] ?? 'stor') : 'stor'; }
 function active_ads(?string $tier = null): array
 {
     $d = today();
@@ -160,7 +162,7 @@ function active_ads(?string $tier = null): array
 function active_packages(): array
 {
     $p = array_values(array_filter(DB::$d['packages'], fn($p) => !empty($p['active'])));
-    usort($p, fn($a, $b) => ((($a['tier'] ?? '') === 'bas' ? 0 : 1) <=> (($b['tier'] ?? '') === 'bas' ? 0 : 1)) ?: ((int) $a['price'] <=> (int) $b['price']));
+    usort($p, fn($a, $b) => (array_search(ad_tier($a), TIERS, true) <=> array_search(ad_tier($b), TIERS, true)) ?: ((int) $a['price'] <=> (int) $b['price']));
     return $p;
 }
 function price_label(array $p, string $lang): string { return (int) $p['price'] > 0 ? t($lang, 'from_price', ['p' => kr($p['price'], $lang)]) : t($lang, 'any_amount'); }
@@ -171,7 +173,8 @@ function heart(array $a, string $lang): string
 }
 function ad_logo(array $a, string $lang, string $cls): string
 {
-    return '<div class="' . $cls . (!empty($a['recurring']) ? ' is-recurring' : '') . '">' . (!empty($a['logo']) ? '<img src="' . esc($a['logo']) . '" alt="' . esc($a['company']) . '">' : '<span class="slide-name">' . esc($a['company']) . '</span>') . heart($a, $lang) . '</div>';
+    $logo = ad_tier($a) !== 'bas' && !empty($a['logo']);
+    return '<div class="' . $cls . (!empty($a['recurring']) ? ' is-recurring' : '') . '">' . ($logo ? '<img src="' . esc($a['logo']) . '" alt="' . esc($a['company']) . '">' : '<span class="slide-name">' . esc($a['company']) . '</span>') . heart($a, $lang) . '</div>';
 }
 
 function carousel_controls(string $lang, int $n): string
@@ -264,16 +267,30 @@ function media_block(string $lang, string $slot): string
     return '<figure class="wrap media-block media-' . $slot . '">' . $inner . ($cap !== '' ? '<figcaption>' . esc($cap) . '</figcaption>' : '') . '</figure>';
 }
 
-// Sidan Sponsorer: stora paketet först med länkar, sedan baspaketet (bara namn och logga).
-function sponsor_list(string $lang, array $ads, bool $links): string
+// Sidan Sponsorer: företagen med den senast betalda först. Baspaketet visar bara namnet,
+// mellanpaketet loggan och stora paketet loggan med länkar.
+function paid_order(array $list): array
 {
-    return '<ul class="sponsor-grid' . ($links ? ' sponsor-grid-lg' : '') . '">' . implode('', array_map(function ($a) use ($lang, $links) {
-        return '<li class="sponsor">' . ad_logo($a, $lang, 'sponsor-logo')
-            . (!empty($a['logo']) ? '<strong class="sponsor-company">' . esc($a['company']) . '</strong>' : '')
-            . ($links && !empty($a['adText']) ? '<span class="sponsor-text">' . esc($a['adText']) . '</span>' : '')
+    usort($list, fn($a, $b) => strcmp((string) (($b['paidAt'] ?? '') ?: ($b['createdAt'] ?? '')), (string) (($a['paidAt'] ?? '') ?: ($a['createdAt'] ?? ''))));
+    return $list;
+}
+function sponsor_list(string $lang, array $ads): string
+{
+    $label = !empty(DB::$d['settings']['showTierLabel']);
+    return '<ul class="sponsor-grid">' . implode('', array_map(function ($a) use ($lang, $label) {
+        $tier = ad_tier($a); $hasLogo = $tier !== 'bas' && !empty($a['logo']);
+        return '<li class="sponsor sponsor-' . $tier . '">' . ad_logo($a, $lang, 'sponsor-logo')
+            . ($hasLogo ? '<strong class="sponsor-company">' . esc($a['company']) . '</strong>' : '')
+            . ($tier === 'stor' && !empty($a['adText']) ? '<span class="sponsor-text">' . esc($a['adText']) . '</span>' : '')
             . '<span class="sponsor-org">' . t($lang, 'supports') . ' ' . esc(org($a['org'] ?? 'hosianna')['name']) . '</span>'
-            . ($links ? social_links($a, $lang, 'noopener sponsored') : '') . '</li>';
+            . ($label ? '<span class="sponsor-tier tier-' . $tier . '">' . t($lang, 'tier_' . $tier) . '</span>' : '')
+            . ($tier === 'stor' ? social_links($a, $lang, 'noopener sponsored') : '') . '</li>';
     }, $ads)) . '</ul>';
+}
+// Privatpersoner som valt att visa sitt namn, när gåvan har kommit in.
+function visible_givers(): array
+{
+    return paid_order(array_values(array_filter(DB::$d['gifts'] ?? [], fn($g) => ($g['status'] ?? '') === 'visas' && trim((string) ($g['name'] ?? '')) !== '')));
 }
 
 function org_tag(?string $org): string { return '<span class="tag tag-' . esc($org) . '">' . ($org === 'nkc' ? 'NKC' : 'Hosiannaskolan') . '</span>'; }
@@ -384,7 +401,8 @@ function view_annonser(array $ctx, ?array $renewAd = null, ?string $error = null
       <fieldset>
         <legend><span class="step">3</span> ' . t($lang, 'step_ad') . '</legend>
         <label class="field">' . t($lang, 'company') . ' *<input name="company" required maxlength="120" value="' . $val('company') . '" autocomplete="organization"></label>
-        <label class="field">' . t($lang, 'logo') . (!empty($renewAd['logo']) ? t($lang, 'logo_keep') : '') . '<input type="file" name="logo" accept="image/png,image/jpeg,image/webp"></label>
+        <label class="field logo-field">' . t($lang, 'logo') . (!empty($renewAd['logo']) ? t($lang, 'logo_keep') : '') . '<input type="file" name="logo" accept="image/png,image/jpeg,image/webp"></label>
+        <p class="muted small bas-only">' . t($lang, 'logo_help_bas') . '</p>
         <div class="big-only">
           <label class="field">' . t($lang, 'ad_text') . '<input name="adText" maxlength="90" placeholder="' . esc(t($lang, 'ad_text_ph')) . '" value="' . $val('adText') . '"></label>
           <p class="field-title">' . t($lang, 'links_title') . '</p>
@@ -456,15 +474,16 @@ function view_annonser(array $ctx, ?array $renewAd = null, ?string $error = null
 function view_sponsorer(array $ctx): string
 {
     $lang = $ctx['lang'];
-    $big = active_ads('stor'); $bas = active_ads('bas');
-    usort($bas, fn($a, $b) => strcasecmp((string) $a['company'], (string) $b['company']));
+    $ads = paid_order(active_ads());
+    $givers = visible_givers();
+    $people = '<ul class="giver-list">' . implode('', array_map(fn($g) => '<li><span class="giver-name">' . esc($g['name']) . '</span> <span class="sponsor-org">' . esc(org($g['org'] ?? 'hosianna')['name']) . '</span></li>', $givers)) . '</ul>';
     $body = page_head($lang, 'sponsorer', t($lang, 'sponsors_page_title')) . '
   <div class="wrap">
     ' . sections_html($lang, 'sponsorer', true) . '
-    ' . (!$big && !$bas ? '<div class="empty-sponsors"><p>' . t($lang, 'no_sponsors') . '</p><a class="btn" href="/annonser">' . t($lang, 'advertise_cta') . '</a></div>' : '') . '
-    ' . ($big ? '<section class="sponsor-level"><h2>' . t($lang, 'sponsor_level_stor') . '</h2>' . sponsor_list($lang, $big, true) . '</section>' : '') . '
-    ' . ($bas ? '<section class="sponsor-level"><h2>' . t($lang, 'sponsor_level_bas') . '</h2>' . sponsor_list($lang, $bas, false) . '</section>' : '') . '
-    ' . ($big || $bas ? '<p class="sponsor-cta"><a class="btn" href="/annonser">' . t($lang, 'advertise_cta') . '</a></p>' : '') . '
+    ' . (!$ads && !$givers ? '<div class="empty-sponsors"><p>' . t($lang, 'no_sponsors') . '</p><a class="btn" href="/annonser">' . t($lang, 'advertise_cta') . '</a></div>' : '') . '
+    ' . ($ads ? '<section class="sponsor-level"><h2>' . t($lang, 'sponsors_companies') . '</h2>' . sponsor_list($lang, $ads) . '</section>' : '') . '
+    ' . ($givers ? '<section class="sponsor-level"><h2>' . t($lang, 'sponsors_private') . '</h2>' . $people . '</section>' : '') . '
+    ' . ($ads || $givers ? '<p class="sponsor-cta"><a class="btn" href="/annonser">' . t($lang, 'advertise_cta') . '</a> <a class="btn btn-ghost" href="/ge">' . t($lang, 'give_now') . '</a></p>' : '') . '
   </div>';
     return layout($ctx, ['title' => t($lang, 'nav_sponsors'), 'active' => 'sponsorer', 'body' => $body, 'meta' => ['url' => '/sponsorer']]);
 }
@@ -561,6 +580,7 @@ function view_org(array $ctx, string $key): string
       <h3>' . t($lang, 'contact') . '</h3>
       <p>' . esc($o['address']) . ($o['email'] ? '<br><a href="mailto:' . esc($o['email']) . '">' . esc($o['email']) . '</a>' : '') . ($o['phone'] ? '<br>' . esc($o['phone']) : '') . ($o['orgNumber'] ? '<br>' . t($lang, 'org_nr') . ' ' . esc($o['orgNumber']) : '') . '</p>
       ' . social_links($o, $lang) . '
+      ' . international_box($lang, $key) . '
     </aside>
   </div>
   <section class="wrap"><h2>' . t($lang, 'news_from') . ' ' . esc($o['name']) . '</h2>' . post_cards($lang, published_posts($key)) . '</section>
@@ -575,8 +595,20 @@ function swish_link(string $num, int $amount, string $msg): string
     return 'swish://payment?data=' . rawurlencode(json_encode(['version' => 1, 'payee' => ['value' => swish_digits($num)], 'amount' => ['value' => $amount], 'message' => ['value' => $msg, 'editable' => true]], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 }
 const GIFT_AMOUNTS = [100, 250, 500, 1000];
+// Bankuppgifter för gåvor från utlandet. Visas bara på den engelska versionen.
+function international_box(string $lang, ?string $only = null): string
+{
+    if ($lang !== 'en') return '';
+    $rows = '';
+    foreach (ORGS as $k) {
+        $x = orgs()[$k];
+        if (($only && $only !== $k) || trim((string) ($x['international'] ?? '')) === '') continue;
+        $rows .= '<div class="intl-org"><h3>' . esc($x['name']) . '</h3><p>' . nl2br(esc(trim($x['international']))) . '</p></div>';
+    }
+    return $rows ? '<section class="intl-box" id="abroad"><h2>' . t($lang, 'intl_title') . '</h2><div class="prose">' . rich_text(t($lang, 'intl_text')) . '</div><div class="intl-grid">' . $rows . '</div></section>' : '';
+}
 const GIFT_MESSAGE = 'branden'; // meddelandet på alla gåvor, så att de syns i bokföringen
-function view_gava(array $ctx, ?string $org, ?int $amount, ?string $qr, string $method = 'swish'): string
+function view_gava(array $ctx, ?string $org, ?int $amount, ?string $qr, string $method = 'swish', ?string $notice = null): string
 {
     $lang = $ctx['lang'];
     $o = $org ? orgs()[$org] : null;
@@ -611,7 +643,7 @@ function view_gava(array $ctx, ?string $org, ?int $amount, ?string $qr, string $
         $preset = in_array($amt, GIFT_AMOUNTS, true);
         $amts = implode('', array_map(fn($a) => '<label class="amount"><input type="radio" name="belopp" value="' . $a . '"' . ($preset && $a === $amt ? ' checked' : '') . '><span>' . kr($a, $lang) . '</span></label>', GIFT_AMOUNTS));
         $m = $on ? $method : ($x['swish'] || !$x['bankgiro'] ? 'swish' : 'bankgiro');
-        return '<form class="gift-card' . ($on ? ' is-selected' : '') . '" method="get" action="/ge#betala">
+        return '<form class="gift-card' . ($on ? ' is-selected' : '') . '" method="post" action="/ge">
       <input type="hidden" name="org" value="' . $k . '">
       <div class="gift-org"><span class="gift-logo gift-logo-' . $k . '"><img src="' . ORG_LOGO[$k] . '" alt=""></span><h2>' . esc($x['name']) . '</h2></div>
       <fieldset><legend>' . t($lang, 'gift_amount') . '</legend>
@@ -625,6 +657,10 @@ function view_gava(array $ctx, ?string $org, ?int $amount, ?string $qr, string $
           <label class="amount"><input type="radio" name="satt" value="bankgiro"' . ($m === 'bankgiro' ? ' checked' : '') . '><span>' . t($lang, 'bankgiro') . '</span></label>
         </div>
       </fieldset>
+      <div class="gift-name">
+        <label class="check"><input type="checkbox" name="visa" value="1"> <span>' . t($lang, 'gift_show_name') . '<br><small class="muted">' . t($lang, 'gift_show_name_help') . '</small></span></label>
+        <label class="field gift-name-field">' . t($lang, 'gift_name') . '<input name="namn" maxlength="80" autocomplete="name"></label>
+      </div>
       <button class="btn" type="submit">' . t($lang, 'gift_show_qr') . '</button>
       <p class="muted gift-bg">' . t($lang, 'message') . ': <strong>' . GIFT_MESSAGE . '</strong>' . ($x['swish'] ? ' · Swish ' . esc($x['swish']) : '') . ($x['bankgiro'] ? ' · ' . t($lang, 'bankgiro') . ' ' . esc($x['bankgiro']) : '') . '</p>
     </form>';
@@ -632,7 +668,9 @@ function view_gava(array $ctx, ?string $org, ?int $amount, ?string $qr, string $
     $body = page_head($lang, 'gava', t($lang, 'give_gift')) . '
   <div class="wrap" id="ge">
     ' . $result . '
+    ' . ($notice ? '<div class="notice" role="status">' . esc($notice) . '</div>' : '') . '
     <div class="gift-grid">' . $card('hosianna') . $card('nkc') . '</div>
+    ' . international_box($lang) . '
   </div>';
     return layout($ctx, ['title' => t($lang, 'give_gift'), 'active' => 'gava', 'body' => $body, 'meta' => ['url' => '/ge']]);
 }

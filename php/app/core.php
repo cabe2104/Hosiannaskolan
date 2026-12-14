@@ -10,17 +10,24 @@ $CONFIG = array_merge(
     ['admin_email' => '', 'admin_password' => '', 'data_dir' => ROOT . '/data', 'cron_key' => ''],
     is_file(ROOT . '/config.php') ? (array) require ROOT . '/config.php' : []
 );
+// Utan config.php (t.ex. testversionen på Render) läses uppgifterna från miljövariabler.
+foreach (['admin_email' => 'ADMIN_EMAIL', 'admin_password' => 'ADMIN_PASSWORD', 'cron_key' => 'CRON_KEY'] as $k => $env)
+    if ($CONFIG[$k] === '' && getenv($env) !== false) $CONFIG[$k] = (string) getenv($env);
+// Testversion (DEMO=1): inga mejl skickas, e-postinställningarna är låsta och ett demokonto finns.
+define('DEMO', in_array(getenv('DEMO'), ['1', 'true'], true));
+const DEMO_USER = 'demo';
+const DEMO_PASS = 'hosianna-demo';
 define('DATA_DIR', rtrim($CONFIG['data_dir'], '/\\'));
 define('UPLOAD_DIR', ROOT . '/uploads');
 const ORGS = ['hosianna', 'nkc'];
-const SCHEMA = 3; // höjs när migrate() får nya steg
+const SCHEMA = 4; // höjs när migrate() får nya steg
 
 // Mapparna skapas vid första start. data/ får aldrig visas på webben.
 foreach ([DATA_DIR, DATA_DIR . '/sessions', UPLOAD_DIR] as $dir) if (!is_dir($dir)) mkdir($dir, 0775, true);
 if (!is_file(DATA_DIR . '/.htaccess')) file_put_contents(DATA_DIR . '/.htaccess', "Require all denied\nDeny from all\n");
 
 function id(): string { return bin2hex(random_bytes(8)); }
-function now_iso(): string { return gmdate('Y-m-d\TH:i:s.v\Z'); }
+function now_iso(): string { return (new DateTimeImmutable('now', new DateTimeZone('UTC')))->format('Y-m-d\TH:i:s.v\Z'); } // med millisekunder
 function today(): string { return date('Y-m-d'); }
 
 // ---------- Databasen ----------
@@ -95,7 +102,7 @@ function seed(): array
         'settings' => $s['settings'],
         'packages' => array_map(fn($x) => ['id' => id()] + $x, $s['packages']),
         'sections' => [],
-        'ads' => [], 'posts' => [], 'gallery' => [], 'mailLog' => [],
+        'ads' => [], 'posts' => [], 'gallery' => [], 'gifts' => [], 'mailLog' => [],
     ];
     // Texter och dagboksinlägg hämtas från mappen innehall/ (redigeras i GitHub).
     content_import($d);
@@ -106,17 +113,21 @@ function seed(): array
 function migrate(array $d): array
 {
     $s = seed_data();
-    foreach (['heroSlides' => [], 'admins' => [], 'packages' => [], 'sections' => [], 'ads' => [], 'posts' => [], 'gallery' => [], 'mailLog' => []] as $k => $v) $d[$k] ??= $v;
+    foreach (['heroSlides' => [], 'admins' => [], 'packages' => [], 'sections' => [], 'ads' => [], 'posts' => [], 'gallery' => [], 'gifts' => [], 'mailLog' => []] as $k => $v) $d[$k] ??= $v;
     $d['homeMedia'] ??= $s['homeMedia'];
     $d['mailTemplates'] ??= $s['mailTemplates'];
     $d['settings'] = array_merge($s['settings'], $d['settings'] ?? []);
     $d['settings']['smtp'] = array_merge($s['settings']['smtp'], $d['settings']['smtp'] ?? []);
     foreach (ORGS as $o) $d['settings']['orgs'][$o] = array_merge($s['settings']['orgs'][$o], $d['settings']['orgs'][$o] ?? []);
-    $d['schema'] = SCHEMA;
     $d['mailTemplates']['recurring'] ??= $s['mailTemplates']['recurring'];
-    // Prislistan med perioder ersätts av två paket (bas och stort). Gamla annonser behåller sina uppgifter.
-    if (!array_filter($d['packages'], fn($p) => isset($p['tier']))) $d['packages'] = array_map(fn($x) => ['id' => id()] + $x, $s['packages']);
+    // Schema 4: tre paket (bas, mellan, stort) och flergångsmejl efter 6 månader. Gamla annonser behåller sina uppgifter.
+    $old = (int) ($d['schema'] ?? 0);
+    if (!array_filter($d['packages'], fn($p) => ($p['tier'] ?? '') === 'mellan')) $d['packages'] = array_map(fn($x) => ['id' => id()] + $x, $s['packages']);
+    if ($old < 4 && (int) ($d['settings']['recurringMonths'] ?? 12) === 12) $d['settings']['recurringMonths'] = 6;
+    foreach ($d['ads'] as &$a) if (!empty($a['paid']) && empty($a['paidAt'])) $a['paidAt'] = $a['createdAt'] ?? now_iso();
+    unset($a);
     // YouTube-klipp stöds inte längre på startsidan.
+    $d['schema'] = SCHEMA;
     foreach ($d['homeMedia'] as $k => $m) if (($m['type'] ?? '') === 'youtube') $d['homeMedia'][$k] = ['type' => 'image', 'src' => '', 'caption' => '', 'caption_en' => '', 'autoplay' => false];
     return $d;
 }
