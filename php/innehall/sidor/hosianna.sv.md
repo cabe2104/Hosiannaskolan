@@ -7,7 +7,7 @@
 
 # Hjälp oss bygga upp Hosiannaskolan
 
-Den 30 november 2026 brann byggnaden där vår grundskola (F–9), vårt fritidshem och vår förskola låg ned till grunden. På en kväll förlorade våra barn och elever en viktig del av sin vardag. Här lärde de sig nya saker, lekte, träffade sina vänner och växte tillsammans.
+Den 30 november 2026 brann byggnaden för vår grundskola (F–9), vårt fritidshem och förskola ned till grunden. På en kväll förlorade våra barn och elever en viktig del av sin vardag. Här lärde de sig nya saker, lekte, träffade sina vänner och växte tillsammans.
 
 Nu behöver vi bygga upp skolans verksamhet igen och skapa en trygg plats där barnen kan leka, lära och umgås. Vi behöver också ersätta läromedel, skolmaterial och utrustning som gick förlorade i branden.
 
@@ -21,7 +21,7 @@ Hosiannaskolan i Gnarp är en friskola med kristen profil för förskoleklass ti
 
 # En skola där varje barn blir sett
 
-Hosiannaskolan har funnits i Gnarp sedan 1996. Här går barn från förskolan ända upp till årskurs 9, och många familjer har haft flera generationer av barn hos oss. Det gör skolan till en trygg punkt i bygden, där lärare, föräldrar och barn känner varandra.
+Hosiannaskolan har funnits i Gnarp sedan 1996. Här går barn från förskolan ända upp till årskurs 9. Många familjer har haft flera generationer av barn på skolan. Det gör skolan till en trygg punkt i bygden, där lärare, föräldrar och barn känner varandra.
 
 Vi har små elevgrupper och ser varje barn. Den kristna profilen märks i hur vi möter varandra: med respekt, omtanke och tron på att alla är lika mycket värda.
 
