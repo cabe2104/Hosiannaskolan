@@ -20,7 +20,7 @@ const DEMO_PASS = 'hosianna-demo';
 define('DATA_DIR', rtrim($CONFIG['data_dir'], '/\\'));
 define('UPLOAD_DIR', ROOT . '/uploads');
 const ORGS = ['hosianna', 'nkc'];
-const SCHEMA = 5; // höjs när migrate() får nya steg
+const SCHEMA = 6; // höjs när migrate() får nya steg
 
 // Mapparna skapas vid första start. data/ får aldrig visas på webben.
 foreach ([DATA_DIR, DATA_DIR . '/sessions', UPLOAD_DIR] as $dir) if (!is_dir($dir)) mkdir($dir, 0775, true);
@@ -121,14 +121,25 @@ function migrate(array $d): array
     $d['settings']['smtp'] = array_merge($s['settings']['smtp'], $d['settings']['smtp'] ?? []);
     foreach (ORGS as $o) $d['settings']['orgs'][$o] = array_merge($s['settings']['orgs'][$o], $d['settings']['orgs'][$o] ?? []);
     $d['mailTemplates']['recurring'] ??= $s['mailTemplates']['recurring'];
-    // Schema 4: tre paket (bas, mellan, stort) och flergångsmejl efter 6 månader. Gamla annonser behåller sina uppgifter.
     $old = (int) ($d['schema'] ?? 0);
+    // Schema 4: tre paket (bas, mellan, stort) och flergångsmejl efter 6 månader. Gamla annonser behåller sina uppgifter.
     if (!array_filter($d['packages'], fn($p) => ($p['tier'] ?? '') === 'mellan')) $d['packages'] = array_map(fn($x) => ['id' => id()] + $x, $s['packages']);
     if ($old < 4 && (int) ($d['settings']['recurringMonths'] ?? 12) === 12) $d['settings']['recurringMonths'] = 6;
     foreach ($d['ads'] as &$a) if (!empty($a['paid']) && empty($a['paidAt'])) $a['paidAt'] = $a['createdAt'] ?? now_iso();
     unset($a);
     // Schema 5: galleriet får före/efter-bilder om det är tomt.
     if ($old < 5 && !$d['gallery']) $d['gallery'] = array_map(fn($x) => ['id' => id()] + $x, $s['gallery']);
+    // Schema 6: annonser har ingen giltighetstid och påminnelsemejlet finns inte längre.
+    if ($old < 6) {
+        foreach ($d['ads'] as &$a) {
+            if (($a['status'] ?? '') === 'utgången') $a['status'] = empty($a['renewedBy']) ? 'aktiv' : 'avslutad';
+            unset($a['reminderSentAt'], $a['months']);
+            $a['endDate'] = null;
+        }
+        unset($a);
+        foreach ($d['packages'] as &$p) unset($p['months']);
+        unset($p, $d['mailTemplates']['reminder'], $d['settings']['reminderDaysBefore']);
+    }
     // YouTube-klipp stöds inte längre på startsidan.
     $d['schema'] = SCHEMA;
     foreach ($d['homeMedia'] as $k => $m) if (($m['type'] ?? '') === 'youtube') $d['homeMedia'][$k] = ['type' => 'image', 'src' => '', 'caption' => '', 'caption_en' => '', 'autoplay' => false];

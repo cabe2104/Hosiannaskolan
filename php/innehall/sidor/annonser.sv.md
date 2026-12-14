@@ -24,4 +24,4 @@ Alla paket har ett frånpris. Vill ni ge mer skriver ni bara in ert belopp.
 **3.** Betala med Swish eller få en faktura via e-post (företag).
 **4.** Annonsen publiceras när betalningen är registrerad.
 
-Kryssa i **flergångsstödjare** om ni vill stödja oss igen. Då mejlar vi er efter sex månader med en länk där ni själva väljer belopp, och er logga får ett hjärta.
+Kryssa i **flergångsstödjare** om ni vill stödja oss igen. Då mejlar vi er var sjätte månad med en länk där ni själva väljer belopp, och er logga får ett hjärta. Annonserna har ingen slutdag.

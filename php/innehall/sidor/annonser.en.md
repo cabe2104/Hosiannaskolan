@@ -23,4 +23,4 @@ All packages have a starting price. If you would like to give more, just enter y
 **3.** Pay by Swish or receive an invoice by email (companies).
 **4.** The ad is published once payment is registered.
 
-Tick **recurring supporter** if you would like to support us again. We will then email you after six months with a link where you choose the amount yourself, and your logo gets a heart.
+Tick **recurring supporter** if you would like to support us again. We will then email you every six months with a link where you choose the amount yourself, and your logo gets a heart. Ads have no end date.

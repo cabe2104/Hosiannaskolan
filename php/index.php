@@ -113,15 +113,8 @@ if ($method === 'GET' || $method === 'HEAD') {
     if ($path === '/sponsorer' || $path === '/sponsors') html(view_sponsorer($ctx));
     if ($path === '/gava' || $path === '/give') redirect('/ge', 301);
 
-    if ($path === '/annonsera') redirect('/annonser' . (isset($_GET['forlang']) ? '?forlang=' . rawurlencode((string) $_GET['forlang']) : ''), 301);
-    if ($path === '/annonser') {
-        $renewAd = null;
-        if (!empty($_GET['forlang'])) {
-            foreach (DB::$d['ads'] as $a) if (($a['renewToken'] ?? '') === $_GET['forlang']) $renewAd = $a;
-            if (!$renewAd) html(view_simple($ctx, t($lang, 'invalid_link'), '<p>' . t($lang, 'invalid_link_text') . ' <a href="/annonser">' . t($lang, 'new_order') . '</a>.</p>'));
-        }
-        html(view_annonser($ctx, $renewAd, null, ['org' => $org_param($_GET['org'] ?? '') ?: null]));
-    }
+    if ($path === '/annonsera') redirect('/annonser', 301);
+    if ($path === '/annonser') html(view_annonser($ctx, null, null, ['org' => $org_param($_GET['org'] ?? '') ?: null]));
     // Dold sida för flergångsstödjare: länken kommer i mejlet efter x månader.
     if (preg_match('#^/stod/(\w+)$#', $path, $m)) {
         $ad = null; foreach (DB::$d['ads'] as $a) if (($a['renewToken'] ?? '') === $m[1] && !empty($a['recurring'])) $ad = $a;
@@ -191,8 +184,9 @@ function order_ad(array $ctx): never
 {
     $b = $_POST; $lang = $ctx['lang']; $s = DB::$d['settings'];
     $renewAd = null; $renewIdx = null;
-    if (!empty($b['renewToken'])) foreach (DB::$d['ads'] as $i => $a) if (($a['renewToken'] ?? '') === $b['renewToken']) { $renewAd = $a; $renewIdx = $i; }
-    $mode = !empty($b['renewToken']) && !empty($renewAd['recurring']) && ($b['mode'] ?? '') === 'stod' ? 'stod' : '';
+    // Bara flergångsstödjare (från länken i mejlet) kan stödja igen med sina sparade uppgifter.
+    if (!empty($b['renewToken'])) foreach (DB::$d['ads'] as $i => $a) if (($a['renewToken'] ?? '') === $b['renewToken'] && !empty($a['recurring']) && empty($a['renewedBy'])) { $renewAd = $a; $renewIdx = $i; }
+    $mode = $renewAd ? 'stod' : '';
     $pkg = null; foreach (DB::$d['packages'] as $p) if ($p['id'] === ($b['packageId'] ?? '') && !empty($p['active'])) $pkg = $p;
     $big = $pkg && ad_tier($pkg) === 'stor';
     $hasLogo = $pkg && ad_tier($pkg) !== 'bas';
@@ -228,14 +222,13 @@ function order_ad(array $ctx): never
         html(view_annonser($ctx, $renewAd, t($lang, 'err_logo'), $v, $mode), 400);
     }
 
-    $startDate = $v['startDate'] < today() ? today() : $v['startDate'];
-    if ($renewAd) $startDate = $renewAd['endDate'] > today() ? $renewAd['endDate'] : today();
+    $startDate = $renewAd || $v['startDate'] < today() ? today() : $v['startDate'];
 
     unset($v['amount']);
     $ad = ['id' => id(), 'orderNo' => next_order_no()] + $v + [
-        'logo' => $logo, 'lang' => $lang, 'tier' => ad_tier($pkg), 'packageName' => $pkg['name'], 'months' => (int) $pkg['months'], 'price' => $amount, 'minPrice' => $min,
-        'endDate' => add_months($startDate, (int) $pkg['months']), 'status' => 'ny', 'paid' => false, 'renewToken' => bin2hex(random_bytes(16)),
-        'renewalOf' => $renewAd['id'] ?? null, 'reminderSentAt' => null, 'recurringSentAt' => null, 'createdAt' => now_iso(), 'note' => '',
+        'logo' => $logo, 'lang' => $lang, 'tier' => ad_tier($pkg), 'packageName' => $pkg['name'], 'price' => $amount, 'minPrice' => $min,
+        'endDate' => null, 'status' => 'ny', 'paid' => false, 'renewToken' => bin2hex(random_bytes(16)),
+        'renewalOf' => $renewAd['id'] ?? null, 'recurringSentAt' => null, 'createdAt' => now_iso(), 'note' => '',
     ];
     $ad['startDate'] = $startDate;
     DB::$d['ads'][] = $ad;
@@ -247,12 +240,12 @@ function order_ad(array $ctx): never
     $payText = $ad['payment'] === 'swish'
         ? ($en ? "Pay by Swish to {$o['swish']} ({$o['name']}).\nAmount: {$ad['price']} SEK\nMessage: Annons {$ad['orderNo']}" : "Betala med Swish till {$o['swish']} ({$o['name']}).\nBelopp: {$ad['price']} kr\nMeddelande: Annons {$ad['orderNo']}")
         : ($en ? "We will send an invoice to {$ad['company']}, reg. no. {$ad['orgNumber']}, by email to {$ad['invoiceEmail']}. Payment terms {$s['invoiceDueDays']} days." : "Vi skickar en faktura till {$ad['company']}, org.nr {$ad['orgNumber']}, via e-post till {$ad['invoiceEmail']}. Betalningsvillkor {$s['invoiceDueDays']} dagar.");
-    $months = (int) ($s['recurringMonths'] ?? 12);
-    $recText = $ad['recurring'] ? ($en ? "\n\nYou are a recurring supporter. We will email you in $months months with a link where you choose the amount for your next contribution." : "\n\nNi är flergångsstödjare. Vi mejlar er om $months månader med en länk där ni själva väljer belopp för nästa stöd.") : '';
+    $months = (int) ($s['recurringMonths'] ?? 6);
+    $recText = $ad['recurring'] ? ($en ? "\n\nYou are a recurring supporter. We will email you every $months months with a link where you choose the amount for your next contribution." : "\n\nNi är flergångsstödjare. Vi mejlar er var $months:e månad med en länk där ni själva väljer belopp för nästa stöd.") : '';
     send_mail($ad['email'],
         $en ? "Thank you for your order – #{$ad['orderNo']}" : "Tack för er beställning – #{$ad['orderNo']}",
-        $en ? "Hello {$ad['contactName']},\n\nThank you for supporting the rebuilding of {$o['name']}.\n\nOrder: #{$ad['orderNo']}\nCompany: {$ad['company']}\nPackage: $pkgName\nPeriod: {$ad['startDate']} – {$ad['endDate']}\n\n$payText$recText\n\nThe ad will be published on $base as soon as payment is registered.\n\nKind regards\n{$o['name']}"
-            : "Hej {$ad['contactName']}!\n\nTack för att ni stödjer återuppbyggnaden av {$o['name']}.\n\nBeställning: #{$ad['orderNo']}\nFöretag: {$ad['company']}\nPaket: $pkgName\nPeriod: {$ad['startDate']} – {$ad['endDate']}\n\n$payText$recText\n\nAnnonsen publiceras på $base så snart betalningen är registrerad.\n\nVarma hälsningar\n{$o['name']}");
+        $en ? "Hello {$ad['contactName']},\n\nThank you for supporting the rebuilding of {$o['name']}.\n\nOrder: #{$ad['orderNo']}\nCompany: {$ad['company']}\nPackage: $pkgName\nStart: {$ad['startDate']}\n\n$payText$recText\n\nThe ad will be published on $base as soon as payment is registered.\n\nKind regards\n{$o['name']}"
+            : "Hej {$ad['contactName']}!\n\nTack för att ni stödjer återuppbyggnaden av {$o['name']}.\n\nBeställning: #{$ad['orderNo']}\nFöretag: {$ad['company']}\nPaket: $pkgName\nStart: {$ad['startDate']}\n\n$payText$recText\n\nAnnonsen publiceras på $base så snart betalningen är registrerad.\n\nVarma hälsningar\n{$o['name']}");
     notify_admin($ad);
     sess_start();
     $_SESSION['lastOrder'] = $ad['id'];

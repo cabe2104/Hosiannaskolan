@@ -155,7 +155,7 @@ function ad_tier(array $a): string { return in_array($a['tier'] ?? 'stor', TIERS
 function active_ads(?string $tier = null): array
 {
     $d = today();
-    $ads = array_values(array_filter(DB::$d['ads'], fn($a) => $a['status'] === 'aktiv' && ($a['startDate'] ?? '') <= $d && ($a['endDate'] ?? '') > $d && (!$tier || ad_tier($a) === $tier)));
+    $ads = array_values(array_filter(DB::$d['ads'], fn($a) => $a['status'] === 'aktiv' && ($a['startDate'] ?? '') <= $d && (!$tier || ad_tier($a) === $tier)));
     usort($ads, fn($a, $b) => ((int) $b['price'] <=> (int) $a['price']) ?: strcasecmp((string) $a['company'], (string) $b['company']));
     return $ads;
 }
@@ -192,8 +192,9 @@ function carousel_controls(string $lang, int $n): string
 
 function ad_slideshow(string $lang): string
 {
-    $big = array_values(array_filter(active_packages(), fn($p) => ($p['tier'] ?? '') === 'stor'));
-    $minPrice = $big ? (int) $big[0]['price'] : 0;
+    // Lägsta frånpris bland paketen (baspaketet), inte stora paketets.
+    $prices = array_filter(array_map(fn($p) => (int) $p['price'], active_packages()));
+    $minPrice = $prices ? min($prices) : 0;
     $slides = array_map(function ($a) use ($lang) {
         $o = org($a['org'] ?? 'hosianna');
         return '<li class="slide">
@@ -428,7 +429,6 @@ function view_annonser(array $ctx, ?array $renewAd = null, ?string $error = null
     $body = $head . '
   <div class="wrap narrow">
     ' . ($stod ? '' : sections_html($lang, 'annonser', true)) . '
-    ' . ($renewAd && !$stod ? '<div class="notice">' . esc(t($lang, 'renewing', ['c' => $renewAd['company'], 'd' => fmt_date($lang, $renewAd['endDate'])])) . '</div>' : '') . '
     ' . ($error ? '<div class="notice notice-error" role="alert">' . esc($error) . '</div>' : '') . '
     <form class="order-form" id="bestall" method="post" action="/annonser" enctype="multipart/form-data">
       ' . ($renewAd ? '<input type="hidden" name="renewToken" value="' . esc($renewAd['renewToken']) . '">' : '') . ($stod ? '<input type="hidden" name="mode" value="stod">' : '') . '
@@ -443,7 +443,7 @@ function view_annonser(array $ctx, ?array $renewAd = null, ?string $error = null
           <label class="field amount-field"><span class="amount-label">' . t($lang, 'own_amount_req') . ' *</span><input type="number" name="amount" min="1" max="1000000" step="1" inputmode="numeric" required value="' . $val('amount') . '"><small class="amount-help" data-tpl="' . esc(t($lang, 'own_amount_help', ['p' => '{p}'])) . '">' . t($lang, 'own_amount_help0') . '</small><small class="amount-error" role="alert" hidden></small></label>
           ' . ($renewAd ? '' : '<label class="field">' . t($lang, 'start_date') . '<input type="date" name="startDate" value="' . esc(($v['startDate'] ?? '') ?: today()) . '" min="' . today() . '"></label>') . '
         </div>
-        <label class="check recurring-check"><input type="checkbox" name="recurring" value="1"' . ($recurring ? ' checked' : '') . '> <span><strong>' . t($lang, 'recurring') . '</strong> <span class="heart-inline" aria-hidden="true">♥</span><br><small class="muted">' . esc(t($lang, 'recurring_help', ['m' => (int) ($s['recurringMonths'] ?? 12)])) . '</small></span></label>
+        <label class="check recurring-check"><input type="checkbox" name="recurring" value="1"' . ($recurring ? ' checked' : '') . '> <span><strong>' . t($lang, 'recurring') . '</strong> <span class="heart-inline" aria-hidden="true">♥</span><br><small class="muted">' . esc(t($lang, 'recurring_help', ['m' => (int) ($s['recurringMonths'] ?? 6)])) . '</small></span></label>
       </fieldset>
       ' . ($stod ? '<details class="stod-details"><summary>' . t($lang, 'stod_edit') . '</summary>' . $details . '</details>' : $details) . '
       <fieldset>
@@ -510,9 +510,9 @@ function view_tack(array $ctx, array $ad, ?string $qr): string
       <dl>
         <dt>' . t($lang, 'company') . '</dt><dd>' . esc($ad['company']) . heart($ad, $lang) . '</dd>
         <dt>' . t($lang, 'supporting') . '</dt><dd>' . esc($o['name']) . '</dd>
-        <dt>' . t($lang, 'period') . '</dt><dd>' . esc($pkg ? L($lang, $pkg, 'name') : $ad['packageName']) . ' · ' . fmt_date($lang, $ad['startDate']) . ' – ' . fmt_date($lang, $ad['endDate']) . '</dd>
+        <dt>' . t($lang, 'period') . '</dt><dd>' . esc($pkg ? L($lang, $pkg, 'name') : $ad['packageName']) . ' · ' . t($lang, 'from') . ' ' . fmt_date($lang, $ad['startDate']) . '</dd>
         <dt>' . t($lang, 'amount') . '</dt><dd>' . kr($ad['price'], $lang) . '</dd>
-        ' . (!empty($ad['recurring']) ? '<dt>' . t($lang, 'recurring_badge') . '</dt><dd>' . esc(t($lang, 'recurring_help', ['m' => (int) ($s['recurringMonths'] ?? 12)])) . '</dd>' : '') . '
+        ' . (!empty($ad['recurring']) ? '<dt>' . t($lang, 'recurring_badge') . '</dt><dd>' . esc(t($lang, 'recurring_help', ['m' => (int) ($s['recurringMonths'] ?? 6)])) . '</dd>' : '') . '
       </dl>' . $payBox . '
     </div>
     <p><a href="/">' . t($lang, 'to_start') . '</a></p>

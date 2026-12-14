@@ -3,7 +3,7 @@
 Det här är hela webbplatsen skriven i PHP, för vanliga webbhotell. Den gör samma sak som Node-versionen i resten av repot och ser likadan ut:
 - samma sidor
 - samma adminpanel
-- samma Swish-koder, annonser, påminnelsemejl och språkval.
+- samma Swish-koder, annonser, stödmejl och språkval.
 
 **Krav:** PHP 8.1 eller nyare med tillägget GD (för bilder). Det har nästan alla webbhotell. Någon databas behövs inte, eftersom allt sparas i en fil i mappen `data/`.
 
@@ -59,7 +59,7 @@ Webbplatsens adress blir **efterbranden.se**. Koppla den, och en eventuell engel
   - `uploads/`: bilder och video.
 
   Kopiera dem då och då, eller be Websupport om deras backup. Ska sidan flyttas igen följer de två mapparna med, tillsammans med `config.php`.
-- **Påminnelsemejl:** Påminnelserna om annonser skickas automatiskt. Sidan kontrollerar annonserna högst en gång i timmen när någon besöker den. Vill ni att det sker även när ingen besöker sidan, sätt `cron_key` i `config.php`. Lägg sedan in ett schemalagt jobb (cron) hos Websupport som anropar `https://er-domän.se/cron?key=<cron_key>` en gång i timmen.
+- **Stödmejl:** Flergångsstödjare får ett mejl automatiskt var sjätte månad. Sidan kontrollerar detta högst en gång i timmen när någon besöker den. Vill ni att det sker även när ingen besöker sidan, sätt `cron_key` i `config.php`. Lägg sedan in ett schemalagt jobb (cron) hos Websupport som anropar `https://efterbranden.se/cron?key=<cron_key>` en gång i timmen.
 - **Https:** När certifikatet är på plats kan du ta bort `#` på de två raderna för https i `.htaccess`.
 - **Stora filer:** Bilder får vara upp till 20 MB och video upp till 80 MB. Gränserna sätts i `.user.ini`. Om webbhotellet har lägre gränser kan Websupport höja dem.
 - **Data från testversionen:** Data från Node-versionen kan läsas av PHP-versionen. Kopiera dess `db.json` till `data/` och bilderna till `uploads/`. Lösenorden fungerar som förut.

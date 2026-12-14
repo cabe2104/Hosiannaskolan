@@ -54,17 +54,11 @@
     }
   },
   "mailTemplates": {
-    "reminder": {
-      "subject": "Er annons går ut {slutdatum}",
-      "body": "Hej {kontaktperson}!\n\nTack för att {företag} har stöttat återuppbyggnaden av {organisation}.\n\nEr annons ({paket}) går ut {slutdatum}, om {dagar_kvar} dagar. Vill ni förlänga samma period kostar det {förnyelsepris}. Ni kan också välja en annan period:\n{prisalternativ}\n\nFörläng här – era uppgifter och er logotyp är redan ifyllda:\n{förnyelselänk}\n\nVill ni inte förlänga behöver ni inte göra något. Annonsen tas bort automatiskt.\n\nVarma hälsningar\n{organisation}",
-      "subject_en": "Your ad expires on {slutdatum}",
-      "body_en": "Hello {kontaktperson},\n\nThank you for {företag}'s support for the rebuilding of {organisation}.\n\nYour ad ({paket}) expires on {slutdatum}, in {dagar_kvar} days. Extending the same period costs {förnyelsepris}. You can also choose another period:\n{prisalternativ}\n\nExtend here – your details and logo are already filled in:\n{förnyelselänk}\n\nIf you do not want to extend, you do not need to do anything. The ad is removed automatically.\n\nKind regards\n{organisation}"
-    },
     "recurring": {
       "subject": "Vill ni stödja {organisation} igen?",
       "subject_en": "Would you like to support {organisation} again?",
-      "body": "Hej {kontaktperson}!\n\nTack för att {företag} är flergångsstödjare till återuppbyggnaden av {organisation}. Ert stöd betyder mycket.\n\nNu har det gått en tid sedan ert senaste bidrag. Vill ni stödja oss igen väljer ni själva beloppet här – era uppgifter och er logotyp är redan ifyllda:\n{stödlänk}\n\nVill ni inte fortsätta behöver ni inte göra något.\n\nVarma hälsningar\n{organisation}",
-      "body_en": "Hello {kontaktperson},\n\nThank you for being a recurring supporter of the rebuilding of {organisation}. Your support means a great deal.\n\nSome time has passed since your last contribution. If you would like to support us again, choose the amount yourself here – your details and logo are already filled in:\n{stödlänk}\n\nIf you do not wish to continue, you do not need to do anything.\n\nKind regards\n{organisation}"
+      "body": "Hej {kontaktperson}!\n\nTack för att {företag} är flergångsstödjare till återuppbyggnaden av {organisation}. Ert stöd betyder mycket.\n\nNu har det gått ett halvår sedan ni senast stöttade oss. Vill ni stödja oss igen väljer ni själva beloppet här – era uppgifter och er logotyp är redan ifyllda:\n{stödlänk}\n\nVill ni inte fortsätta behöver ni inte göra något.\n\nVarma hälsningar\n{organisation}",
+      "body_en": "Hello {kontaktperson},\n\nThank you for being a recurring supporter of the rebuilding of {organisation}. Your support means a great deal.\n\nIt has now been six months since you last supported us. If you would like to support us again, choose the amount yourself here – your details and logo are already filled in:\n{stödlänk}\n\nIf you do not wish to continue, you do not need to do anything.\n\nKind regards\n{organisation}"
     }
   },
   "packages": [
@@ -72,7 +66,6 @@
       "tier": "bas",
       "name": "Baspaket",
       "name_en": "Basic package",
-      "months": 12,
       "price": 2500,
       "description": "Ert företagsnamn visas på sidan Sponsorer.",
       "description_en": "Your company name is shown on the Sponsors page.",
@@ -82,7 +75,6 @@
       "tier": "mellan",
       "name": "Mellanpaket",
       "name_en": "Medium package",
-      "months": 12,
       "price": 10000,
       "description": "Er företagslogga visas på sidan Sponsorer.",
       "description_en": "Your company logo is shown on the Sponsors page.",
@@ -92,7 +84,6 @@
       "tier": "stor",
       "name": "Stora paketet",
       "name_en": "Large package",
-      "months": 12,
       "price": 50000,
       "description": "Er logga rullar på startsidan med länk till er hemsida, Facebook och Instagram. Ni syns också på sidan Sponsorer.",
       "description_en": "Your logo appears in the slideshow on the front page, linked to your website, Facebook and Instagram. You are also shown on the Sponsors page.",
@@ -108,7 +99,6 @@
     "notifyEmail": "",
     "enDomains": "",
     "invoiceDueDays": 30,
-    "reminderDaysBefore": 7,
     "slideSeconds": 5,
     "smtp": {
       "host": "",
