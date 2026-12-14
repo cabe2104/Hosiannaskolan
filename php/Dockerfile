@@ -20,4 +20,6 @@ RUN mkdir -p /var/www/html/data /var/www/html/uploads \
  && chown -R www-data:www-data /var/www/html/data /var/www/html/uploads
 
 # Render bestämmer porten med variabeln PORT (standard 10000).
-CMD ["sh", "-c", "sed -ri \"s/^Listen .*/Listen ${PORT:-10000}/\" /etc/apache2/ports.conf && sed -ri \"s/<VirtualHost \*:[0-9]+>/<VirtualHost *:${PORT:-10000}>/\" /etc/apache2/sites-available/000-default.conf && exec apache2-foreground"]
+COPY docker-start.sh /usr/local/bin/docker-start.sh
+RUN sed -i 's/$//' /usr/local/bin/docker-start.sh && chmod +x /usr/local/bin/docker-start.sh  && rm -f /var/www/html/docker-start.sh
+CMD ["/usr/local/bin/docker-start.sh"]
