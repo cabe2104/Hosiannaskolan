@@ -101,8 +101,8 @@ function payment_text(array $ad, bool $en): string
 {
     $o = org($ad['org'] ?? 'hosianna'); $ref = pay_ref($ad['orderNo'] ?? 0); $days = DB::$d['settings']['invoiceDueDays'] ?? 30; $price = (int) ($ad['price'] ?? 0);
     if (($ad['payment'] ?? '') === 'faktura') return $en
-        ? "We will send an invoice to {$ad['company']}, reg. no. " . ($ad['orgNumber'] ?? '') . ', by email to ' . ($ad['invoiceEmail'] ?? '') . ".\nAmount: $price SEK. Payment terms $days days. Please state $ref when paying."
-        : "Vi skickar en faktura till {$ad['company']}, org.nr " . ($ad['orgNumber'] ?? '') . ', via e-post till ' . ($ad['invoiceEmail'] ?? '') . ".\nBelopp: $price kr. Betalningsvillkor $days dagar. Ange $ref när ni betalar.";
+        ? "We will send an invoice to {$ad['company']}, reg. no. " . ($ad['orgNumber'] ?? '') . ', by email to ' . ($ad['invoiceEmail'] ?? '') . ".\nAmount: $price SEK. Payment terms $days days."
+        : "Vi skickar en faktura till {$ad['company']}, org.nr " . ($ad['orgNumber'] ?? '') . ', via e-post till ' . ($ad['invoiceEmail'] ?? '') . ".\nBelopp: $price kr. Betalningsvillkor $days dagar.";
     return $en ? "Pay by Swish to {$o['swish']} ({$o['name']}).\nAmount: $price SEK\nMessage: $ref" : "Betala med Swish till {$o['swish']} ({$o['name']}).\nBelopp: $price kr\nMeddelande: $ref";
 }
 function fill_tpl($tpl, array $vars): string
