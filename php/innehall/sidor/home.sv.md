@@ -1,5 +1,5 @@
 <!--
-  Startsidan – rubriken över bildspelet och texten under. Första stycket visas under bildspelet, resten ovanför dagboksinläggen..
+  Startsidan – rubriken över bildspelet och texten under. Hela texten visas under bildspelet.
   Varje rad som börjar med "# " är en rubrik och startar ett nytt avsnitt.
   Tom rad = nytt stycke. **fet text** blir fet. Webbadresser blir länkar.
   Den engelska översättningen ligger i home.en.md.

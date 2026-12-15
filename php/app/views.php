@@ -247,9 +247,9 @@ function hero_show(string $lang, ?array $f): string
 
 function hero_intro(string $lang, ?array $f): string
 {
-    $first = preg_split('/\n{2,}/', L($lang, $f, 'body'))[0] ?? '';
+    $text = trim(L($lang, $f, 'body'));
     return '<section class="wrap narrow hero-intro">
-    ' . ($first !== '' ? '<div class="prose lead">' . rich_text($first) . '</div>' : '') . '
+    ' . ($text !== '' ? '<div class="prose lead">' . rich_text($text) . '</div>' : '') . '
     <div class="hero-cta">
       <a class="btn" href="/ge">' . t($lang, 'give_now') . '</a>
       <a class="btn btn-ghost" href="/annonser">' . t($lang, 'advertise_cta') . '</a>
@@ -356,12 +356,11 @@ function view_home(array $ctx, string $org): string
 {
     $lang = $ctx['lang'];
     $f = page_sections('home')[0] ?? null;
-    $rest = implode("\n\n", array_slice(preg_split('/\n{2,}/', L($lang, $f, 'body')), 1));
     $body = hero_show($lang, $f) . hero_intro($lang, $f) . media_block($lang, 'a') . info_boxes($lang) . media_block($lang, 'b')
         . '<div class="wrap">' . ad_slideshow($lang) . '</div>
   <div class="wrap narrow">' . sections_html($lang, 'home', true) . '</div>
   <section class="wrap feed">
-    <div class="feed-head"><div><h2>' . t($lang, 'diary_entries') . '</h2>' . ($rest !== '' ? '<div class="prose feed-lead">' . rich_text($rest) . '</div>' : '') . '</div>' . org_filter($lang, '/', $org) . '</div>
+    <div class="feed-head"><div><h2>' . t($lang, 'diary_entries') . '</h2></div>' . org_filter($lang, '/', $org) . '</div>
     ' . post_cards($lang, published_posts($org)) . '
   </section>';
     return layout($ctx, ['active' => 'home', 'body' => $body, 'meta' => ['url' => '/']]);

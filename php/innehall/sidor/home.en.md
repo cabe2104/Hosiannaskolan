@@ -1,5 +1,5 @@
 <!--
-  Startsidan – rubriken över bildspelet och texten under. Första stycket visas under bildspelet, resten ovanför dagboksinläggen. – ENGELSKA.
+  Startsidan – rubriken över bildspelet och texten under. Hela texten visas under bildspelet. – ENGELSKA.
   Samma antal avsnitt (#) i samma ordning som i home.sv.md.
   Lämna en text tom så visas svenskan.
 -->
