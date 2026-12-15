@@ -105,6 +105,7 @@ function layout(array $ctx, array $o): string
 <main>' . $o['body'] . '</main>
 <footer class="site-footer">
   <div class="wrap footer-inner">' . $footer . '</div>
+  ' . footer_abroad($lang) . '
   <div class="wrap footer-bottom"><span>© ' . date('Y') . ' ' . esc($site) . '</span><span><a href="' . $langHref . '">' . t($lang, 'lang_switch') . '</a> · <a href="/admin">Admin</a></span></div>
 </footer>
 <script>window.I18N=' . $i18n . '</script>
@@ -594,6 +595,30 @@ function swish_link(string $num, int $amount, string $msg): string
 }
 const GIFT_AMOUNTS = [100, 250, 500, 1000];
 // Bankuppgifter för gåvor från utlandet. Visas bara på den engelska versionen.
+// Ruta längst ner i sidfoten med uppgifter för betalning från utlandet (Organisationer → Utlandsbetalning).
+// Varje rad "Etikett: värde" visas som etikett och värde.
+function footer_abroad(string $lang): string
+{
+    $out = '';
+    foreach (ORGS as $k) {
+        $x = orgs()[$k];
+        $text = trim((string) ($x['international'] ?? ''));
+        if ($text === '') continue;
+        $rows = '';
+        foreach (preg_split('/\R/', $text) as $line) {
+            if (trim($line) === '') continue;
+            [$label, $value] = str_contains($line, ':') ? array_map('trim', explode(':', $line, 2)) : ['', trim($line)];
+            $rows .= '<dt>' . esc($label) . '</dt><dd>' . esc($value) . '</dd>';
+        }
+        $out .= '<div class="abroad-org"><h4>' . esc($x['name']) . '</h4><dl>' . $rows . '</dl></div>';
+    }
+    if ($out === '') return '';
+    return '<div class="wrap"><section class="footer-abroad" aria-labelledby="footer-abroad-h">
+    <h3 id="footer-abroad-h">' . t($lang, 'abroad_title') . '</h3>
+    <p class="abroad-note">' . t($lang, 'abroad_note') . '</p>
+    ' . $out . '
+  </section></div>';
+}
 function international_box(string $lang, ?string $only = null): string
 {
     if ($lang !== 'en') return '';

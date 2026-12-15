@@ -467,3 +467,14 @@ p { margin: 0 0 1em; }
 .intl-org p { margin: 0; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .88rem; line-height: 1.6; overflow-wrap: anywhere; }
 aside .intl-box { padding: 16px; margin: 16px 0 0; }
 .gift-name-field[hidden], .logo-field[hidden], .bas-only[hidden] { display: none; }
+
+/* Sidfoten: utlandsbetalningar */
+.footer-abroad { margin-top: 32px; background: var(--paper, #f6f3ec); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px 24px; }
+.footer-abroad h3 { margin: 0 0 4px; }
+.footer-abroad .abroad-note { margin: 0 0 14px; color: var(--ink-2); }
+.abroad-org h4 { font-family: var(--sans); font-size: .95rem; margin: 0 0 8px; }
+.abroad-org dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 18px; margin: 0; }
+.abroad-org dt { color: var(--muted); }
+.abroad-org dd { margin: 0; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .9rem; overflow-wrap: anywhere; }
+@media (max-width: 560px) { .abroad-org dl { grid-template-columns: 1fr; gap: 0; } .abroad-org dd { margin-bottom: 8px; } }
+@media (max-width: 700px) { .footer-inner { grid-template-columns: 1fr; } }

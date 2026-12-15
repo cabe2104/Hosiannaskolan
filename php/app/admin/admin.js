@@ -672,7 +672,7 @@ function renderOrgs() {
     return `<div class="panel"><h2>${esc(ORG_NAMES[k])}</h2>
       <h3>Gåvor och betalning</h3>
       <div class="grid-3">${inp(n('swish'), 'Swishnummer', o.swish, 'text', 'Visas i sidfoten och används för QR-koderna för gåvor och annonser.', '123 456 78 90')}${inp(n('bankgiro'), 'Bankgiro', o.bankgiro, 'text', 'Visas på sidan Ge en gåva.', '123-4567')}${inp(n('orgNumber'), 'Organisationsnummer', o.orgNumber)}</div>
-      <label class="field">Bankuppgifter för gåvor från utlandet<textarea name="${n('international')}" rows="5" placeholder="Account holder: …&#10;IBAN: …&#10;BIC: …">${esc(o.international || '')}</textarea><small>Visas bara på den engelska versionen av sidan Ge en gåva och på organisationens flik. Lämna tomt för att dölja.</small></label>
+      <label class="field">Bankuppgifter för gåvor från utlandet<textarea name="${n('international')}" rows="5" placeholder="Account holder: …&#10;IBAN: …&#10;BIC: …">${esc(o.international || '')}</textarea><small>Visas i rutan Utlandsbetalningar längst ner på alla sidor, och på den engelska versionen av sidan Ge en gåva. Skriv en uppgift per rad, till exempel <em>IBAN: SE03…</em>. Lämna tomt för att dölja.</small></label>
       <h3>Kontakt</h3>
       <div class="grid-2">${inp(n('email'), 'E-post för kontakt', o.email, 'email', 'Visas i sidfoten och på organisationens sida.')}${inp(n('address'), 'Adress', o.address)}</div>
       <h3>Länkar (visas som ikoner)</h3>
