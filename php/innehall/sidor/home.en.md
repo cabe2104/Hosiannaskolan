@@ -18,7 +18,9 @@ This was where children spent their school days, friends met, people found a sen
 
 The building also housed a preschool, an after-school programme, a café, conference facilities and a music studio. It was so much more than a collection of premises. It was an important gathering place for people in Gnarp, throughout Sweden and far beyond its borders.
 
-We are now facing a major challenge. Much needs to be rebuilt and much needs to be replaced. But what the building represented – the people, the commitment, the vision and the sense of community – is still here.
+We are now facing a major challenge. Although the property was insured for its full replacement value, the age-related depreciation deductions may be substantial. We are therefore deeply grateful for any support we can receive.
+
+Much needs to be rebuilt and much needs to be replaced. But what the building represented – the people, the commitment, the vision and the sense of community – is still here.
 
 We want to continue giving children the opportunity to grow, creating places where people of all ages can come together, and allowing new relationships and communities to take shape.
 
