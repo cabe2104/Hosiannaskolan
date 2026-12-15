@@ -10,7 +10,6 @@ require __DIR__ . '/app/media.php';
 require __DIR__ . '/app/mail.php';
 require __DIR__ . '/app/content.php';
 require __DIR__ . '/app/ads.php';
-require __DIR__ . '/app/invoice.php';
 require __DIR__ . '/app/views.php';
 require __DIR__ . '/app/admin.php';
 
@@ -176,7 +175,7 @@ function register_gift(array $ctx, callable $org_param): never
     if ($show && $k && $amount) {
         if ($name === '') html(view_gava($ctx, $k, null, null, $method, t($ctx['lang'], 'err_gift_name')), 400);
         if (!limited('gift:' . client_ip(), 20, 60)) {
-            $gift = ['id' => id(), 'orderNo' => next_order_no(), 'org' => $k, 'amount' => $amount, 'method' => $method, 'name' => $name, 'status' => 'väntar', 'createdAt' => now_iso(), 'paidAt' => null, 'lang' => $ctx['lang']];
+            $gift = ['id' => id(), 'orderNo' => next_order_no(), 'type' => 'privatperson', 'org' => $k, 'amount' => $amount, 'method' => $method, 'name' => $name, 'status' => 'väntar', 'createdAt' => now_iso(), 'paidAt' => null, 'lang' => $ctx['lang']];
             DB::$d['gifts'][] = $gift;
             DB::save();
             notify_admin_gift($gift);
@@ -254,6 +253,7 @@ function order_ad(array $ctx): never
         $en ? "Hello {$ad['contactName']},\n\nThank you for supporting the rebuilding of {$o['name']}.\n\nOrder: $ref\nCompany: {$ad['company']}\nPackage: $pkgName\n\n$payText$recText\n\nThe ad will be published on $base as soon as payment is registered.\n\nKind regards\n{$o['name']}"
             : "Hej {$ad['contactName']}!\n\nTack för att ni stödjer återuppbyggnaden av {$o['name']}.\n\nBeställning: $ref\nFöretag: {$ad['company']}\nPaket: $pkgName\n\n$payText$recText\n\nAnnonsen publiceras på $base så snart betalningen är registrerad.\n\nVarma hälsningar\n{$o['name']}");
     notify_admin($ad);
+    notify_economy($ad);
     sess_start();
     $_SESSION['lastOrder'] = $ad['id'];
     redirect('/annonser/tack/' . $ad['id'], 303);
@@ -275,6 +275,34 @@ function notify_admin(array $ad): void
         . "Kontakt: {$ad['contactName']}, {$ad['email']}" . ($ad['phone'] ? ", {$ad['phone']}" : '') . "\n"
         . ($ad['payment'] === 'faktura' ? "\nFaktura ska skickas till: {$ad['invoiceEmail']}\nOrg.nr: {$ad['orgNumber']}\nFakturaadress: {$ad['invoiceAddress']}\n" . ($ad['invoiceRef'] ? "Referens: {$ad['invoiceRef']}\n" : '') : '')
         . "\nBetalningen ska vara märkt " . pay_ref($ad['orderNo']) . ". Sök på numret i admin. När betalningen har kommit in klickar du på \"Betald – publicera\":\n$base/admin#ads\n");
+}
+
+// Mejl till ekonomi vid varje annonsbeställning (Inställningar → E-post till ekonomi).
+// Fakturan skapas i bokföringssystemet; referensen ska stå på fakturan.
+function notify_economy(array $ad): void
+{
+    $to = trim((string) (DB::$d['settings']['economyEmail'] ?? ''));
+    if (!is_email($to)) return;
+    $o = org($ad['org']); $ref = pay_ref($ad['orderNo']);
+    $row = fn(string $label, $value) => mb_str_pad($label . ':', 22) . (trim((string) $value) !== '' ? trim((string) $value) : '–') . "\n";
+    $invoice = $ad['payment'] === 'faktura';
+    send_mail($to, "Ny annonsbeställning: $ref {$ad['company']}",
+        "Hej!\n\nEn ny annonsbeställning har kommit in på webbplatsen.\n\n"
+        . "BESTÄLLNING\n"
+        . $row('Referensnummer', $ref)
+        . $row('Företagsnamn', $ad['company'])
+        . $row('Organisationsnummer', $ad['orgNumber'] ?? '')
+        . "\nKONTAKTUPPGIFTER\n"
+        . $row('Kontaktperson', $ad['contactName'] ?? '')
+        . $row('E-post', $ad['email'] ?? '')
+        . $row('Telefon', $ad['phone'] ?? '')
+        . "\nBETALNING\n"
+        . $row('Paket', $ad['packageName'] ?? '')
+        . $row('Belopp', kr((int) $ad['price'], 'sv') . ' (momsfritt)')
+        . $row('Stödjer', $o['name'])
+        . $row('Betalsätt', $invoice ? 'Faktura' : 'Swish')
+        . ($invoice ? $row('Fakturamejl', $ad['invoiceEmail'] ?? '') . $row('Fakturaadress', str_replace("\n", ', ', (string) ($ad['invoiceAddress'] ?? ''))) . $row('Kundens referens', $ad['invoiceRef'] ?? '') : '')
+        . "\n" . ($invoice ? "Skapa fakturan i bokföringssystemet och skriv $ref på fakturan, så att betalningen går att matcha." : "Betalningen kommer via Swish med meddelandet $ref.") . "\n");
 }
 
 // Mejl till admin när en givare vill synas på sidan Sponsorer.

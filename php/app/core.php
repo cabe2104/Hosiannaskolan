@@ -20,7 +20,7 @@ const DEMO_PASS = 'hosianna-demo';
 define('DATA_DIR', rtrim($CONFIG['data_dir'], '/\\'));
 define('UPLOAD_DIR', ROOT . '/uploads');
 const ORGS = ['hosianna', 'nkc'];
-const SCHEMA = 7; // höjs när migrate() får nya steg
+const SCHEMA = 8; // höjs när migrate() får nya steg
 
 // Mapparna skapas vid första start. data/ får aldrig visas på webben.
 foreach ([DATA_DIR, DATA_DIR . '/sessions', UPLOAD_DIR] as $dir) if (!is_dir($dir)) mkdir($dir, 0775, true);
@@ -146,6 +146,15 @@ function migrate(array $d): array
         foreach (['ads', 'gifts'] as $c) foreach ($d[$c] as $i => $x) $all[] = [$x['createdAt'] ?? '', $c, $i];
         sort($all);
         foreach ($all as $n => [, $c, $i]) $d[$c][$i]['orderNo'] = $n + 1;
+    }
+    // Schema 8: riktiga bankgiro- och Swishnummer, gemensam kontaktadress utan telefon, mejl till ekonomi.
+    if ($old < 8) {
+        $o = &$d['settings']['orgs'];
+        $o['nkc']['bankgiro'] = '5790-8568'; $o['nkc']['swish'] = '123 238 97 24';
+        $o['hosianna']['bankgiro'] = '5243-6318';
+        foreach (ORGS as $k) { $o[$k]['email'] = 'efterbranden@hosiannaskolan.se'; $o[$k]['phone'] = ''; }
+        unset($o);
+        if (empty($d['settings']['economyEmail'])) $d['settings']['economyEmail'] = 'ekonomi@nkc.be';
     }
     // YouTube-klipp stöds inte längre på startsidan.
     $d['schema'] = SCHEMA;

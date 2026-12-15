@@ -117,10 +117,9 @@ const HOWTO = {
       <li>Skriv <strong>0012</strong> i sökrutan nedan.</li>
       <li>Kontrollera att beloppet stämmer.</li>
       <li>Klicka <em>Betald – publicera</em>. Annonsen syns direkt på webbplatsen.</li></ol>`],
-    ['Skicka faktura', `<ol>
-      <li>Hitta beställningen. Det står <em>Faktura</em> och <em>Inte skickad</em> under Betalning.</li>
-      <li>Klicka <em>Visa faktura</em> och kontrollera företag, adress och belopp. Fel? Ändra under <em>Redigera</em>.</li>
-      <li>Klicka <em>Skicka faktura</em> och bekräfta. Fakturan mejlas till företagets fakturamejl.</li>
+    ['Faktura', `<ol>
+      <li>Vid varje beställning mejlas företagsnamn, org.nr, kontaktuppgifter och referens till ekonomi (adressen står under <a href="#settings">Inställningar</a>).</li>
+      <li>Ekonomi skapar och skickar fakturan i bokföringssystemet. Skriv referensen, till exempel <strong>branden 0012</strong>, på fakturan.</li>
       <li>När pengarna har kommit klickar du <em>Betald – publicera</em>.</li></ol>`],
     ['Ändra logga, text eller länkar', `<ol>
       <li>Klicka <em>Redigera</em> på annonsen.</li>
@@ -197,12 +196,11 @@ function renderAds() {
         <td><strong>${esc(a.company)}</strong>${a.recurring ? ' ' + HEART : ''} <span class="tag tag-${a.org}">${a.org === 'nkc' ? 'NKC' : 'Hosianna'}</span><span class="sub">${esc(TIER_NAMES[tierOf(a)])}${a.recurring ? ' · flergångsstödjare' : ''}</span><span class="sub">${esc(a.contactName)} · ${esc(a.email)}</span></td>
         <td class="num">${a.startDate || '<span class="muted">Ej publicerad</span>'}<span class="sub">${esc(a.packageName)}${a.recurringSentAt ? ' · stödmejl skickat ' + a.recurringSentAt.slice(0, 10) : ''}${next ? ' · nästa stödmejl ' + next : ''}${a.renewedBy ? ' · har stöttat igen' : ''}</span></td>
         <td class="num">${kr(a.price)}</td>
-        <td>${a.payment === 'faktura' ? `Faktura${a.invoiceEmail ? `<span class="sub">${esc(a.invoiceEmail)}</span>` : ''}${a.invoiceSentAt ? `<span class="sub">Skickad ${a.invoiceSentAt.slice(0, 10)}</span>` : '<span class="sub">Inte skickad</span>'}` : 'Swish'}<br><span class="pill ${a.paid ? 'paid' : 'unpaid'}">${a.paid ? 'Betald' : 'Ej betald'}</span></td>
+        <td>${a.payment === 'faktura' ? `Faktura${a.invoiceEmail ? `<span class="sub">${esc(a.invoiceEmail)}</span>` : ''}` : 'Swish'}<br><span class="pill ${a.paid ? 'paid' : 'unpaid'}">${a.paid ? 'Betald' : 'Ej betald'}</span></td>
         <td><span class="pill ${a.status === 'avslutad' ? 'utgången' : esc(a.status)}">${esc(STATUS_NAMES[a.status] || a.status)}</span></td>
         <td><div class="actions">
           ${a.status === 'ny' ? `<button class="primary" data-act="activate" data-id="${a.id}">Betald – publicera</button>` : ''}
           ${!a.paid && a.status !== 'ny' ? `<button data-act="paid" data-id="${a.id}">Markera betald</button>` : ''}
-          ${a.payment === 'faktura' ? `<button data-act="invoice" data-id="${a.id}">${a.invoiceSentAt ? 'Skicka faktura igen' : 'Skicka faktura'}</button><a class="btn-link" href="/api/admin/ads/${a.id}/invoice" target="_blank" rel="noopener">Visa faktura</a>` : ''}
           <button data-act="edit" data-id="${a.id}">Redigera</button>
           ${a.recurring && a.paid && !a.renewedBy && a.email ? `<button data-act="remind" data-id="${a.id}">Skicka stödmejl nu</button>` : ''}
           <button class="danger" data-act="del" data-id="${a.id}">Ta bort</button>
@@ -218,11 +216,6 @@ function renderAds() {
     try {
       if (b.dataset.act === 'activate') { await api('PUT', '/ads/' + a.id, fd({ status: 'aktiv', paid: '1' })); toast(`${a.company} är publicerad`); }
       if (b.dataset.act === 'paid') { await api('PUT', '/ads/' + a.id, fd({ paid: '1' })); toast('Markerad som betald'); }
-      if (b.dataset.act === 'invoice') {
-        const to = a.invoiceEmail || a.email;
-        if (!confirm(`Skicka faktura ${ref(a.orderNo)} på ${kr(a.price)} till ${to}?`)) return;
-        const r = await api('POST', `/ads/${a.id}/invoice`); toast(`Faktura: ${r.status}`);
-      }
       if (b.dataset.act === 'remind') { const r = await api('POST', `/ads/${a.id}/remind`); toast('Stödmejl: ' + r.status); }
       if (b.dataset.act === 'edit') return adForm(a);
       if (b.dataset.act === 'del') { if (!confirmDel(`annonsen för ${a.company}`)) return; await api('DELETE', '/ads/' + a.id); toast('Borttagen'); }
@@ -639,7 +632,7 @@ function renderGifts() {
     ${searchBox('Sök på referens (t.ex. 0012), namn eller belopp')}
     <div class="table-wrap">${list.length ? `<table><thead><tr><th>Referens</th><th>Namn</th><th>Till</th><th>Belopp</th><th>Datum</th><th>Status</th><th></th></tr></thead><tbody>${list.map((g) => `<tr>
       <td class="num ref">${ref(g.orderNo)}</td>
-      <td><strong>${esc(g.name)}</strong></td>
+      <td><strong>${esc(g.name)}</strong><span class="sub">Privatperson</span></td>
       <td><span class="tag tag-${g.org}">${g.org === 'nkc' ? 'NKC' : 'Hosianna'}</span><span class="sub">${g.method === 'bankgiro' ? 'Bankgiro' : g.method === 'swish' ? 'Swish' : 'Manuellt'}</span></td>
       <td class="num">${kr(g.amount)}</td>
       <td class="num">${new Date(g.paidAt || g.createdAt).toLocaleDateString('sv-SE')}</td>
@@ -671,7 +664,7 @@ function renderOrgs() {
   if (!isOwner()) {
     $('#view').innerHTML = `<div class="toolbar"><h1>Organisationer</h1></div>${ownerOnlyNotice('Swishnummer, bankgiro och kontaktuppgifter')}
       <div class="cards">${['hosianna', 'nkc'].map((k) => { const o = s.orgs[k]; return `<div class="card"><div class="card-body"><h3>${esc(o.name)}</h3>
-        <p class="sub">Swish: ${esc(o.swish || '–')}<br>Bankgiro: ${esc(o.bankgiro || '–')}<br>${esc(o.email)}<br>${esc(o.phone)}<br>${esc(o.address)}</p></div></div>`; }).join('')}</div>`;
+        <p class="sub">Swish: ${esc(o.swish || '–')}<br>Bankgiro: ${esc(o.bankgiro || '–')}<br>${esc(o.email)}<br>${esc(o.address)}</p></div></div>`; }).join('')}</div>`;
     return;
   }
   const orgPanel = (k) => {
@@ -681,7 +674,7 @@ function renderOrgs() {
       <div class="grid-3">${inp(n('swish'), 'Swishnummer', o.swish, 'text', 'Visas i sidfoten och används för QR-koderna för gåvor och annonser.', '123 456 78 90')}${inp(n('bankgiro'), 'Bankgiro', o.bankgiro, 'text', 'Visas på sidan Ge en gåva.', '123-4567')}${inp(n('orgNumber'), 'Organisationsnummer', o.orgNumber)}</div>
       <label class="field">Bankuppgifter för gåvor från utlandet<textarea name="${n('international')}" rows="5" placeholder="Account holder: …&#10;IBAN: …&#10;BIC: …">${esc(o.international || '')}</textarea><small>Visas bara på den engelska versionen av sidan Ge en gåva och på organisationens flik. Lämna tomt för att dölja.</small></label>
       <h3>Kontakt</h3>
-      <div class="grid-3">${inp(n('email'), 'E-post', o.email, 'email')}${inp(n('phone'), 'Telefon', o.phone)}${inp(n('address'), 'Adress', o.address)}</div>
+      <div class="grid-2">${inp(n('email'), 'E-post för kontakt', o.email, 'email', 'Visas i sidfoten och på organisationens sida.')}${inp(n('address'), 'Adress', o.address)}</div>
       <h3>Länkar (visas som ikoner)</h3>
       <div class="grid-3">${inp(n('website'), 'Egen hemsida', o.website, 'url')}${inp(n('facebook'), 'Facebook', o.facebook, 'url')}${inp(n('instagram'), 'Instagram', o.instagram, 'url')}</div>
       ${inp(n('name'), 'Namn som visas', o.name)}
@@ -735,6 +728,7 @@ function renderSettings() {
     </div>
     <div class="panel"><h2>Beställningar</h2>
       ${inp('notifyEmail', 'E-post för nya beställningar', s.notifyEmail, 'email', 'Hit skickas ett mejl med länk till admin varje gång ett företag beställer, så att du vet att något ska hanteras. Lämna tomt för att skicka till huvudadministratören.')}
+      ${inp('economyEmail', 'E-post till ekonomi', s.economyEmail, 'email', 'Hit skickas företagsnamn, organisationsnummer, kontaktuppgifter och referensnummer vid varje annonsbeställning, så att fakturan kan skapas i bokföringssystemet. Lämna tomt för att inte skicka.')}
       <div class="grid-3">${inp('invoiceDueDays', 'Betalningsvillkor faktura (dagar)', s.invoiceDueDays, 'number')}${inp('recurringMonths', 'Flergångsstödjare – stödmejl var x:e månad', s.recurringMonths || 6, 'number', 'Första mejlet x månader efter startdatum, sedan x månader efter förra mejlet.')}</div>
     </div>
     <div class="panel"><h2>E-post (SMTP)</h2>
@@ -816,12 +810,11 @@ const HELP = [
     <p><strong>Baspaket</strong> visar företagsnamnet på sidan Sponsorer. <strong>Mellanpaket</strong> visar loggan där. <strong>Stora paketet</strong> visar loggan även i bildspelet på startsidan, med länkar. Den som betalat senast står först.</p>`],
   ['Faktura', `
     <ol>
-      <li>Kontrollera beställningen (företag, belopp, fakturamejl). Ändra under <em>Redigera</em> om något är fel.</li>
-      <li>Klicka <em>Visa faktura</em> för att se PDF:en.</li>
-      <li>Klicka <em>Skicka faktura</em>. Den mejlas till företagets fakturamejl. I listan står det sedan <em>Skickad</em> och datum.</li>
-      <li>När pengarna har kommit, med meddelandet <strong>branden 0012</strong>: klicka <em>Betald – publicera</em>.</li>
+      <li>Fakturor skapas i bokföringssystemet, inte här. Vid varje beställning får ekonomi ett mejl med företagsnamn, org.nr, kontaktuppgifter och referens.</li>
+      <li>Skriv referensen, till exempel <strong>branden 0012</strong>, på fakturan så att betalningen går att matcha.</li>
+      <li>När pengarna har kommit: klicka <em>Betald – publicera</em>.</li>
     </ol>
-    <p>Fakturan har ingen moms. Organisationsnummer och bankgiro hämtas från <a href="#orgs">Organisationer</a>.</p>`],
+    <p>Paketen är momsfria. Ekonomis e-postadress ändrar du under <a href="#settings">Inställningar</a>.</p>`],
   ['Givare (privatpersoner)', `
     <ul>
       <li><strong>Väntar</strong> – givaren har valt att synas men gåvan är inte kontrollerad.</li>

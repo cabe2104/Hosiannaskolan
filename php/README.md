@@ -61,8 +61,8 @@ Webbplatsens adress blir **efterbranden.se**. Koppla den, och en eventuell engel
   - `uploads/`: bilder och video.
 
   Kopiera dem då och då, eller be Websupport om deras backup. Ska sidan flyttas igen följer de två mapparna med, tillsammans med `config.php`.
-- **Referensnummer:** Företag som beställer paket och privatpersoner som vill synas på sidan Sponsorer får ett eget nummer, till exempel `branden 0012`. Numret står i beställningen, i Swish-meddelandet, på bankgiro och överföring och på fakturan. I admin söker du på numret. Övriga gåvor har bara meddelandet `branden`.
-- **Faktura:** Under Annonser skapar knappen *Skicka faktura* en PDF utan moms och mejlar den till företagets fakturamejl. Fyll i organisationsnummer och bankgiro under Organisationer, så att de står på fakturan.
+- **Referensnummer:** Företag som beställer paket och privatpersoner som vill synas på sidan Sponsorer får ett eget nummer, till exempel `branden 0012`. Numret står i beställningen, i Swish-meddelandet, på bankgiro och överföring och ska stå på fakturan. I admin söker du på numret. Övriga gåvor har bara meddelandet `branden`.
+- **Faktura:** Fakturor skapas i bokföringssystemet, inte på webbplatsen. Vid varje annonsbeställning mejlas företagsnamn, organisationsnummer, kontaktuppgifter och referensnummer till ekonomi (`ekonomi@nkc.be` som standard, ändras under Inställningar). Paketen är momsfria.
 - **Stödmejl:** Flergångsstödjare får ett mejl automatiskt var sjätte månad. Sidan kontrollerar detta högst en gång i timmen när någon besöker den. Vill ni att det sker även när ingen besöker sidan, sätt `cron_key` i `config.php`. Lägg sedan in ett schemalagt jobb (cron) hos Websupport som anropar `https://efterbranden.se/cron?key=<cron_key>` en gång i timmen.
 - **Https:** När certifikatet är på plats kan du ta bort `#` på de två raderna för https i `.htaccess`.
 - **Stora filer:** Bilder får vara upp till 20 MB och video upp till 80 MB. Gränserna sätts i `.user.ini`. Om webbhotellet har lägre gränser kan Websupport höja dem.

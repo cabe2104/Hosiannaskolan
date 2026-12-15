@@ -64,7 +64,7 @@ function layout(array $ctx, array $o): string
             : ($og['bankgiro'] ? '<p>' . t($lang, 'bankgiro') . ': <strong>' . esc($og['bankgiro']) . '</strong></p>' : '');
         $footer .= '<div class="footer-org">
         <a href="' . ORG_PATH[$k] . '" class="footer-logo footer-logo-' . $k . '"><img src="' . ($k === 'hosianna' ? '/img/hosianna-logo.png' : '/img/nkc-logo.png') . '" alt="' . esc($og['name']) . '"></a>
-        <p>' . esc($og['address']) . ($og['email'] ? '<br><a href="mailto:' . esc($og['email']) . '">' . esc($og['email']) . '</a>' : '') . ($og['phone'] ? '<br>' . esc($og['phone']) : '') . '</p>
+        <p>' . esc($og['address']) . ($og['email'] ? '<br><a href="mailto:' . esc($og['email']) . '">' . esc($og['email']) . '</a>' : '') . '</p>
         ' . $pay . social_links($og, $lang) . '
       </div>';
     }
@@ -394,6 +394,7 @@ function view_annonser(array $ctx, ?array $renewAd = null, ?string $error = null
             <span class="package-card">
               <span class="package-name">' . esc(L($lang, $p, 'name')) . '</span>
               <span class="package-price">' . esc(price_label($p, $lang)) . '</span>
+              <span class="package-vat">' . t($lang, 'vat_free') . '</span>
               <span class="package-desc">' . esc(L($lang, $p, 'description')) . '</span>
             </span>
           </label>', $pkgs));
@@ -576,7 +577,7 @@ function view_org(array $ctx, string $key): string
       ' . ($pay ? '<dl>' . implode('', array_map(fn($x) => '<dt>' . $x[0] . '</dt><dd>' . esc($x[1]) . '</dd>', $pay)) . '</dl>' : '') . '
       <p class="support-cta"><a class="btn btn-sm" href="/ge?org=' . $key . '#ge">' . t($lang, 'give_now') . '</a> <a class="btn btn-sm btn-ghost" href="/annonser?org=' . $key . '#bestall">' . t($lang, 'advertise_cta') . '</a></p>
       <h3>' . t($lang, 'contact') . '</h3>
-      <p>' . esc($o['address']) . ($o['email'] ? '<br><a href="mailto:' . esc($o['email']) . '">' . esc($o['email']) . '</a>' : '') . ($o['phone'] ? '<br>' . esc($o['phone']) : '') . ($o['orgNumber'] ? '<br>' . t($lang, 'org_nr') . ' ' . esc($o['orgNumber']) : '') . '</p>
+      <p>' . esc($o['address']) . ($o['email'] ? '<br><a href="mailto:' . esc($o['email']) . '">' . esc($o['email']) . '</a>' : '') . ($o['orgNumber'] ? '<br>' . t($lang, 'org_nr') . ' ' . esc($o['orgNumber']) : '') . '</p>
       ' . social_links($o, $lang) . '
       ' . international_box($lang, $key) . '
     </aside>
@@ -632,7 +633,8 @@ function view_gava(array $ctx, ?string $org, ?int $amount, ?string $qr, string $
       </div>
     </div>';
     }
-    $card = function (string $k) use ($lang, $org, $amount, $method) {
+    // Betalningen (Swish-kod eller bankgiro) visas under knappen, i kortet man fyllde i.
+    $card = function (string $k) use ($lang, $org, $amount, $method, $result, $notice) {
         $x = orgs()[$k]; $on = $org === $k;
         $amt = $on && $amount ? $amount : 250;
         $preset = in_array($amt, GIFT_AMOUNTS, true);
@@ -657,13 +659,14 @@ function view_gava(array $ctx, ?string $org, ?int $amount, ?string $qr, string $
         <label class="field gift-name-field">' . t($lang, 'gift_name') . '<input name="namn" maxlength="80" autocomplete="name"></label>
       </div>
       <button class="btn" type="submit">' . t($lang, 'gift_show_qr') . '</button>
-      <p class="muted gift-bg">' . t($lang, 'message') . ': <strong>' . PAY_WORD . '</strong>' . ($x['swish'] ? ' · Swish ' . esc($x['swish']) : '') . ($x['bankgiro'] ? ' · ' . t($lang, 'bankgiro') . ' ' . esc($x['bankgiro']) : '') . '</p>
+      ' . ($on && $result !== ''
+        ? ($notice ? '<div class="notice" role="status">' . esc($notice) . '</div>' : '') . $result
+        : '<p class="muted gift-bg">' . t($lang, 'message') . ': <strong>' . PAY_WORD . '</strong>' . ($x['swish'] ? ' · Swish ' . esc($x['swish']) : '') . ($x['bankgiro'] ? ' · ' . t($lang, 'bankgiro') . ' ' . esc($x['bankgiro']) : '') . '</p>') . '
     </form>';
     };
     $body = page_head($lang, 'gava', t($lang, 'give_gift')) . '
   <div class="wrap" id="ge">
-    ' . $result . '
-    ' . ($notice ? '<div class="notice" role="status">' . esc($notice) . '</div>' : '') . '
+    ' . ($notice && $result === '' ? '<div class="notice" role="status">' . esc($notice) . '</div>' : '') . '
     <div class="gift-grid">' . $card('hosianna') . $card('nkc') . '</div>
     ' . international_box($lang) . '
   </div>';

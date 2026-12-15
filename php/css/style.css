@@ -188,6 +188,7 @@ p { margin: 0 0 1em; }
 .package-card { display: flex; flex-direction: column; gap: 4px; height: 100%; padding: 18px; background: var(--white); border: 1.5px solid var(--line); border-radius: var(--radius); cursor: pointer; transition: border-color .15s, background .15s; }
 .package-name { font-weight: 600; }
 .package-price { font-family: var(--serif); font-size: 1.9rem; font-weight: 700; line-height: 1.1; }
+.package-vat { font-size: .82rem; font-weight: 600; color: var(--leaf); text-transform: uppercase; letter-spacing: .04em; margin-top: -2px; }
 .package-desc { font-size: .85rem; color: var(--muted); }
 .package input:checked + .package-card, .pay input:checked + span { border-color: var(--leaf); background: var(--leaf-2); box-shadow: inset 0 0 0 1px var(--leaf); }
 .package input:focus-visible + .package-card, .pay input:focus-visible + span { outline: 3px solid var(--leaf); outline-offset: 2px; }
@@ -399,6 +400,8 @@ p { margin: 0 0 1em; }
 .gift-bg { margin: 0; font-size: .92rem; }
 .gift-result { background: var(--white); border: 2px solid var(--leaf); border-radius: var(--radius); padding: 24px; margin: 8px 0 24px; }
 .gift-result .swish-box { border-top: 0; padding-top: 0; }
+.gift-card .gift-result { margin: 4px 0 0; padding: 20px; scroll-margin-top: 90px; }
+.gift-card .notice { margin: 4px 0 0; }
 
 @media (max-width: 800px) {
   .info-boxes, .meter-grid, .gift-grid { grid-template-columns: 1fr; }

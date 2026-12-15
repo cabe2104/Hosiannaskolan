@@ -53,7 +53,7 @@ function demo_seed(): void
     }
     foreach ([['Anna och Erik', 'hosianna', 500, 'visas', 1], ['Familjen Exempelsson', 'nkc', 1000, 'visas', 3], ['Maria', 'hosianna', 250, 'väntar', 0]] as [$name, $org, $amount, $status, $daysAgo]) {
         $at = gmdate('Y-m-d\TH:i:s.000\Z', time() - $daysAgo * 86400);
-        $d['gifts'][] = ['id' => id(), 'orderNo' => next_order_no(), 'org' => $org, 'amount' => $amount, 'method' => 'swish', 'name' => $name, 'status' => $status, 'createdAt' => $at, 'paidAt' => $status === 'visas' ? $at : null, 'lang' => 'sv'];
+        $d['gifts'][] = ['id' => id(), 'orderNo' => next_order_no(), 'type' => 'privatperson', 'org' => $org, 'amount' => $amount, 'method' => 'swish', 'name' => $name, 'status' => $status, 'createdAt' => $at, 'paidAt' => $status === 'visas' ? $at : null, 'lang' => 'sv'];
     }
     DB::save();
 }
@@ -326,21 +326,6 @@ function api_routes(string $method, string $p): never
         if (!$shared) remove_image($x['logo'] ?? null);
         array_splice($d['ads'], $i, 1); ok();
     }
-    // Faktura: visa som PDF, eller skicka till företagets fakturamejl
-    if ($is('GET /ads/(\w+)/invoice')) {
-        $ad = $d['ads'][idx_or_404('ads', $m[1])];
-        header('Content-Type: application/pdf');
-        header('Content-Disposition: inline; filename="' . invoice_filename($ad) . '"');
-        header('Cache-Control: no-store');
-        echo invoice_pdf($ad); exit;
-    }
-    if ($is('POST /ads/(\w+)/invoice')) {
-        $i = idx_or_404('ads', $m[1]); $ad = $d['ads'][$i];
-        if (($ad['payment'] ?? '') !== 'faktura') json_out(['error' => 'Beställningen betalas inte med faktura.'], 400);
-        if (!is_email(($ad['invoiceEmail'] ?? '') ?: ($ad['email'] ?? ''))) json_out(['error' => 'Fakturamejl saknas. Fyll i det under Redigera.'], 400);
-        if ((int) ($ad['price'] ?? 0) <= 0) json_out(['error' => 'Beloppet saknas.'], 400);
-        $r = send_invoice($i); json_out(['status' => $r['status'], 'to' => $r['to']]);
-    }
     if ($is('POST /ads/(\w+)/remind')) {
         $i = idx_or_404('ads', $m[1]);
         if (empty($d['ads'][$i]['email'])) json_out(['error' => 'Annonsen saknar e-postadress.'], 400);
@@ -361,7 +346,7 @@ function api_routes(string $method, string $p): never
         ok();
     }
     if ($is('POST /gifts')) {
-        $x = ['id' => id(), 'orderNo' => next_order_no(), 'org' => org_of($b['org'] ?? ''), 'amount' => max(0, (int) ($b['amount'] ?? 0)), 'method' => 'manuell', 'name' => str($b['name'] ?? '', 80), 'status' => 'visas', 'createdAt' => now_iso(), 'paidAt' => now_iso(), 'lang' => 'sv'];
+        $x = ['id' => id(), 'orderNo' => next_order_no(), 'type' => 'privatperson', 'org' => org_of($b['org'] ?? ''), 'amount' => max(0, (int) ($b['amount'] ?? 0)), 'method' => 'manuell', 'name' => str($b['name'] ?? '', 80), 'status' => 'visas', 'createdAt' => now_iso(), 'paidAt' => now_iso(), 'lang' => 'sv'];
         if ($x['name'] === '') json_out(['error' => 'Ange ett namn.'], 400);
         $d['gifts'][] = $x; ok(['item' => $x]);
     }
@@ -451,12 +436,13 @@ function api_routes(string $method, string $p): never
     if ($is('PUT /settings')) {
         require_owner($me);
         $s = &$d['settings'];
-        foreach (['siteName', 'siteName_en', 'tagline', 'tagline_en', 'baseUrl', 'notifyEmail', 'enDomains'] as $k) if (isset($b[$k])) $s[$k] = str($b[$k], 300);
+        foreach (['siteName', 'siteName_en', 'tagline', 'tagline_en', 'baseUrl', 'notifyEmail', 'economyEmail', 'enDomains'] as $k) if (isset($b[$k])) $s[$k] = str($b[$k], 300);
         if (isset($b['showTierLabel'])) $s['showTierLabel'] = truthy($b['showTierLabel']);
         if (isset($b['invoiceDueDays'])) $s['invoiceDueDays'] = max(0, (int) $b['invoiceDueDays'] ?: 30);
         if (isset($b['slideSeconds'])) $s['slideSeconds'] = min(30, max(2, (int) $b['slideSeconds'] ?: 5));
         if (isset($b['recurringMonths'])) $s['recurringMonths'] = min(60, max(1, (int) $b['recurringMonths'] ?: 6));
         if (isset($b['notifyEmail']) && $s['notifyEmail'] !== '' && !is_email($s['notifyEmail'])) json_out(['error' => 'E-post för nya beställningar är inte en giltig e-postadress.'], 400);
+        if (isset($b['economyEmail']) && $s['economyEmail'] !== '' && !is_email($s['economyEmail'])) json_out(['error' => 'E-post till ekonomi är inte en giltig e-postadress.'], 400);
         foreach (ORGS as $k) if (isset($b['orgs'][$k]) && is_array($b['orgs'][$k])) {
             $o = $b['orgs'][$k];
             foreach (['name', 'website', 'email', 'phone', 'address', 'orgNumber', 'swish', 'bankgiro', 'facebook', 'instagram'] as $f) if (isset($o[$f])) $s['orgs'][$k][$f] = str($o[$f], 300);
