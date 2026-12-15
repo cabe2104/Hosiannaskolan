@@ -16,7 +16,7 @@ Här hade barn sin skolvardag, vänner möttes, människor fann gemenskap och un
 
 I byggnaden fanns också förskola, fritidshem, café, konferensdel och musikstudio. Det var en plats som rymde betydligt mer än bara verksamhetslokaler. Den var en viktig samlingspunkt för människor i Gnarp, runt om i Sverige och långt utanför landets gränser.
 
-Nu står vi inför en stor utmaning. Mycket behöver byggas upp på nytt och mycket behöver ersättas. Men det som byggnaden rymde – människorna, engagemanget, visionerna och gemenskapen – finns fortfarande kvar.
+Nu står vi inför en stor utmaning, även om fastigheten var fullvärdesförsäkrad är risken att åldersavdraget blir stort. Vi är därför tacksamma för den stöttning vi kan få. Mycket behöver byggas upp på nytt och mycket behöver ersättas.  Men det som byggnaden rymde – människorna, engagemanget, visionerna och gemenskapen – finns fortfarande kvar.
 
 Vi vill fortsätta ge barn möjlighet att växa, skapa mötesplatser för människor i alla åldrar och låta nya relationer och gemenskaper ta form.
 
