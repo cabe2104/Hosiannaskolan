@@ -319,15 +319,16 @@ function post_cards(string $lang, array $posts): string
     </article>', $posts)) . '</div>';
 }
 
-function gallery_items(string $lang, array $items): string
+// $org: visas bilderna för en organisation får gemensamma bilder bara den organisationens namn.
+function gallery_items(string $lang, array $items, string $org = ''): string
 {
     if (!$items) return '<p class="muted">' . t($lang, 'no_images') . '</p>';
-    return '<div class="gallery">' . implode('', array_map(function ($g) use ($lang) {
+    return '<div class="gallery">' . implode('', array_map(function ($g) use ($lang, $org) {
         $title = L($lang, $g, 'title'); $cap = L($lang, $g, 'caption');
         $media = (!empty($g['before']) && !empty($g['after']))
             ? '<div class="compare" style="--pos:50%"><img src="' . esc($g['after']) . '" alt="' . t($lang, 'after') . '" class="compare-after"><div class="compare-before-wrap"><img src="' . esc($g['before']) . '" alt="' . t($lang, 'before') . '"></div><span class="lbl lbl-before">' . t($lang, 'before') . '</span><span class="lbl lbl-after">' . t($lang, 'after') . '</span><input type="range" min="0" max="100" value="50" aria-label="' . esc(t($lang, 'compare')) . '"></div>'
             : '<div class="single"><img src="' . esc($g['before'] ?: $g['after']) . '" alt="' . esc($title) . '" loading="lazy"><span class="lbl lbl-before">' . t($lang, !empty($g['before']) ? 'before' : 'after') . '</span></div>';
-        return '<figure class="gallery-item">' . $media . '<figcaption><span class="post-meta">' . org_tag($g['org']) . '</span><strong>' . esc($title) . '</strong>' . ($cap !== '' ? '<span>' . esc($cap) . '</span>' : '') . '</figcaption></figure>';
+        return '<figure class="gallery-item">' . $media . '<figcaption><span class="post-meta">' . org_tag($g['org'] === 'both' && $org !== '' ? $org : $g['org']) . '</span><strong>' . esc($title) . '</strong>' . ($cap !== '' ? '<span>' . esc($cap) . '</span>' : '') . '</figcaption></figure>';
     }, $items)) . '</div>';
 }
 
@@ -560,7 +561,7 @@ function view_galleri(array $ctx, string $org): string
     $lang = $ctx['lang'];
     $items = array_values(array_filter(DB::$d['gallery'], fn($g) => $org === '' || for_org($g, $org)));
     usort($items, fn($a, $b) => strcmp((string) ($b['date'] ?? ''), (string) ($a['date'] ?? '')));
-    $body = page_head($lang, 'galleri', t($lang, 'nav_gallery')) . '<div class="wrap">' . sections_html($lang, 'galleri', true) . org_filter($lang, '/galleri', $org) . gallery_items($lang, $items) . '</div>';
+    $body = page_head($lang, 'galleri', t($lang, 'nav_gallery')) . '<div class="wrap">' . sections_html($lang, 'galleri', true) . org_filter($lang, '/galleri', $org) . gallery_items($lang, $items, $org) . '</div>';
     return layout($ctx, ['title' => t($lang, 'nav_gallery'), 'active' => 'galleri', 'body' => $body, 'meta' => ['url' => '/galleri']]);
 }
 
@@ -589,7 +590,7 @@ function view_org(array $ctx, string $key): string
       ' . international_box($lang, $key) . '
     </aside>
   </div>
-  <section class="wrap"><h2>' . t($lang, 'images') . '</h2>' . gallery_items($lang, array_values(array_filter(DB::$d['gallery'], fn($g) => for_org($g, $key)))) . '</section>';
+  <section class="wrap"><h2>' . t($lang, 'images') . '</h2>' . gallery_items($lang, array_values(array_filter(DB::$d['gallery'], fn($g) => for_org($g, $key))), $key) . '</section>';
     return layout($ctx, ['title' => $o['name'], 'active' => $key, 'body' => $body, 'meta' => ['url' => ORG_PATH[$key]]]);
 }
 
