@@ -4,10 +4,14 @@
   Lämna en text tom så visas svenskan.
 -->
 
-# Give a gift
+# Make a donation
 
-Every gift, large or small, helps us rebuild. Choose who you want to support and how much you want to give. Pay by Swish – you get a code to scan with your phone – or by bank giro. Write **branden** as the message.
+Every donation, big or small, makes a difference and helps us rebuild Hosiannaskolan and Nordanstigs Kristna Center.
 
-Want to support both the school and the church? Give a gift to each of them.
+Choose who you would like to support and how much you wish to give. You can easily donate via Swish by scanning the QR code with your mobile phone, or via bank transfer.
 
-Would you like your name shown on the Sponsors page? Tick the box and enter your name before you go on to payment. Giving from abroad? The bank details for international transfers are further down the page.
+Would you like to support both the school and the church? You can make a separate donation to each organisation.
+
+**Would you like your name to appear on the Sponsors page?** Simply tick the box and enter your name before proceeding to payment.
+
+Thank you for being part of this effort. Every donation brings us one step closer to a new beginning!
