@@ -20,12 +20,15 @@ function company_ads(array $ad): array
     if (strlen($k) < 6) return [$ad];
     return array_values(array_filter(DB::$d['ads'], fn($a) => org_key($a['orgNumber'] ?? '') === $k && ($a['status'] ?? '') !== 'avböjd'));
 }
-// Hjärtat på loggan: företaget vill vara flergångsstödjare och har betalat minst två beställningar.
-function has_heart(array $ad): bool
+// Hjärtan på loggan för flergångsstödjare: ett för varje betald beställning efter den första.
+// Tio betalda beställningar ger alltså nio hjärtan.
+function heart_count(array $ad): int
 {
     $all = company_ads($ad);
-    return count(array_filter($all, fn($a) => !empty($a['paid']))) >= 2 && (bool) array_filter($all, fn($a) => !empty($a['recurring']));
+    if (!array_filter($all, fn($a) => !empty($a['recurring']))) return 0;
+    return max(0, count(array_filter($all, fn($a) => !empty($a['paid']))) - 1);
 }
+function has_heart(array $ad): bool { return heart_count($ad) > 0; }
 
 /**
  * Går igenom annonserna. Körs högst en gång i timmen när någon besöker sidan

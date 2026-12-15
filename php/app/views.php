@@ -167,7 +167,7 @@ function active_ads(?string $tier = null): array
         usort($g, fn($x, $y) => $rank($y) <=> $rank($x));
         $best = $g[0];
         if (empty($best['logo'])) foreach ($g as $x) if (!empty($x['logo'])) { $best['logo'] = $x['logo']; break; }
-        $best['heart'] = has_heart($best);
+        $best['hearts'] = heart_count($best);
         $ads[] = $best;
     }
     if ($tier) $ads = array_values(array_filter($ads, fn($a) => ad_tier($a) === $tier));
@@ -181,15 +181,18 @@ function active_packages(): array
     return $p;
 }
 function price_label(array $p, string $lang): string { return (int) $p['price'] > 0 ? t($lang, 'from_price', ['p' => kr($p['price'], $lang)]) : t($lang, 'any_amount'); }
-// Hjärta på loggan för flergångsstödjare – från och med företagets andra betalda beställning.
-function heart(array $a, string $lang): string
+// Hjärtan på loggan för flergångsstödjare: ett per betald beställning efter den första.
+function heart(array $a, string $lang, ?int $n = null): string
 {
-    return ($a['heart'] ?? has_heart($a)) ? '<span class="heart" title="' . esc(t($lang, 'recurring_badge')) . '"><span aria-hidden="true">♥</span><span class="sr-only">' . esc(t($lang, 'recurring_badge')) . '</span></span>' : '';
+    $n ??= $a['hearts'] ?? heart_count($a);
+    if ($n < 1) return '';
+    $label = esc(t($lang, 'recurring_badge')) . ($n > 1 ? ' · ' . $n : '');
+    return '<span class="hearts" title="' . $label . '">' . str_repeat('<span class="heart" aria-hidden="true">♥</span>', $n) . '<span class="sr-only">' . $label . '</span></span>';
 }
 function ad_logo(array $a, string $lang, string $cls): string
 {
     $logo = ad_tier($a) !== 'bas' && !empty($a['logo']);
-    return '<div class="' . $cls . (($a['heart'] ?? has_heart($a)) ? ' is-recurring' : '') . '">' . ($logo ? '<img src="' . esc($a['logo']) . '" alt="' . esc($a['company']) . '">' : '<span class="slide-name">' . esc($a['company']) . '</span>') . heart($a, $lang) . '</div>';
+    return '<div class="' . $cls . ((($a['hearts'] ?? heart_count($a)) > 0) ? ' is-recurring' : '') . '">' . ($logo ? '<img src="' . esc($a['logo']) . '" alt="' . esc($a['company']) . '">' : '<span class="slide-name">' . esc($a['company']) . '</span>') . heart($a, $lang) . '</div>';
 }
 
 function carousel_controls(string $lang, int $n): string
@@ -529,12 +532,12 @@ function view_tack(array $ctx, array $ad, ?string $qr): string
   <div class="wrap narrow">
     <div class="receipt">
       <dl>
-        <dt>' . t($lang, 'company') . '</dt><dd>' . esc($ad['company']) . heart($ad, $lang) . '</dd>
+        <dt>' . t($lang, 'company') . '</dt><dd>' . esc($ad['company']) . '</dd>
         <dt>' . t($lang, 'org_number_req') . '</dt><dd>' . esc($ad['orgNumber'] ?? '') . '</dd>
         <dt>' . t($lang, 'supporting') . '</dt><dd>' . esc($o['name']) . '</dd>
         <dt>' . t($lang, 'period') . '</dt><dd>' . esc($pkg ? L($lang, $pkg, 'name') : $ad['packageName']) . '</dd>
         <dt>' . t($lang, 'amount') . '</dt><dd>' . kr($ad['price'], $lang) . '</dd>
-        ' . (!empty($ad['recurring']) ? '<dt>' . t($lang, 'recurring_badge') . '</dt><dd>' . esc(t($lang, 'recurring_confirm', ['m' => (int) ($s['recurringMonths'] ?? 6)])) . '</dd>' : '') . '
+        ' . (!empty($ad['recurring']) ? '<dt>' . t($lang, 'recurring_badge') . '</dt><dd>' . esc(t($lang, 'recurring_confirm', ['m' => (int) ($s['recurringMonths'] ?? 6)])) . '<span class="heart-preview">' . heart($ad, $lang, 1) . ' ' . t($lang, 'heart_preview') . '</span></dd>' : '') . '
       </dl>' . $payBox . '
     </div>
     <p><a href="/">' . t($lang, 'to_start') . '</a></p>

@@ -130,7 +130,7 @@
     "links_title": "Länkar (bara stora paketet, valfria)",
     "links_help": "Visas som ikoner vid er logga på startsidan och på sidan Sponsorer. Lämna tomt om ni inte har.",
     "recurring": "Vi vill vara flergångsstödjare",
-    "recurring_help": "Vi mejlar er var {m}:e månad med en länk där ni själva väljer belopp för nästa stöd. Från och med er andra beställning får er logga ett hjärta.",
+    "recurring_help": "Vi mejlar er var {m}:e månad med en länk där ni själva väljer belopp för nästa stöd. Från och med er andra beställning får er logga ett hjärta för varje beställning.",
     "recurring_badge": "Flergångsstödjare",
     "invoice_email": "E-post för fakturan",
     "err_invoice_email": "Ange en giltig e-postadress för fakturan.",
@@ -158,8 +158,9 @@
     "err_amount_required": "Ange ett belopp.",
     "err_org_number": "Fyll i ert organisationsnummer.",
     "org_number_help": "Används för att känna igen er nästa gång ni stödjer oss.",
-    "recurring_confirm": "Ni har valt att bli flergångsstödjare. Vi mejlar er var {m}:e månad med en länk där ni själva väljer belopp. Från och med er andra beställning får er logga ett hjärta.",
-    "recurring_mail": "Ni har valt att bli flergångsstödjare. Vi mejlar er var {m}:e månad med en länk där ni själva väljer belopp för nästa stöd. Från och med er andra beställning får er logga ett hjärta på sidan Sponsorer."
+    "heart_preview": "Så här ser hjärtat ut.",
+    "recurring_confirm": "Ni har valt att bli flergångsstödjare. Vi mejlar er var {m}:e månad med en länk där ni själva väljer belopp. Från och med er andra beställning får er logga ett hjärta för varje beställning.",
+    "recurring_mail": "Ni har valt att bli flergångsstödjare. Vi mejlar er var {m}:e månad med en länk där ni själva väljer belopp för nästa stöd. Från och med er andra beställning får er logga ett hjärta på sidan Sponsorer för varje beställning."
   },
   "en": {
     "nav_diary": "Diary",
@@ -292,7 +293,7 @@
     "links_title": "Links (large package only, optional)",
     "links_help": "Shown as icons next to your logo on the front page and the Sponsors page. Leave empty if you do not have one.",
     "recurring": "We want to be a recurring supporter",
-    "recurring_help": "We will email you every {m} months with a link where you choose the amount for your next contribution. From your second order, your logo gets a heart.",
+    "recurring_help": "We will email you every {m} months with a link where you choose the amount for your next contribution. From your second order, your logo gets a heart for every order.",
     "recurring_badge": "Recurring supporter",
     "invoice_email": "Email for the invoice",
     "err_invoice_email": "Please enter a valid email address for the invoice.",
@@ -320,7 +321,8 @@
     "err_amount_required": "Please enter an amount.",
     "err_org_number": "Please enter your company registration number.",
     "org_number_help": "Used to recognise you the next time you support us.",
-    "recurring_confirm": "You have chosen to be a recurring supporter. We will email you every {m} months with a link where you choose the amount. From your second order, your logo gets a heart.",
-    "recurring_mail": "You have chosen to be a recurring supporter. We will email you every {m} months with a link where you choose the amount for your next contribution. From your second order, your logo gets a heart on the Sponsors page."
+    "heart_preview": "This is what the heart looks like.",
+    "recurring_confirm": "You have chosen to be a recurring supporter. We will email you every {m} months with a link where you choose the amount. From your second order, your logo gets a heart for every order.",
+    "recurring_mail": "You have chosen to be a recurring supporter. We will email you every {m} months with a link where you choose the amount for your next contribution. From your second order, your logo gets a heart on the Sponsors page for every order."
   }
 }

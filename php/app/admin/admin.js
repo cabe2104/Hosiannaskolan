@@ -16,7 +16,9 @@ const HEART = '<span class="heart-tag" title="Flergångsstödjare">♥</span>';
 // Samma företag = samma organisationsnummer. Hjärtat kommer vid andra betalda beställningen.
 const orgKey = (n) => { const d = String(n || '').replace(/\D/g, ''); return d.length === 12 ? d.slice(2) : d; };
 function companyAds(a) { const k = orgKey(a.orgNumber); return k.length >= 6 ? S.ads.filter((x) => orgKey(x.orgNumber) === k && x.status !== 'avböjd') : [a]; }
-function hasHeart(a) { const all = companyAds(a); return all.filter((x) => x.paid).length >= 2 && all.some((x) => x.recurring); }
+// Ett hjärta per betald beställning efter den första (tio beställningar = nio hjärtan).
+function heartCount(a) { const all = companyAds(a); return all.some((x) => x.recurring) ? Math.max(0, all.filter((x) => x.paid).length - 1) : 0; }
+const hasHeart = (a) => heartCount(a) > 0;
 function orderOfCompany(a) {
   const all = companyAds(a).slice().sort((x, y) => String(x.createdAt).localeCompare(String(y.createdAt)));
   return all.length > 1 ? ` · beställning ${all.findIndex((x) => x.id === a.id) + 1} av ${all.length} från org.nr ${esc(a.orgNumber)}` : '';
@@ -215,7 +217,7 @@ function renderAds() {
         return `<tr>
         <td class="num ref">${ref(a.orderNo)}</td>
         <td>${a.logo ? `<img src="${esc(a.logo)}" class="thumb" alt="">` : ''}</td>
-        <td><strong>${esc(a.company)}</strong>${hasHeart(a) ? ' ' + HEART : ''} <span class="tag tag-${a.org}">${a.org === 'nkc' ? 'NKC' : 'Hosianna'}</span><span class="sub">${esc(TIER_NAMES[tierOf(a)])}${a.recurring ? ' · vill vara flergångsstödjare' + (hasHeart(a) ? '' : ' (hjärta från andra betalda beställningen)') : ''}${orderOfCompany(a)}</span><span class="sub">${esc(a.contactName)} · ${esc(a.email)}</span></td>
+        <td><strong>${esc(a.company)}</strong>${hasHeart(a) ? ' ' + HEART + (heartCount(a) > 1 ? `<span class="muted"> ×${heartCount(a)}</span>` : '') : ''} <span class="tag tag-${a.org}">${a.org === 'nkc' ? 'NKC' : 'Hosianna'}</span><span class="sub">${esc(TIER_NAMES[tierOf(a)])}${a.recurring ? ' · vill vara flergångsstödjare' + (hasHeart(a) ? '' : ' (hjärta från andra betalda beställningen)') : ''}${orderOfCompany(a)}</span><span class="sub">${esc(a.contactName)} · ${esc(a.email)}</span></td>
         <td class="num">${a.startDate || '<span class="muted">Ej publicerad</span>'}<span class="sub">${esc(a.packageName)}</span>${stodStatus(a)}</td>
         <td class="num">${kr(a.price)}</td>
         <td>${a.payment === 'faktura' ? `Faktura${a.invoiceEmail ? `<span class="sub">${esc(a.invoiceEmail)}</span>` : ''}` : 'Swish'}<br><span class="pill ${a.paid ? 'paid' : 'unpaid'}">${a.paid ? 'Betald' : 'Ej betald'}</span></td>

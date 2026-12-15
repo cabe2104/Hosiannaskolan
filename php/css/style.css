@@ -113,6 +113,13 @@ p { margin: 0 0 1em; }
 .receipt .heart { position: static; display: inline-grid; width: 24px; height: 24px; font-size: .8rem; margin-left: 8px; vertical-align: middle; box-shadow: none; }
 .slide-logo.is-recurring, .sponsor-logo.is-recurring img { box-shadow: 0 0 0 2px #c8364f33; }
 .heart-inline { color: #c8364f; }
+/* Flera hjärtan (ett per beställning efter den första) ligger tätt i en rad i loggans hörn. */
+.hearts { position: absolute; top: -10px; right: -6px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 1px; max-width: calc(100% + 6px); padding: 3px 7px; border-radius: 999px; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.18); }
+.sponsor-logo .hearts { right: 0; }
+.hearts .heart { position: static; width: auto; height: auto; background: none; box-shadow: none; color: #c8364f; font-size: .95rem; line-height: 1; }
+
+.receipt .hearts, .heart-preview .hearts { position: static; display: inline-flex; vertical-align: middle; box-shadow: 0 0 0 1px #c8364f33; }
+.heart-preview { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: .9rem; color: var(--muted); }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 
 /* Posts */
