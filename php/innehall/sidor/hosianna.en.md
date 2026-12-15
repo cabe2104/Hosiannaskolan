@@ -4,32 +4,62 @@
   Lämna en text tom så visas svenskan.
 -->
 
-# Help us rebuild Hosiannaskolan
+# A welcoming, family-oriented school where security is the foundation, growth is encouraged, and every child is given hope for the future.
 
-On 30 November 2026, the building that housed our school (grades F–9), our after-school centre and our preschool burned to the ground. In a single evening our children and pupils lost an important part of their everyday lives. This is where they learned new things, played, met their friends and grew together.
+Hosiannaskolan was founded in 1996 as an independent school with a Christian profile in Gnarp, Nordanstig Municipality, in northern Hälsingland, Sweden. The school includes a preschool, after-school programme and compulsory education from preschool class through Year 9.
 
-Now we need to rebuild the school and create a safe place where the children can play, learn and spend time together. We also need to replace teaching materials, school supplies and equipment that were lost in the fire.
+Since the beginning, our vision has been to create a safe and welcoming environment where every child is seen, supported and given the opportunity to develop and grow according to their individual needs and abilities.
 
-Many people have asked how they can help. That means a great deal to us. Every gift, large or small, helps us give our children and pupils a place where they can keep learning and growing together.
+We believe in the importance of close relationships, smaller learning groups and everyday environments where children and adults have time to connect. Every student should feel welcome, valued and safe.
 
-Thank you for every gift, and for sharing this fundraiser.
+We want to give children a strong foundation for the future – not only through education, but also by strengthening their self-confidence, compassion for others and belief in their own abilities.
 
-# About Hosiannaskolan
+# More Than a School
 
-Hosiannaskolan in Gnarp is an independent Christian school for pupils from preschool class to grade 9, with an after-school centre and a preschool. The school was founded in 1996. We value safety, the equal worth of every person and small class sizes, and we want every pupil to grow as a person.
+For thousands of children and families, Hosiannaskolan has been an important part of everyday life. It is where children have taken their first steps in preschool, learned to read and write, made friends, discovered new interests and grown throughout their school years.
 
-# A school where every child is seen
+It is a place where differences are embraced, relationships are nurtured and every child should feel that there are adults who see them and genuinely care.
 
-Hosiannaskolan has been in Gnarp since 1996. Children attend from preschool all the way up to year 9, and many families have had several children with us over the years. That makes the school a safe point in the community, where teachers, parents and children know each other.
+Our Christian profile is an integral part of our school and is built on the equal value of every person, kindness and respect. We strive to be a school where safety, community and learning go hand in hand.
 
-We have small classes and see every child. Our Christian profile shows in how we treat each other: with respect, care and the belief that everyone is of equal worth.
+# November 30, 2026 – The School Catches Fire
 
-# What we lost in the fire
+The building that had been home to our school, preschool and after-school programme for many years was destroyed by fire.
 
-**The premises:** classrooms, the preschool and after-school rooms, the dining hall and the shared spaces where the children played and gathered.
+Classrooms, teaching materials, books, furniture, educational resources and equipment that had been built up and collected over many years were lost.
 
-**Teaching materials and school supplies:** books, material the teachers built up over many years and the pupils' own work.
+But the most important things remain: the children, the staff, the commitment and the determination to continue.
 
-**Equipment:** furniture, technology, toys and everything the preschool, after-school centre and school need on an ordinary day.
+Our mission has not changed. Children still need a safe place to learn, play, develop and experience a sense of belonging.
 
-But the hardest thing to lose is the place itself: the place where the children felt at home. That is what we want to rebuild.
+We are now beginning the work of creating new opportunities for Hosiannaskolan and rebuilding a school that can continue to be a safe and welcoming place for future generations.
+
+# What Does Hosiannaskolan Need?
+
+**The facilities:** Classrooms, preschool and after-school rooms, a dining area and the shared spaces where children played and spent time together.
+**Teaching materials and school supplies:** Books, resources that teachers have developed and collected over many years, and the children's own work.
+**Equipment:** Furniture, technology, toys and everything needed for the preschool, after-school programme and school to function in everyday life.
+**But the hardest thing to lose is the place itself:** the place where the children felt at home. That is what we want to rebuild.
+
+To rebuild our school and restore its activities, we need both financial support and practical resources. Our goal is to create functional, inspiring and welcoming environments for children of all ages.
+
+**Facilities and learning environments:**
+A new building, classrooms, group rooms and other learning spaces.
+Furniture, tables, chairs, storage and interior furnishings.
+Equipment to create a safe and stimulating school environment.
+Teaching materials and school supplies:
+Textbooks and educational resources.
+Computers, digital learning tools and technical equipment.
+Materials for creative activities, practical learning and different school subjects.
+
+**Preschool and after-school programme:**
+A building and child-friendly facilities.
+Educational materials and toys.
+Furniture and equipment suitable for younger children.
+Outdoor toys, playground equipment and activity materials.
+Outdoor environments and shared spaces:
+Playground equipment and outdoor activity materials.
+Equipment for exercise, play and group activities.
+Materials to create welcoming and enjoyable environments.
+
+Our needs will evolve as the rebuilding process moves forward. We are therefore grateful for financial contributions from both businesses and individuals who want to help create a new, safe school for every child.
