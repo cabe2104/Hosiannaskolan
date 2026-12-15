@@ -7,11 +7,11 @@
 
 # Vad hände?
 
-Natten till den 30 november 2026 brann huset på Bergevägen i Gnarp ned till grunden. Där fanns Hosiannaskolan med förskola, skola och fritids, och Nordanstigs Kristna Center med kyrka, café och musikstudio. Nästan allt som fanns i huset gick förlorat.
+Natten till den 30 november 2026 brann byggnaden på Bergevägen i Gnarp ned till grunden. Här fanns Hosiannaskolan med förskola, skola och fritids, samt Nordanstigs Kristna Center med kyrka, café och musikstudio. Allt i byggnaden gick förlorat.
 
 # Vad behövs?
 
-Nya lokaler för barnen och församlingen, men också allt som fanns i dem: läromedel, möbler, datorer, instrument, ljudutrustning och köksutrustning till caféet.
+Vi behöver bygga upp nya lokaler för skolan och församlingen – och fylla dem med allt som behövs för att verksamheterna ska kunna fortsätta. Det handlar bland annat om läromedel, möbler, datorer, instrument, ljudutrustning och köksutrustning.
 
 # Så kan du hjälpa
 
