@@ -313,7 +313,7 @@ function api_routes(string $method, string $p): never
         if ($err = apply_ad($copy, $b)) json_out(['error' => $err], 400);
         // Publiceringsdagen blir startdag (räknas för stödmejlet), om inget annat datum anges.
         if ($copy['status'] === 'aktiv' && $d['ads'][$i]['status'] !== 'aktiv' && !is_date($b['startDate'] ?? null)) $copy['startDate'] = today();
-        if (($copy['startDate'] ?? null) !== ($d['ads'][$i]['startDate'] ?? null)) $copy['recurringSentAt'] = null;
+        if (($copy['startDate'] ?? null) !== ($d['ads'][$i]['startDate'] ?? null)) { $copy['recurringSentAt'] = null; $copy['recurringLast'] = null; }
         if ($f = file_field('logo')) { remove_image($copy['logo'] ?? null); $copy['logo'] = save_image($f, true); }
         if (($b['removeLogo'] ?? '') === '1') { remove_image($copy['logo'] ?? null); $copy['logo'] = null; }
         // När ett nytt stöd från en flergångsstödjare publiceras ersätter det det förra.
@@ -330,7 +330,7 @@ function api_routes(string $method, string $p): never
         $i = idx_or_404('ads', $m[1]);
         if (empty($d['ads'][$i]['email'])) json_out(['error' => 'Annonsen saknar e-postadress.'], 400);
         if (empty($d['ads'][$i]['recurring'])) json_out(['error' => 'Stödmejlet går bara till flergångsstödjare.'], 400);
-        $r = send_reminder($i); ok(['status' => $r['status']]);
+        $r = send_reminder($i); ok(['status' => $r['status'], 'sent' => !empty($d['ads'][$i]['recurringLast']['ok'])]);
     }
 
     // Gåvor från privatpersoner som vill synas på sidan Sponsorer

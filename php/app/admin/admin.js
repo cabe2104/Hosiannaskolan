@@ -133,7 +133,7 @@ const HOWTO = {
       <li>Klicka <em>+ Lägg till annons manuellt</em>.</li>
       <li>Fyll i företag, paket och belopp. Ladda upp loggan för mellan- och stora paketet.</li>
       <li>Låt status vara <em>Aktiv</em> och <em>Betald</em> vara ikryssad. Klicka <em>Spara</em>.</li></ol>`],
-    ['Flergångsstödjare (♥)', `<p>Sex månader efter publiceringen får de automatiskt ett mejl där de själva väljer belopp för nästa stöd. Sedan kommer ett nytt mejl var sjätte månad, tills de har stöttat igen. Datumet för nästa mejl står under <em>Start</em>. Vill du skicka mejlet tidigare klickar du <em>Skicka stödmejl nu</em>.</p>`],
+    ['Flergångsstödjare (♥)', `<p>Sex månader efter publiceringen får de automatiskt ett mejl där de själva väljer belopp för nästa stöd. Sedan kommer ett nytt mejl var sjätte månad, tills de har stöttat igen. Under <em>Start</em> ser du status: <em>Stödmejl skickat</em> (grön), <em>Stödmejl misslyckades</em> (röd, sidan försöker igen nästa dygn) eller <em>ej skickat än</em>, och när nästa mejl går. Vill du skicka mejlet tidigare klickar du <em>Skicka stödmejl nu</em>.</p>`],
   ],
   gifts: [
     ['Visa en givare på sidan Sponsorer', `<ol>
@@ -162,6 +162,18 @@ function bindHowto() {
 function addMonths(iso, m) { const d = new Date(iso + 'T12:00:00'); const day = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + m); d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); return d.toISOString().slice(0, 10); }
 function nextStod(a) { if (!a.recurring || !a.startDate || a.renewedBy) return null; return addMonths(a.recurringSentAt ? a.recurringSentAt.slice(0, 10) : a.startDate, S.settings.recurringMonths || 6); }
 const STATUS_NAMES = { ny: 'Ny', aktiv: 'Aktiv', avslutad: 'Avslutad', avböjd: 'Avböjd' };
+// Status för stödmejlet till en flergångsstödjare: skickat, misslyckat eller inte skickat än.
+function stodStatus(a) {
+  if (!a.recurring) return '';
+  const last = a.recurringLast;
+  const day = (iso) => String(iso || '').slice(0, 10);
+  const next = a.status === 'aktiv' && a.paid ? nextStod(a) : null;
+  let pill;
+  if (last && !last.ok) pill = `<span class="pill unpaid" title="${esc(last.status)}">Stödmejl misslyckades ${day(last.at)}</span><span class="sub">${esc(last.status)} · försöker igen automatiskt nästa dygn</span>`;
+  else if (a.recurringSentAt) pill = `<span class="pill paid">Stödmejl skickat ${day(a.recurringSentAt)}</span>${last && last.manual ? '<span class="sub">skickat manuellt</span>' : ''}`;
+  else pill = '<span class="pill utgången">Stödmejl ej skickat än</span>';
+  return `<div class="stod-status">${pill}${a.renewedBy ? '<span class="sub">har stöttat igen – inga fler mejl</span>' : next && !(last && !last.ok) ? `<span class="sub">nästa stödmejl ${next}</span>` : ''}</div>`;
+}
 function renderAds() {
   const groups = {
     aktuella: (a) => a.status === 'ny' || a.status === 'aktiv',
@@ -194,7 +206,7 @@ function renderAds() {
         <td class="num ref">${ref(a.orderNo)}</td>
         <td>${a.logo ? `<img src="${esc(a.logo)}" class="thumb" alt="">` : ''}</td>
         <td><strong>${esc(a.company)}</strong>${a.recurring ? ' ' + HEART : ''} <span class="tag tag-${a.org}">${a.org === 'nkc' ? 'NKC' : 'Hosianna'}</span><span class="sub">${esc(TIER_NAMES[tierOf(a)])}${a.recurring ? ' · flergångsstödjare' : ''}</span><span class="sub">${esc(a.contactName)} · ${esc(a.email)}</span></td>
-        <td class="num">${a.startDate || '<span class="muted">Ej publicerad</span>'}<span class="sub">${esc(a.packageName)}${a.recurringSentAt ? ' · stödmejl skickat ' + a.recurringSentAt.slice(0, 10) : ''}${next ? ' · nästa stödmejl ' + next : ''}${a.renewedBy ? ' · har stöttat igen' : ''}</span></td>
+        <td class="num">${a.startDate || '<span class="muted">Ej publicerad</span>'}<span class="sub">${esc(a.packageName)}</span>${stodStatus(a)}</td>
         <td class="num">${kr(a.price)}</td>
         <td>${a.payment === 'faktura' ? `Faktura${a.invoiceEmail ? `<span class="sub">${esc(a.invoiceEmail)}</span>` : ''}` : 'Swish'}<br><span class="pill ${a.paid ? 'paid' : 'unpaid'}">${a.paid ? 'Betald' : 'Ej betald'}</span></td>
         <td><span class="pill ${a.status === 'avslutad' ? 'utgången' : esc(a.status)}">${esc(STATUS_NAMES[a.status] || a.status)}</span></td>
@@ -216,7 +228,7 @@ function renderAds() {
     try {
       if (b.dataset.act === 'activate') { await api('PUT', '/ads/' + a.id, fd({ status: 'aktiv', paid: '1' })); toast(`${a.company} är publicerad`); }
       if (b.dataset.act === 'paid') { await api('PUT', '/ads/' + a.id, fd({ paid: '1' })); toast('Markerad som betald'); }
-      if (b.dataset.act === 'remind') { const r = await api('POST', `/ads/${a.id}/remind`); toast('Stödmejl: ' + r.status); }
+      if (b.dataset.act === 'remind') { if (!confirm(`Skicka stödmejlet till ${a.email} nu?`)) return; const r = await api('POST', `/ads/${a.id}/remind`); if (r.sent) toast('Stödmejlet är skickat till ' + a.email); else alert('Stödmejlet gick inte iväg: ' + r.status); }
       if (b.dataset.act === 'edit') return adForm(a);
       if (b.dataset.act === 'del') { if (!confirmDel(`annonsen för ${a.company}`)) return; await api('DELETE', '/ads/' + a.id); toast('Borttagen'); }
       await load();
@@ -824,7 +836,7 @@ const HELP = [
     </ul>`],
   ['Flergångsstödjare och stödmejl', `
     <p>Företag som kryssar i <em>flergångsstödjare</em> får ett hjärta vid loggan. Sex månader efter att annonsen publicerades får de ett mejl med en länk där de själva väljer belopp för nästa stöd. Sedan kommer ett nytt mejl var sjätte månad, tills de har stöttat igen.</p>
-    <p>I annonslistan står när nästa stödmejl går. Texten i mejlet ändrar du under <a href="#mail">Utskick</a>. Där ser du också alla mejl som har skickats.</p>`],
+    <p>I annonslistan står status för stödmejlet (skickat, misslyckades eller ej skickat än) och när nästa går. Misslyckas ett mejl, till exempel för att e-postservern inte är inställd, räknas det inte som skickat och sidan försöker igen nästa dygn. Med <em>Skicka stödmejl nu</em> skickar du det direkt. Texten i mejlet ändrar du under <a href="#mail">Utskick</a>. Där ser du också alla mejl som har skickats.</p>`],
   ['Dagbok, bildspel, galleri och texter', `
     <ul>
       <li><a href="#posts">Dagbok</a> – inlägg på startsidan. Bocka ur <em>Publicerad</em> för att spara ett utkast.</li>

@@ -38,8 +38,10 @@ function recurring_next(array $ad): ?string
 function recurring_due(array $ad, string $today): bool
 {
     $next = recurring_next($ad);
-    return $next !== null && $next <= $today && !empty($ad['paid']) && $ad['status'] === 'aktiv'
-        && empty($ad['renewedBy']) && !empty($ad['email']);
+    if ($next === null || $next > $today || empty($ad['paid']) || $ad['status'] !== 'aktiv' || !empty($ad['renewedBy']) || empty($ad['email'])) return false;
+    // Misslyckades förra försöket? Försök igen tidigast ett dygn senare, inte varje timme.
+    $last = $ad['recurringLast'] ?? null;
+    return !($last && empty($last['ok']) && time() - strtotime((string) $last['at']) < 86400);
 }
 
 // Mejlen byggs från mallarna under Admin → Utskick. {fält} byts mot annonsens uppgifter.
@@ -72,11 +74,16 @@ function reminder_mail(array $ad, ?array $tpl = null, string $key = 'recurring')
     $body = ($en && !empty($tpl['body_en'])) ? $tpl['body_en'] : $tpl['body'];
     return ['subject' => fill_tpl($subject, $vars), 'text' => fill_tpl($body, $vars)];
 }
-function send_ad_mail(int $i, string $key): array
+// Skickar stödmejlet och sparar resultatet (recurringLast) så att admin ser om det gick iväg.
+// Bara ett mejl som faktiskt skickats räknas: då flyttas nästa utskick fram x månader.
+function send_ad_mail(int $i, string $key, bool $manual = false): array
 {
-    DB::$d['ads'][$i]['recurringSentAt'] = now_iso();
     $ad = DB::$d['ads'][$i];
     $m = reminder_mail($ad, null, $key);
-    return send_mail($ad['email'], $m['subject'], $m['text']);
+    $r = send_mail($ad['email'], $m['subject'], $m['text']);
+    $sent = $r['status'] === 'skickat' || DEMO;
+    DB::$d['ads'][$i]['recurringLast'] = ['at' => now_iso(), 'status' => $r['status'], 'ok' => $sent, 'manual' => $manual, 'to' => $ad['email']];
+    if ($sent) DB::$d['ads'][$i]['recurringSentAt'] = now_iso();
+    return $r;
 }
-function send_reminder(int $i): array { return send_ad_mail($i, 'recurring'); }
+function send_reminder(int $i): array { return send_ad_mail($i, 'recurring', true); }
