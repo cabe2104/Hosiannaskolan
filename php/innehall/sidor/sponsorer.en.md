@@ -5,6 +5,6 @@
 
 # Our sponsors
 
-Thank you to all the companies and individuals supporting the rebuilding of Hosiannaskolan and Nordanstigs Kristna Center. A heart next to the logo means the company is a recurring supporter.
+A heartfelt thank you to all the businesses and individuals who are supporting the rebuilding of Hosiannaskolan and Nordanstigs Kristna Center. Every contribution makes a difference and brings us one step closer to rebuilding both organisations. Here, we recognise everyone who has chosen to be part of this effort.
 
-When you give a gift, you can tick a box to have your name shown here.
+**A heart next to a company logo indicates a recurring supporter.**
