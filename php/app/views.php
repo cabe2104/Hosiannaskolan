@@ -597,6 +597,22 @@ const GIFT_AMOUNTS = [100, 250, 500, 1000];
 // Bankuppgifter för gåvor från utlandet. Visas bara på den engelska versionen.
 // Ruta längst ner i sidfoten med uppgifter för betalning från utlandet (Organisationer → Utlandsbetalning).
 // Varje rad "Etikett: värde" visas som etikett och värde.
+// Raderna "Etikett: värde" i uppgifterna för utlandsbetalning som <dt>/<dd>.
+function abroad_rows(string $text): string
+{
+    $rows = '';
+    foreach (preg_split('/\R/', trim($text)) as $line) {
+        if (trim($line) === '') continue;
+        [$label, $value] = str_contains($line, ':') ? array_map('trim', explode(':', $line, 2)) : ['', trim($line)];
+        $rows .= '<dt>' . esc($label) . '</dt><dd>' . esc($value) . '</dd>';
+    }
+    return $rows;
+}
+// Knappen "From abroad" på gåvosidan: bara på engelska och bara om organisationen har uppgifter för utlandsbetalning.
+function can_abroad(string $lang, string $org): bool
+{
+    return $lang === 'en' && trim((string) (orgs()[$org]['international'] ?? '')) !== '';
+}
 function footer_abroad(string $lang): string
 {
     $out = '';
@@ -604,13 +620,7 @@ function footer_abroad(string $lang): string
         $x = orgs()[$k];
         $text = trim((string) ($x['international'] ?? ''));
         if ($text === '') continue;
-        $rows = '';
-        foreach (preg_split('/\R/', $text) as $line) {
-            if (trim($line) === '') continue;
-            [$label, $value] = str_contains($line, ':') ? array_map('trim', explode(':', $line, 2)) : ['', trim($line)];
-            $rows .= '<dt>' . esc($label) . '</dt><dd>' . esc($value) . '</dd>';
-        }
-        $out .= '<div class="abroad-org"><h4>' . esc($x['name']) . '</h4><dl>' . $rows . '</dl></div>';
+        $out .= '<div class="abroad-org"><h4>' . esc($x['name']) . '</h4><dl>' . abroad_rows($text) . '</dl></div>';
     }
     if ($out === '') return '';
     return '<div class="wrap"><section class="footer-abroad" aria-labelledby="footer-abroad-h">
@@ -635,7 +645,17 @@ function view_gava(array $ctx, ?string $org, ?int $amount, ?string $qr, string $
     $lang = $ctx['lang'];
     $o = $org ? orgs()[$org] : null;
     $result = '';
-    if ($o && $amount && $method === 'bankgiro') {
+    if ($method === 'abroad' && (!$org || !can_abroad($lang, $org))) $method = 'bankgiro';
+    if ($o && $amount && $method === 'abroad') {
+        $result = '
+    <div class="gift-result" id="betala">
+      <div>
+        <h2>' . t($lang, 'gift_abroad_title') . '</h2>
+        <div class="prose">' . rich_text(t($lang, 'gift_abroad_text', ['m' => $msg])) . '</div>
+        <dl class="abroad-rows">' . abroad_rows((string) $o['international']) . '<dt>' . t($lang, 'amount') . '</dt><dd>' . kr($amount, $lang) . '</dd><dt>' . t($lang, 'message') . '</dt><dd><strong>' . esc($msg) . '</strong></dd></dl>
+      </div>
+    </div>';
+    } elseif ($o && $amount && $method === 'bankgiro') {
         $result = '
     <div class="gift-result" id="betala">
       <div class="swish-box"><div>
@@ -677,6 +697,7 @@ function view_gava(array $ctx, ?string $org, ?int $amount, ?string $qr, string $
         <div class="amounts gift-methods">
           <label class="amount"><input type="radio" name="satt" value="swish"' . ($m === 'swish' ? ' checked' : '') . '><span>Swish</span></label>
           <label class="amount"><input type="radio" name="satt" value="bankgiro"' . ($m === 'bankgiro' ? ' checked' : '') . '><span>' . t($lang, 'bankgiro') . '</span></label>
+          ' . (can_abroad($lang, $k) ? '<label class="amount"><input type="radio" name="satt" value="abroad"' . ($m === 'abroad' ? ' checked' : '') . '><span>' . t($lang, 'gift_abroad') . '</span></label>' : '') . '
         </div>
       </fieldset>
       <div class="gift-name">
@@ -693,7 +714,6 @@ function view_gava(array $ctx, ?string $org, ?int $amount, ?string $qr, string $
   <div class="wrap" id="ge">
     ' . ($notice && $result === '' ? '<div class="notice" role="status">' . esc($notice) . '</div>' : '') . '
     <div class="gift-grid">' . $card('hosianna') . $card('nkc') . '</div>
-    ' . international_box($lang) . '
   </div>';
     return layout($ctx, ['title' => t($lang, 'give_gift'), 'active' => 'gava', 'body' => $body, 'meta' => ['url' => '/ge']]);
 }

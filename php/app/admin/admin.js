@@ -633,7 +633,7 @@ function renderGifts() {
     <div class="table-wrap">${list.length ? `<table><thead><tr><th>Referens</th><th>Namn</th><th>Till</th><th>Belopp</th><th>Datum</th><th>Status</th><th></th></tr></thead><tbody>${list.map((g) => `<tr>
       <td class="num ref">${ref(g.orderNo)}</td>
       <td><strong>${esc(g.name)}</strong><span class="sub">Privatperson</span></td>
-      <td><span class="tag tag-${g.org}">${g.org === 'nkc' ? 'NKC' : 'Hosianna'}</span><span class="sub">${g.method === 'bankgiro' ? 'Bankgiro' : g.method === 'swish' ? 'Swish' : 'Manuellt'}</span></td>
+      <td><span class="tag tag-${g.org}">${g.org === 'nkc' ? 'NKC' : 'Hosianna'}</span><span class="sub">${g.method === 'bankgiro' ? 'Bankgiro' : g.method === 'abroad' ? 'Från utlandet' : g.method === 'swish' ? 'Swish' : 'Manuellt'}</span></td>
       <td class="num">${kr(g.amount)}</td>
       <td class="num">${new Date(g.paidAt || g.createdAt).toLocaleDateString('sv-SE')}</td>
       <td><span class="pill ${g.status === 'visas' ? 'aktiv' : g.status === 'väntar' ? 'ny' : 'utgången'}">${GIFT_STATUS[g.status] || esc(g.status)}</span></td>

@@ -478,3 +478,9 @@ aside .intl-box { padding: 16px; margin: 16px 0 0; }
 .abroad-org dd { margin: 0; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .9rem; overflow-wrap: anywhere; }
 @media (max-width: 560px) { .abroad-org dl { grid-template-columns: 1fr; gap: 0; } .abroad-org dd { margin-bottom: 8px; } }
 @media (max-width: 700px) { .footer-inner { grid-template-columns: 1fr; } }
+
+/* Gåvosidan: betalning från utlandet */
+.abroad-rows { display: grid; grid-template-columns: max-content 1fr; gap: 4px 18px; margin: 12px 0 0; }
+.abroad-rows dt { color: var(--muted); }
+.abroad-rows dd { margin: 0; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .9rem; overflow-wrap: anywhere; }
+@media (max-width: 560px) { .abroad-rows { grid-template-columns: 1fr; gap: 0; } .abroad-rows dd { margin-bottom: 8px; } }

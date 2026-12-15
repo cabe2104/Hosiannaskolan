@@ -161,7 +161,7 @@ function gift_params(array $q, callable $org_param): array
     $raw = ($q['belopp'] ?? '') === 'other' ? ($q['annat'] ?? '') : ($q['belopp'] ?? '');
     $raw = str_replace([' ', "\u{00A0}"], '', (string) $raw);
     $n = is_numeric($raw) ? (int) round((float) $raw) : 0;
-    return [$k, $k && $n >= 1 && $n <= 1000000 ? $n : null, ($q['satt'] ?? '') === 'bankgiro' ? 'bankgiro' : 'swish'];
+    return [$k, $k && $n >= 1 && $n <= 1000000 ? $n : null, in_array($q['satt'] ?? '', ['bankgiro', 'abroad'], true) ? $q['satt'] : 'swish'];
 }
 // Gåvoformuläret skickas med POST. Har givaren kryssat i att namnet ska synas sparas
 // gåvan (namn, organisation, belopp) så att admin kan markera den som inkommen.
@@ -314,6 +314,6 @@ function notify_admin_gift(array $g): void
     $ref = pay_ref($g['orderNo']);
     send_mail($to, "Ny givare att kontrollera: $ref {$g['name']}",
         "Hej!\n\n{$g['name']} har gett en gåva och vill synas på sidan Sponsorer.\n\n"
-        . "Referens: $ref\nGåva till: " . org($g['org'])['name'] . "\nBelopp: " . kr($g['amount'], 'sv') . "\nBetalsätt: " . ($g['method'] === 'bankgiro' ? 'bankgiro' : 'Swish') . "\n\n"
+        . "Referens: $ref\nGåva till: " . org($g['org'])['name'] . "\nBelopp: " . kr($g['amount'], 'sv') . "\nBetalsätt: " . ($g['method'] === 'bankgiro' ? 'bankgiro' : ($g['method'] === 'abroad' ? 'banköverföring från utlandet (IBAN)' : 'Swish')) . "\n\n"
         . "Leta efter meddelandet \"$ref\" i banken. När gåvan har kommit in klickar du på \"Gåvan har kommit – visa\":\n" . base_url() . "/admin#gifts\n");
 }
