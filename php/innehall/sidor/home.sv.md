@@ -6,8 +6,20 @@
 -->
 
 # Tillsammans bygger vi upp igen
+Den 30 november 2026 förändrades allt. På eftermiddagen började byggnaden i Gnarp brinna. De barn som fortfarande befann sig i lokalerna, på högstadiet, förskolan och fritids, behövde snabbt utrymma.
 
-Den 30 november 2026 brann byggnaden på Bergevägen i Gnarp ned till grunden. Där fanns Hosiannaskolan med grundskola F–9, fritidshem och förskola. 
-Utöver skolan fanns även Nordanstigs Kristna Center med Kyrka, det nybyggda caféet, konferens och musikstudio. Trots försäkring och nybyggda lokaler var byggnaden gammal, som vi alla förstår kommer återuppbyggnaden av lokaler både ta tid, resurser men det är även en ekonomisk utmaning. 
+Tack vare personalens snabba och omsorgsfulla agerande kunde alla lämna byggnaden tryggt. Ingen kom till skada och inget barn behövde passera genom ett rökfyllt utrymme. Vi vill rikta ett stort och varmt tack till all personal för en mycket väl genomförd utrymning och för det ansvar och lugn ni visade i en svår situation.
 
-Här i dagboken följer du arbetet med att bygga upp igen, steg för steg.
+Branden ödelade byggnaden där Hosiannaskolan och Nordanstigs Kristna Center under många år haft sina verksamheter. På bara några timmar gick en plats fylld av liv, minnen, möten och gemenskap förlorad.
+
+Här hade barn sin skolvardag, vänner möttes, människor fann gemenskap och ungdomar fick växa. Här firades gudstjänster, skapades minnen och byggdes relationer mellan generationer.
+
+I byggnaden fanns också förskola, fritidshem, café, konferensdel och musikstudio. Det var en plats som rymde betydligt mer än bara verksamhetslokaler. Den var en viktig samlingspunkt för människor i Gnarp, runt om i Sverige och långt utanför landets gränser.
+
+Nu står vi inför en stor utmaning. Mycket behöver byggas upp på nytt och mycket behöver ersättas. Men det som byggnaden rymde – människorna, engagemanget, visionerna och gemenskapen – finns fortfarande kvar.
+
+Vi vill fortsätta ge barn möjlighet att växa, skapa mötesplatser för människor i alla åldrar och låta nya relationer och gemenskaper ta form.
+
+Det här är början på en ny resa, och vi hoppas att du vill vara med.
+
+Här i dagboken kan du följa arbetet med att bygga upp igen, steg för steg. Ta del av berättelser, uppdateringar och allt det som händer längs vägen.
