@@ -356,8 +356,8 @@ function view_home(array $ctx, string $org): string
 {
     $lang = $ctx['lang'];
     $f = page_sections('home')[0] ?? null;
-    $body = hero_show($lang, $f) . hero_intro($lang, $f) . media_block($lang, 'a') . info_boxes($lang) . media_block($lang, 'b')
-        . '<div class="wrap">' . ad_slideshow($lang) . '</div>
+    $body = hero_show($lang, $f) . hero_intro($lang, $f) . media_block($lang, 'a') . info_boxes($lang)
+        . '<div class="wrap">' . ad_slideshow($lang) . '</div>' . media_block($lang, 'b') . '
   <div class="wrap narrow">' . sections_html($lang, 'home', true) . '</div>
   <section class="wrap feed">
     <div class="feed-head"><div><h2>' . t($lang, 'diary_entries') . '</h2></div>' . org_filter($lang, '/', $org) . '</div>
