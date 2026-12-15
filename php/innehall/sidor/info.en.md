@@ -4,16 +4,16 @@
   Lämna en text tom så visas svenskan.
 -->
 
-# What happened?
+# What Happened?
 
-On the night of 30 November 2026, the building on Bergevägen in Gnarp burned to the ground. It housed Hosiannaskolan with its preschool, school and after-school centre, and Nordanstigs Kristna Center with its church, café and music studio. Almost everything in the building was lost.
+During the night of November 30, 2026, the building on Bergevägen in Gnarp was completely destroyed by fire. It housed Hosiannaskolan, including its preschool, school and after-school programme, as well as Nordanstigs Kristna Center, with its church, café and music studio. Everything inside the building was lost.
 
-# What is needed?
+# What Is Needed?
 
-New premises for the children and the congregation, and everything that was in them: teaching materials, furniture, computers, instruments, sound equipment and kitchen equipment for the café.
+We need to rebuild new premises for the school and the church – and equip them with everything needed for both organisations to continue their activities. This includes teaching materials, furniture, computers, musical instruments, sound equipment and kitchen equipment.
 
-# How you can help
+# How You Can Help
 
-**Give a gift** by Swish or bank giro to the school, the church or both.
-**Buy an advertising space** if you run a business.
+**Make a donation via Swish or bank transfer** to the school, the church or both.
+**Purchase an advertising space** if you represent a business.
 **Share this page** with friends and colleagues. That helps too!
