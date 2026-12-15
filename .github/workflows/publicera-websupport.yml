@@ -16,6 +16,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Testa anslutningen till webbhotellet
+        run: |
+          for h in efterbranden.se 109.235.174.19 109.235.175.19; do
+            for p in 21 22; do
+              if timeout 8 bash -c "</dev/tcp/$h/$p" 2>/dev/null; then echo "$h port $p: svarar"; else echo "$h port $p: svarar INTE"; fi
+            done
+          done
+          echo "Har FTP_SERVER rätt form? (visar bara längd och om den innehåller mellanslag)"
+          echo "  längd: ${#FTP_SERVER}"
+          case "$FTP_SERVER" in *" "*) echo "  innehåller mellanslag: JA – ta bort det";; *) echo "  innehåller mellanslag: nej";; esac
+          [ "$FTP_SERVER" = "efterbranden.se" ] && echo "  FTP_SERVER är efterbranden.se" || echo "  FTP_SERVER är INTE exakt efterbranden.se"
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
       - name: Ladda upp via FTP
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
