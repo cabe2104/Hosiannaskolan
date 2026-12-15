@@ -19,7 +19,8 @@ Hela sidan finns på **svenska och engelska**. Besökaren byter språk med knapp
 
 - Det finns **ingen öppen registrering**.
 - Den första administratören är **huvudadministratör**. Den skapas från miljövariablerna `ADMIN_EMAIL` och `ADMIN_PASSWORD`, eller lokalt med `node scripts/create-admin.js <e-post> <lösenord>`.
-- Andra kan ansöka på `/admin/ansok`. Huvudadministratören får ett mejl och godkänner eller avslår under **Inställningar → Administratörer**. Huvudadministratören kan också lägga till administratörer direkt.
+- Man kan inte ansöka om konto. Bara huvudadministratören lägger till fler administratörer, under **Användare** i admin.
+- Den som glömt sitt lösenord klickar på **Glömt lösenordet?** vid inloggningen och får ett mejl med en länk som gäller i en timme.
 - Bara huvudadministratören kan ändra inställningar som Swishnummer, bankgiro och e-postserver. Övriga administratörer hanterar annonser, dagbok, galleri, texter och priser.
 
 ## Så fungerar annonserna

@@ -701,7 +701,7 @@ function renderUsers() {
   const active = S.admins.filter((a) => a.status === 'active');
   $('#view').innerHTML = `<div class="toolbar"><h1>Användare</h1>${isOwner() ? '<button class="btn btn-sm" id="add-admin">+ Lägg till användare</button>' : ''}</div>
     ${isOwner()
-      ? '<p class="help">Det finns ingen öppen registrering. Du lägger till användare här, och andra kan <a href="/admin/ansok" target="_blank">ansöka om ett konto</a> som du sedan godkänner.</p>'
+      ? '<p class="help">Det går inte att ansöka om konto. Bara du som huvudadministratör lägger till användare här. Ge personen e-postadressen och ett tillfälligt lösenord, eller be hen klicka på <em>Glömt lösenordet?</em> på inloggningssidan och välja ett eget.</p>'
       : ownerOnlyNotice('Användare')}
     ${isOwner() && pending.length ? `<div class="panel"><h2>Väntar på godkännande (${pending.length})</h2><div class="table-wrap"><table><tbody>${pending.map((a) => `<tr>
       <td><strong>${esc(a.name || a.email)}</strong><span class="sub">${esc(a.email)} · ansökte ${new Date(a.createdAt).toLocaleDateString('sv-SE')}</span>${a.message ? `<span class="sub">”${esc(a.message)}”</span>` : ''}</td>
@@ -845,7 +845,7 @@ const HELP = [
       <li><a href="#packages">Paket &amp; priser</a> – namn, frånpris och beskrivning för paketen.</li>
       <li><a href="#orgs">Organisationer</a> – Swish, bankgiro, organisationsnummer, kontaktuppgifter och bankuppgifter för utlandet.</li>
       <li><a href="#settings">Inställningar</a> – vem som får mejl om nya beställningar, betalningsvillkor, e-postserver (SMTP) med mera.</li>
-      <li><a href="#users">Användare</a> – lägg till eller ta bort administratörer och godkänn ansökningar.</li>
+      <li><a href="#users">Användare</a> – lägg till eller ta bort administratörer. Den som glömt sitt lösenord klickar på <em>Glömt lösenordet?</em> vid inloggningen.</li>
     </ul>
     <p>Organisationer, Inställningar och Användare kan bara huvudadministratören ändra.</p>`],
   ['Bra att veta', `

@@ -1,9 +1,9 @@
 <?php
-// Adminpanelen: inloggning, ansökan om konto och API:t som admin.js använder.
+// Adminpanelen: inloggning, glömt lösenord och API:t som admin.js använder.
 //
-// Det finns ingen öppen registrering. Huvudadministratören skapas från
+// Det finns ingen registrering och man kan inte ansöka om konto. Huvudadministratören skapas från
 // admin_email och admin_password i config.php (eller med scripts/create-admin.php).
-// Andra kan ansöka; huvudadministratören godkänner.
+// Bara huvudadministratören lägger till fler konton (fliken Användare).
 
 declare(strict_types=1);
 
@@ -102,20 +102,48 @@ function admin_login_page(array $ctx, ?string $error = null): string
       <label class="field">Lösenord<input name="password" type="password" required autocomplete="current-password"></label>
       <button class="btn" type="submit">Logga in</button>
     </form>
-    <p class="muted small" style="margin-top:24px">Vill du hjälpa till som administratör? <a href="/admin/ansok">Ansök om ett konto</a> – huvudadministratören godkänner.</p>');
+    <p class="muted small" style="margin-top:24px"><a href="/admin/glomt">Glömt lösenordet?</a></p>
+    <p class="muted small">Behöver du ett konto? Kontakta huvudadministratören.</p>');
 }
-function admin_apply_page(array $ctx, ?string $error = null): string
+
+// ---------- Glömt lösenord ----------
+// Ett mejl med en länk som gäller i en timme. Länkens kod sparas bara som hash.
+const RESET_MINUTES = 60;
+function admin_forgot_page(array $ctx, ?string $error = null, bool $sent = false): string
 {
-    return view_simple($ctx, 'Ansök om administratörskonto', '
-    <p>Din ansökan skickas till huvudadministratören, som godkänner eller avslår den.</p>
+    if ($sent) return view_simple($ctx, 'Kolla din e-post', '<p>Om e-postadressen hör till ett konto har vi skickat en länk för att välja ett nytt lösenord. Länken gäller i en timme.</p><p class="muted small">Inget mejl? Kolla skräpposten, eller kontakta huvudadministratören.</p><p><a href="/admin">Till inloggningen</a></p>');
+    return view_simple($ctx, 'Glömt lösenord', '
+    <p>Skriv e-postadressen du loggar in med. Du får ett mejl med en länk där du väljer ett nytt lösenord.</p>
     ' . ($error ? '<div class="notice notice-error" role="alert">' . esc($error) . '</div>' : '') . '
-    <form method="post" action="/admin/ansok" class="login-form">
-      <label class="field">Namn<input name="name" required maxlength="120" autocomplete="name"></label>
-      <label class="field">E-post<input name="email" type="email" required maxlength="160" autocomplete="email"></label>
-      <label class="field">Välj lösenord (minst 10 tecken)<input name="password" type="password" required minlength="10" autocomplete="new-password"></label>
-      <label class="field">Vem är du och vad vill du hjälpa till med?<textarea name="message" rows="3" maxlength="1000"></textarea></label>
-      <button class="btn" type="submit">Skicka ansökan</button>
+    <form method="post" action="/admin/glomt" class="login-form">
+      <label class="field">E-post<input name="email" type="email" required maxlength="160" autocomplete="username"></label>
+      <button class="btn" type="submit">Skicka länk</button>
+    </form>
+    <p class="muted small" style="margin-top:24px"><a href="/admin">Tillbaka till inloggningen</a></p>');
+}
+function admin_reset_page(array $ctx, string $token, ?string $error = null): string
+{
+    return view_simple($ctx, 'Välj nytt lösenord', '
+    ' . ($error ? '<div class="notice notice-error" role="alert">' . esc($error) . '</div>' : '') . '
+    <form method="post" action="/admin/aterstall" class="login-form">
+      <input type="hidden" name="t" value="' . esc($token) . '">
+      <label class="field">Nytt lösenord (minst 10 tecken)<input name="password" type="password" required minlength="10" autocomplete="new-password"></label>
+      <label class="field">Upprepa lösenordet<input name="password2" type="password" required minlength="10" autocomplete="new-password"></label>
+      <button class="btn" type="submit">Spara lösenord</button>
     </form>');
+}
+// Kontot som en giltig återställningskod hör till, eller null.
+function reset_index(string $token): ?int
+{
+    if (!preg_match('/^[a-f0-9]{64}$/', $token)) return null;
+    $h = hash('sha256', $token);
+    foreach (DB::$d['admins'] as $i => $a)
+        if ($a['status'] === 'active' && !empty($a['resetHash']) && hash_equals($a['resetHash'], $h) && (int) ($a['resetUntil'] ?? 0) > time()) return $i;
+    return null;
+}
+function invalid_reset_page(array $ctx): string
+{
+    return view_simple($ctx, 'Länken gäller inte', '<p>Länken är för gammal eller har redan använts.</p><p><a href="/admin/glomt">Skicka en ny länk</a></p>');
 }
 
 function admin_asset_v(): string
@@ -162,16 +190,42 @@ function admin_routes(array $ctx, string $method, string $path): void
         setcookie('hs_sid', '', ['expires' => 1, 'path' => '/']);
         redirect('/', 303);
     }
-    if ($path === '/admin/ansok' && $method === 'GET') html(admin_apply_page($ctx));
-    if ($path === '/admin/ansok' && $method === 'POST') {
-        $name = str($_POST['name'] ?? '', 120); $email = mb_strtolower(str($_POST['email'] ?? '', 160)); $pw = (string) ($_POST['password'] ?? ''); $why = str($_POST['message'] ?? '', 1000);
-        if (limited('apply:' . client_ip(), 3, 60)) html(admin_apply_page($ctx, 'För många ansökningar. Försök igen senare.'), 429);
-        if (!$name || !is_email($email) || strlen($pw) < 10) html(admin_apply_page($ctx, 'Fyll i namn, en giltig e-postadress och ett lösenord på minst 10 tecken.'), 400);
-        foreach (DB::$d['admins'] as $a) if (mb_strtolower($a['email']) === $email) html(admin_apply_page($ctx, 'Det finns redan ett konto eller en ansökan för den e-postadressen.'), 400);
-        DB::$d['admins'][] = ['id' => id(), 'email' => $email, 'name' => $name, 'message' => $why, 'hash' => password_hash($pw, PASSWORD_BCRYPT, ['cost' => 12]), 'role' => 'admin', 'status' => 'pending', 'createdAt' => now_iso()];
+    if ($path === '/admin/ansok') redirect('/admin'); // gamla länkar: man kan inte längre ansöka om konto
+    if ($path === '/admin/glomt' && $method === 'GET') html(admin_forgot_page($ctx));
+    if ($path === '/admin/glomt' && $method === 'POST') {
+        if (limited('forgot:' . client_ip(), 5, 60)) html(admin_forgot_page($ctx, 'För många försök. Vänta en stund och försök igen.'), 429);
+        $email = mb_strtolower(str($_POST['email'] ?? '', 160));
+        if (!is_email($email)) html(admin_forgot_page($ctx, 'Skriv en giltig e-postadress.'), 400);
+        // Samma svar oavsett om kontot finns, så att ingen kan ta reda på vilka adresser som har konto.
+        foreach (DB::$d['admins'] as $i => $a) {
+            if (mb_strtolower($a['email']) !== $email || $a['status'] !== 'active' || (DEMO && $a['email'] === DEMO_USER)) continue;
+            $token = bin2hex(random_bytes(32));
+            DB::$d['admins'][$i]['resetHash'] = hash('sha256', $token);
+            DB::$d['admins'][$i]['resetUntil'] = time() + RESET_MINUTES * 60;
+            DB::save();
+            $hello = trim((string) ($a['name'] ?? '')) !== '' ? 'Hej ' . $a['name'] . '!' : 'Hej!';
+            send_mail($a['email'], 'Välj ett nytt lösenord', "$hello\n\nNågon (förhoppningsvis du) har bett om ett nytt lösenord till adminpanelen.\n\nKlicka på länken för att välja ett nytt lösenord. Länken gäller i en timme och kan bara användas en gång:\n"
+                . base_url() . '/admin/aterstall?t=' . $token . "\n\nHar du inte bett om detta kan du strunta i mejlet. Ditt lösenord är oförändrat.");
+        }
+        html(admin_forgot_page($ctx, null, true));
+    }
+    if ($path === '/admin/aterstall' && $method === 'GET') {
+        $token = (string) ($_GET['t'] ?? '');
+        header('Referrer-Policy: no-referrer');
+        if (reset_index($token) === null) html(invalid_reset_page($ctx), 400);
+        html(admin_reset_page($ctx, $token));
+    }
+    if ($path === '/admin/aterstall' && $method === 'POST') {
+        if (limited('reset:' . client_ip(), 10, 60)) html(invalid_reset_page($ctx), 429);
+        $token = (string) ($_POST['t'] ?? ''); $pw = (string) ($_POST['password'] ?? '');
+        $i = reset_index($token);
+        if ($i === null) html(invalid_reset_page($ctx), 400);
+        if (strlen($pw) < 10) html(admin_reset_page($ctx, $token, 'Lösenordet måste vara minst 10 tecken.'), 400);
+        if ($pw !== (string) ($_POST['password2'] ?? '')) html(admin_reset_page($ctx, $token, 'Lösenorden är inte likadana.'), 400);
+        DB::$d['admins'][$i]['hash'] = password_hash($pw, PASSWORD_BCRYPT, ['cost' => 12]);
+        unset(DB::$d['admins'][$i]['resetHash'], DB::$d['admins'][$i]['resetUntil']);
         DB::save();
-        foreach (owners() as $o) send_mail($o['email'], "Ny ansökan om administratörskonto: $name", "$name ($email) vill bli administratör.\n\n$why\n\nGodkänn eller avslå under Användare:\n" . base_url() . '/admin#users');
-        html(view_simple($ctx, 'Tack för din ansökan', '<p>Huvudadministratören har fått din ansökan. När den är godkänd kan du logga in med din e-postadress och ditt lösenord.</p><p><a href="/admin">Till inloggningen</a></p>'));
+        html(view_simple($ctx, 'Lösenordet är sparat', '<p>Du kan nu logga in med ditt nya lösenord.</p><p><a class="btn" href="/admin">Logga in</a></p>'));
     }
     if (str_starts_with($path, '/api/admin/')) api_routes($method, substr($path, strlen('/api/admin')));
 }

@@ -38,6 +38,8 @@ Kopiera `config.example.php` till `config.php` och fyll i `admin_email` och `adm
 
 När du har loggat in kan du tömma lösenordet i `config.php`. Det sparas krypterat i `data/`.
 
+Man kan inte ansöka om konto. Huvudadministratören lägger till fler administratörer under **Användare** i admin. Den som glömt sitt lösenord klickar på **Glömt lösenordet?** vid inloggningen och får ett mejl med en länk (gäller en timme). Det kräver att e-postservern är inställd.
+
 ### 4. Öppna sidan och logga in på `/admin`
 
 1. Under **Inställningar**, fyll i webbplatsens adress: `https://efterbranden.se`.
