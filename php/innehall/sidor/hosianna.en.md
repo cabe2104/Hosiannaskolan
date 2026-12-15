@@ -41,7 +41,7 @@ We are now beginning the work of creating new opportunities for Hosiannaskolan a
 **Equipment:** Furniture, technology, toys and everything needed for the preschool, after-school programme and school to function in everyday life.
 **But the hardest thing to lose is the place itself:** the place where the children felt at home. That is what we want to rebuild.
 
-To rebuild our school and restore its activities, we need both financial support and practical resources. Our goal is to create functional, inspiring and welcoming environments for children of all ages.
+To rebuild our school and restore its activities, we need both financial support and practical resources. It is about recreating functional and inspiring environments for children of different ages.
 
 **Facilities and learning environments:**
 A new building, classrooms, group rooms and other learning spaces.
