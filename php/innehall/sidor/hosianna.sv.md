@@ -45,24 +45,25 @@ Nu börjar arbetet med att skapa nya förutsättningar för Hosiannaskolan och b
 
 Men det svåraste att förlora är platsen i sig: den plats där barnen kände sig hemma. Det är den vi vill bygga upp igen.
 
-För att kunna bygga upp verksamheten igen behöver vi både ekonomiskt stöd. Det handlar om att återskapa fungerande och inspirerande miljöer för barn i olika åldrar.
+För att kunna bygga upp verksamheten igen behöver vi både ekonomiskt stöd och resurser. Det handlar om att återskapa fungerande och inspirerande miljöer för barn i olika åldrar.
 
 **Lokaler och lärmiljöer:**
-Byggnad, klassrum, grupprum och andra undervisningsmiljöer.
-Möbler, bord, stolar, förvaring och inredning.
-Utrustning för att skapa en trygg och stimulerande skolmiljö.
+Byggnad, skolkök och matsal
+Klassrum, grupprum och andra undervisningsmiljöer
+Möbler, bord, stolar, förvaring och inredning
+Utrustning för att skapa en trygg och stimulerande skolmiljö
 Läromedel och skolmaterial
-Läroböcker och undervisningsmaterial.
-Datorer, digitala hjälpmedel och teknisk utrustning.
-Material för skapande, praktiskt lärande och olika skolämnen.
+Läroböcker och undervisningsmaterial
+Datorer, digitala hjälpmedel och teknisk utrustning
+Material för skapande, praktiskt lärande och olika skolämnen
 
 **Förskola och fritidshem:**
 Byggnad och barnsäkra lokaler
-Pedagogiskt material och leksaker.
-Möbler och utrustning anpassad för yngre barn.
-Uteleksaker, lekutrustning och material för aktiviteter.
+Pedagogiskt material och leksaker
+Möbler och utrustning anpassad för yngre barn
+Uteleksaker, lekutrustning och material för aktiviteter
 Utemiljö och gemensamma ytor
-Lekutrustning och material för utevistelse.
+Lekutrustning och material för utevistelse
 Utrustning för rörelse, lek och gemensamma aktiviteter.
 Material för att skapa trivsamma och välkomnande miljöer.
 
