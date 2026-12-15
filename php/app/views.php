@@ -156,7 +156,21 @@ function ad_tier(array $a): string { return in_array($a['tier'] ?? 'stor', TIERS
 function active_ads(?string $tier = null): array
 {
     $d = today();
-    $ads = array_values(array_filter(DB::$d['ads'], fn($a) => $a['status'] === 'aktiv' && ($a['startDate'] ?? '') <= $d && (!$tier || ad_tier($a) === $tier)));
+    $ads = array_values(array_filter(DB::$d['ads'], fn($a) => $a['status'] === 'aktiv' && ($a['startDate'] ?? '') <= $d));
+    // Ett företag (samma organisationsnummer) visas bara en gång: med sitt största paket,
+    // en logga från någon av beställningarna och hjärta om det har gjort sig förtjänt av det.
+    $groups = [];
+    foreach ($ads as $a) { $k = org_key($a['orgNumber'] ?? ''); $groups[strlen($k) >= 6 ? $k : 'id:' . $a['id']][] = $a; }
+    $rank = fn($a) => [array_search(ad_tier($a), TIERS, true), (int) $a['price'], (string) ($a['startDate'] ?? '')];
+    $ads = [];
+    foreach ($groups as $g) {
+        usort($g, fn($x, $y) => $rank($y) <=> $rank($x));
+        $best = $g[0];
+        if (empty($best['logo'])) foreach ($g as $x) if (!empty($x['logo'])) { $best['logo'] = $x['logo']; break; }
+        $best['heart'] = has_heart($best);
+        $ads[] = $best;
+    }
+    if ($tier) $ads = array_values(array_filter($ads, fn($a) => ad_tier($a) === $tier));
     usort($ads, fn($a, $b) => ((int) $b['price'] <=> (int) $a['price']) ?: strcasecmp((string) $a['company'], (string) $b['company']));
     return $ads;
 }
@@ -167,15 +181,15 @@ function active_packages(): array
     return $p;
 }
 function price_label(array $p, string $lang): string { return (int) $p['price'] > 0 ? t($lang, 'from_price', ['p' => kr($p['price'], $lang)]) : t($lang, 'any_amount'); }
-// Hjärta på loggan för flergångsstödjare.
+// Hjärta på loggan för flergångsstödjare – från och med företagets andra betalda beställning.
 function heart(array $a, string $lang): string
 {
-    return !empty($a['recurring']) ? '<span class="heart" title="' . esc(t($lang, 'recurring_badge')) . '"><span aria-hidden="true">♥</span><span class="sr-only">' . esc(t($lang, 'recurring_badge')) . '</span></span>' : '';
+    return ($a['heart'] ?? has_heart($a)) ? '<span class="heart" title="' . esc(t($lang, 'recurring_badge')) . '"><span aria-hidden="true">♥</span><span class="sr-only">' . esc(t($lang, 'recurring_badge')) . '</span></span>' : '';
 }
 function ad_logo(array $a, string $lang, string $cls): string
 {
     $logo = ad_tier($a) !== 'bas' && !empty($a['logo']);
-    return '<div class="' . $cls . (!empty($a['recurring']) ? ' is-recurring' : '') . '">' . ($logo ? '<img src="' . esc($a['logo']) . '" alt="' . esc($a['company']) . '">' : '<span class="slide-name">' . esc($a['company']) . '</span>') . heart($a, $lang) . '</div>';
+    return '<div class="' . $cls . (($a['heart'] ?? has_heart($a)) ? ' is-recurring' : '') . '">' . ($logo ? '<img src="' . esc($a['logo']) . '" alt="' . esc($a['company']) . '">' : '<span class="slide-name">' . esc($a['company']) . '</span>') . heart($a, $lang) . '</div>';
 }
 
 function carousel_controls(string $lang, int $n): string
@@ -409,7 +423,10 @@ function view_annonser(array $ctx, ?array $renewAd = null, ?string $error = null
     $details = '
       <fieldset>
         <legend><span class="step">3</span> ' . t($lang, 'step_ad') . '</legend>
-        <label class="field">' . t($lang, 'company') . ' *<input name="company" required maxlength="120" value="' . $val('company') . '" autocomplete="organization"></label>
+        <div class="grid-2">
+          <label class="field">' . t($lang, 'company') . ' *<input name="company" required maxlength="120" value="' . $val('company') . '" autocomplete="organization"></label>
+          <label class="field">' . t($lang, 'org_number_req') . ' *<input name="orgNumber" required maxlength="20" placeholder="556677-8899" value="' . $val('orgNumber') . '"><small>' . t($lang, 'org_number_help') . '</small></label>
+        </div>
         <label class="field logo-field">' . t($lang, 'logo') . (!empty($renewAd['logo']) ? t($lang, 'logo_keep') : '') . '<input type="file" name="logo" accept="image/png,image/jpeg,image/webp"></label>
         <p class="muted small bas-only">' . t($lang, 'logo_help_bas') . '</p>
         <div class="big-only">
@@ -448,7 +465,7 @@ function view_annonser(array $ctx, ?array $renewAd = null, ?string $error = null
         <legend><span class="step">2</span> ' . t($lang, 'step_period') . '</legend>
         <div class="packages">' . $pkgOpts . '</div>
         <div class="grid-2">
-          <label class="field amount-field"><span class="amount-label">' . t($lang, 'own_amount_req') . ' *</span><input type="number" name="amount" min="1" max="1000000" step="1" inputmode="numeric" required value="' . $val('amount') . '"><small class="amount-help" data-tpl="' . esc(t($lang, 'own_amount_help', ['p' => '{p}'])) . '">' . t($lang, 'own_amount_help0') . '</small><small class="amount-error" role="alert" hidden></small></label>
+          <label class="field amount-field"><span class="amount-label">' . t($lang, 'own_amount_req') . '</span><input type="number" name="amount" min="1" max="1000000" step="1" inputmode="numeric" value="' . $val('amount') . '"><small class="amount-help" data-tpl="' . esc(t($lang, 'own_amount_help', ['p' => '{p}'])) . '">' . t($lang, 'own_amount_help0') . '</small><small class="amount-error" role="alert" hidden></small></label>
         </div>
         <label class="check recurring-check"><input type="checkbox" name="recurring" value="1"' . ($recurring ? ' checked' : '') . '> <span><strong>' . t($lang, 'recurring') . '</strong> <span class="heart-inline" aria-hidden="true">♥</span><br><small class="muted">' . esc(t($lang, 'recurring_help', ['m' => (int) ($s['recurringMonths'] ?? 6)])) . '</small></span></label>
       </fieldset>
@@ -460,10 +477,7 @@ function view_annonser(array $ctx, ?array $renewAd = null, ?string $error = null
           <label class="pay"><input type="radio" name="payment" value="faktura" ' . ($pay === 'faktura' ? 'checked' : '') . '><span><strong>' . t($lang, 'invoice') . '</strong><small>' . esc(t($lang, 'invoice_terms', ['d' => $s['invoiceDueDays']])) . '</small></span></label>
         </div>
         <div class="invoice-fields" ' . ($pay === 'faktura' ? '' : 'hidden') . '>
-          <div class="grid-2">
-            <label class="field">' . t($lang, 'org_number_req') . ' *<input name="orgNumber" maxlength="20" placeholder="556677-8899" value="' . $val('orgNumber') . '"></label>
-            <label class="field">' . t($lang, 'invoice_email') . ' *<input name="invoiceEmail" type="email" maxlength="160" placeholder="faktura@foretaget.se" value="' . $val('invoiceEmail') . '"></label>
-          </div>
+          <label class="field">' . t($lang, 'invoice_email') . ' *<input name="invoiceEmail" type="email" maxlength="160" placeholder="faktura@foretaget.se" value="' . $val('invoiceEmail') . '"></label>
           <label class="field">' . t($lang, 'invoice_address') . ' *<textarea name="invoiceAddress" rows="3" maxlength="300">' . $val('invoiceAddress') . '</textarea></label>
           <label class="field">' . t($lang, 'your_ref') . '<input name="invoiceRef" maxlength="80" value="' . $val('invoiceRef') . '"></label>
         </div>
@@ -516,10 +530,11 @@ function view_tack(array $ctx, array $ad, ?string $qr): string
     <div class="receipt">
       <dl>
         <dt>' . t($lang, 'company') . '</dt><dd>' . esc($ad['company']) . heart($ad, $lang) . '</dd>
+        <dt>' . t($lang, 'org_number_req') . '</dt><dd>' . esc($ad['orgNumber'] ?? '') . '</dd>
         <dt>' . t($lang, 'supporting') . '</dt><dd>' . esc($o['name']) . '</dd>
         <dt>' . t($lang, 'period') . '</dt><dd>' . esc($pkg ? L($lang, $pkg, 'name') : $ad['packageName']) . '</dd>
         <dt>' . t($lang, 'amount') . '</dt><dd>' . kr($ad['price'], $lang) . '</dd>
-        ' . (!empty($ad['recurring']) ? '<dt>' . t($lang, 'recurring_badge') . '</dt><dd>' . esc(t($lang, 'recurring_help', ['m' => (int) ($s['recurringMonths'] ?? 6)])) . '</dd>' : '') . '
+        ' . (!empty($ad['recurring']) ? '<dt>' . t($lang, 'recurring_badge') . '</dt><dd>' . esc(t($lang, 'recurring_confirm', ['m' => (int) ($s['recurringMonths'] ?? 6)])) . '</dd>' : '') . '
       </dl>' . $payBox . '
     </div>
     <p><a href="/">' . t($lang, 'to_start') . '</a></p>

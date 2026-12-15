@@ -5,7 +5,27 @@
 
 declare(strict_types=1);
 
-const MAIL_KEYS = ['recurring'];
+const MAIL_KEYS = ['recurring', 'orderConfirmation', 'economy'];
+
+// Samma företag känns igen på organisationsnumret (utan bindestreck; 12 siffror kortas till 10).
+function org_key($nr): string
+{
+    $d = preg_replace('/\D/', '', (string) $nr);
+    return strlen($d) === 12 ? substr($d, 2) : $d;
+}
+// Alla beställningar från samma företag (avböjda räknas inte). Utan organisationsnummer: bara annonsen själv.
+function company_ads(array $ad): array
+{
+    $k = org_key($ad['orgNumber'] ?? '');
+    if (strlen($k) < 6) return [$ad];
+    return array_values(array_filter(DB::$d['ads'], fn($a) => org_key($a['orgNumber'] ?? '') === $k && ($a['status'] ?? '') !== 'avböjd'));
+}
+// Hjärtat på loggan: företaget vill vara flergångsstödjare och har betalat minst två beställningar.
+function has_heart(array $ad): bool
+{
+    $all = company_ads($ad);
+    return count(array_filter($all, fn($a) => !empty($a['paid']))) >= 2 && (bool) array_filter($all, fn($a) => !empty($a['recurring']));
+}
 
 /**
  * Går igenom annonserna. Körs högst en gång i timmen när någon besöker sidan
@@ -60,7 +80,27 @@ function reminder_vars(array $ad): array
         'prisalternativ' => implode("\n", $alts),
         'stödlänk' => base_url() . '/stod/' . $token . ($en ? '?lang=en' : ''),
         'ordernummer' => pay_ref($ad['orderNo'] ?? 0), 'webbplats' => base_url(),
+        'organisationsnummer' => $ad['orgNumber'] ?? '', 'epost' => $ad['email'] ?? '', 'telefon' => ($ad['phone'] ?? '') ?: '–',
+        'betalsätt' => ($ad['payment'] ?? '') === 'faktura' ? ($en ? 'Invoice' : 'Faktura') : 'Swish',
+        'betalningsinfo' => payment_text($ad, $en),
+        'flergångsstödjare' => !empty($ad['recurring']) ? t($lang, 'recurring_mail', ['m' => (int) (DB::$d['settings']['recurringMonths'] ?? 6)]) : '',
+        'fakturauppgifter' => ($ad['payment'] ?? '') === 'faktura'
+            ? implode("\n", array_map(fn($r) => mb_str_pad($r[0] . ':', 22) . (trim((string) $r[1]) !== '' ? trim((string) $r[1]) : '–'),
+                [['Fakturamejl', $ad['invoiceEmail'] ?? ''], ['Fakturaadress', str_replace("\n", ', ', (string) ($ad['invoiceAddress'] ?? ''))], ['Kundens referens', $ad['invoiceRef'] ?? '']]))
+            : '',
+        'betalningsinstruktion' => ($ad['payment'] ?? '') === 'faktura'
+            ? 'Skapa fakturan i bokföringssystemet och skriv ' . pay_ref($ad['orderNo'] ?? 0) . ' på fakturan, så att betalningen går att matcha.'
+            : 'Betalningen kommer via Swish med meddelandet ' . pay_ref($ad['orderNo'] ?? 0) . '.',
     ];
+}
+// Betalningsuppgifterna i orderbekräftelsen.
+function payment_text(array $ad, bool $en): string
+{
+    $o = org($ad['org'] ?? 'hosianna'); $ref = pay_ref($ad['orderNo'] ?? 0); $days = DB::$d['settings']['invoiceDueDays'] ?? 30; $price = (int) ($ad['price'] ?? 0);
+    if (($ad['payment'] ?? '') === 'faktura') return $en
+        ? "We will send an invoice to {$ad['company']}, reg. no. " . ($ad['orgNumber'] ?? '') . ', by email to ' . ($ad['invoiceEmail'] ?? '') . ".\nAmount: $price SEK. Payment terms $days days. Please state $ref when paying."
+        : "Vi skickar en faktura till {$ad['company']}, org.nr " . ($ad['orgNumber'] ?? '') . ', via e-post till ' . ($ad['invoiceEmail'] ?? '') . ".\nBelopp: $price kr. Betalningsvillkor $days dagar. Ange $ref när ni betalar.";
+    return $en ? "Pay by Swish to {$o['swish']} ({$o['name']}).\nAmount: $price SEK\nMessage: $ref" : "Betala med Swish till {$o['swish']} ({$o['name']}).\nBelopp: $price kr\nMeddelande: $ref";
 }
 function fill_tpl($tpl, array $vars): string
 {
@@ -68,11 +108,13 @@ function fill_tpl($tpl, array $vars): string
 }
 function reminder_mail(array $ad, ?array $tpl = null, string $key = 'recurring'): array
 {
-    $tpl ??= DB::$d['mailTemplates'][$key];
+    $tpl ??= DB::$d['mailTemplates'][$key] ?? seed_mail_templates()[$key];
+    if ($key === 'economy') $ad['lang'] = 'sv'; // mejlet till ekonomi är alltid på svenska
     $en = ($ad['lang'] ?? 'sv') === 'en'; $vars = reminder_vars($ad);
     $subject = ($en && !empty($tpl['subject_en'])) ? $tpl['subject_en'] : $tpl['subject'];
     $body = ($en && !empty($tpl['body_en'])) ? $tpl['body_en'] : $tpl['body'];
-    return ['subject' => fill_tpl($subject, $vars), 'text' => fill_tpl($body, $vars)];
+    // Tomma fält (t.ex. {flergångsstödjare}) lämnar inte flera tomma rader efter sig.
+    return ['subject' => trim(fill_tpl($subject, $vars)), 'text' => trim(preg_replace("/\n{3,}/", "\n\n", fill_tpl($body, $vars)))];
 }
 // Skickar stödmejlet och sparar resultatet (recurringLast) så att admin ser om det gick iväg.
 // Bara ett mejl som faktiskt skickats räknas: då flyttas nästa utskick fram x månader.

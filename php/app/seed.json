@@ -59,6 +59,18 @@
       "subject_en": "Would you like to support {organisation} again?",
       "body": "Hej {kontaktperson}!\n\nTack för att {företag} är flergångsstödjare till återuppbyggnaden av {organisation}. Ert stöd betyder mycket.\n\nNu har det gått ett halvår sedan ni senast stöttade oss. Vill ni stödja oss igen väljer ni själva beloppet här – era uppgifter och er logotyp är redan ifyllda:\n{stödlänk}\n\nVill ni inte fortsätta behöver ni inte göra något.\n\nVarma hälsningar\n{organisation}",
       "body_en": "Hello {kontaktperson},\n\nThank you for being a recurring supporter of the rebuilding of {organisation}. Your support means a great deal.\n\nIt has now been six months since you last supported us. If you would like to support us again, choose the amount yourself here – your details and logo are already filled in:\n{stödlänk}\n\nIf you do not wish to continue, you do not need to do anything.\n\nKind regards\n{organisation}"
+    },
+    "orderConfirmation": {
+      "subject": "Tack för er beställning – {ordernummer}",
+      "subject_en": "Thank you for your order – {ordernummer}",
+      "body": "Hej {kontaktperson}!\n\nTack för att ni stödjer återuppbyggnaden av {organisation}.\n\nBeställning: {ordernummer}\nFöretag: {företag}\nPaket: {paket}\n\n{betalningsinfo}\n\n{flergångsstödjare}\n\nAnnonsen publiceras på {webbplats} så snart betalningen är registrerad.\n\nVarma hälsningar\n{organisation}",
+      "body_en": "Hello {kontaktperson},\n\nThank you for supporting the rebuilding of {organisation}.\n\nOrder: {ordernummer}\nCompany: {företag}\nPackage: {paket}\n\n{betalningsinfo}\n\n{flergångsstödjare}\n\nThe ad will be published on {webbplats} as soon as payment is registered.\n\nKind regards\n{organisation}"
+    },
+    "economy": {
+      "subject": "Ny annonsbeställning: {ordernummer} {företag}",
+      "subject_en": "",
+      "body": "Hej!\n\nEn ny annonsbeställning har kommit in på webbplatsen.\n\nBESTÄLLNING\nReferensnummer:       {ordernummer}\nFöretagsnamn:         {företag}\nOrganisationsnummer:  {organisationsnummer}\n\nKONTAKTUPPGIFTER\nKontaktperson:        {kontaktperson}\nE-post:               {epost}\nTelefon:              {telefon}\n\nBETALNING\nPaket:                {paket}\nBelopp:               {pris} (momsfritt)\nStödjer:              {organisation}\nBetalsätt:            {betalsätt}\n{fakturauppgifter}\n\n{betalningsinstruktion}",
+      "body_en": ""
     }
   },
   "packages": [

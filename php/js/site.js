@@ -79,7 +79,9 @@ if (form) {
     amount.setCustomValidity(tooLow ? p.dataset.minText : '');
     amountErr.textContent = tooLow ? p.dataset.minText : '';
     amountErr.hidden = !tooLow;
-    sum.textContent = p && own !== null && own >= Math.max(1, min) ? Number(own).toLocaleString(sum.dataset.locale) + sum.dataset.cur : '–';
+    // Tomt belopp = paketets pris. Ett högre belopp går också bra, men inte ett lägre.
+    const total = own !== null ? own : min;
+    sum.textContent = p && total >= Math.max(1, min) ? Number(total).toLocaleString(sum.dataset.locale) + sum.dataset.cur : '–';
     if (bigOnly) bigOnly.hidden = !p || p.dataset.tier !== 'stor';
     const bas = !!p && p.dataset.tier === 'bas';
     form.querySelectorAll('.logo-field').forEach((el) => (el.hidden = bas));
@@ -90,7 +92,7 @@ if (form) {
     if (!swish && swishRadio.checked) form.querySelector('input[name=payment][value=faktura]').checked = true;
     const faktura = form.querySelector('input[name=payment]:checked')?.value === 'faktura';
     inv.hidden = !faktura;
-    inv.querySelectorAll('input[name=orgNumber], input[name=invoiceEmail], textarea').forEach((el) => (el.required = faktura));
+    inv.querySelectorAll('input[name=invoiceEmail], textarea').forEach((el) => (el.required = faktura));
   };
   form.addEventListener('change', update);
   amount.addEventListener('input', update);

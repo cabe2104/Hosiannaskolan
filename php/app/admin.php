@@ -353,7 +353,7 @@ function api_routes(string $method, string $p): never
     if ($is('DELETE /gifts/(\w+)')) { $i = idx_or_404('gifts', $m[1]); array_splice($d['gifts'], $i, 1); ok(); }
 
     // Mejlmallarna (stödmejl till flergångsstödjare): spara, återställ, förhandsgranska och testa
-    $key = 'recurring';
+    $key = in_array($b['key'] ?? '', MAIL_KEYS, true) ? $b['key'] : 'recurring';
     if ($is('PUT /mail-template')) {
         $tpl = clean_tpl($b);
         if (!$tpl['subject'] || !$tpl['body']) json_out(['error' => 'Ämne och text på svenska måste fyllas i.'], 400);
@@ -366,7 +366,8 @@ function api_routes(string $method, string $p): never
         $ad = $i !== null ? $d['ads'][$i] : sample_ad($lang);
         $tpl = clean_tpl($b);
         $ad['lang'] = $lang;
-        json_out(['to' => ($ad['email'] ?? '') ?: '(exempel)'] + reminder_mail($ad, $tpl['subject'] ? $tpl : null, $key));
+        $to = $key === 'economy' ? (($d['settings']['economyEmail'] ?? '') ?: '(e-post till ekonomi saknas)') : (($ad['email'] ?? '') ?: '(exempel)');
+        json_out(['to' => $to] + reminder_mail($ad, $tpl['subject'] ? $tpl : null, $key));
     }
     if ($is('POST /mail-template/test')) {
         $lang = ($b['lang'] ?? '') === 'en' ? 'en' : 'sv';
@@ -560,7 +561,7 @@ function sample_ad(string $lang): array
 {
     $p = null; foreach (DB::$d['packages'] as $x) if (($x['active'] ?? true) !== false) { $p = $x; break; }
     $p ??= ['id' => null, 'name' => 'Sponsor', 'price' => 0];
-    return ['org' => 'hosianna', 'lang' => $lang, 'company' => 'Exempelföretaget AB', 'contactName' => 'Anna Andersson', 'email' => '', 'packageId' => $p['id'], 'packageName' => $p['name'], 'price' => max(500, (int) $p['price']), 'orderNo' => 1234, 'recurring' => true, 'renewToken' => 'exempel', 'startDate' => today()];
+    return ['org' => 'hosianna', 'lang' => $lang, 'company' => 'Exempelföretaget AB', 'contactName' => 'Anna Andersson', 'email' => 'anna@exempel.se', 'orgNumber' => '556677-8899', 'phone' => '070-123 45 67', 'payment' => 'swish', 'packageId' => $p['id'], 'packageName' => $p['name'], 'price' => max(500, (int) $p['price']), 'orderNo' => 1234, 'recurring' => true, 'renewToken' => 'exempel', 'startDate' => today()];
 }
 // Vilka filer som finns i innehall/ (visas under Inställningar).
 function content_status(): array

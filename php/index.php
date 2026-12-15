@@ -207,13 +207,15 @@ function order_ad(array $ctx): never
         'recurring' => truthy($b['recurring'] ?? false), 'amount' => $rawAmount,
     ];
     $min = $pkg ? (int) $pkg['price'] : 0;
-    $amount = $rawAmount === '' ? 0 : (ctype_digit($rawAmount) ? (int) $rawAmount : -1);
+    // Tomt belopp: paketets pris. Ett högre belopp går bra, ett lägre inte.
+    $amount = $rawAmount === '' ? $min : (ctype_digit($rawAmount) ? (int) $rawAmount : -1);
     $error = null;
     if (!$pkg) $error = t($lang, 'err_package');
-    elseif ($rawAmount === '') $error = t($lang, 'err_amount_required');
+    elseif ($rawAmount === '' && $min <= 0) $error = t($lang, 'err_amount_required');
     elseif ($amount < 0 || $amount > 1000000) $error = t($lang, 'err_amount');
     elseif ($amount < max(1, $min)) $error = $min > 0 ? t($lang, 'err_amount_min', ['p' => kr($min, $lang)]) : t($lang, 'own_amount_req') . '.';
     elseif (!$v['company'] || !$v['contactName']) $error = t($lang, 'err_required');
+    elseif (strlen(org_key($v['orgNumber'])) < 6) $error = t($lang, 'err_org_number');
     elseif (!is_email($v['email'])) $error = t($lang, 'err_email');
     elseif ($v['payment'] === 'swish' && !org($v['org'])['swish']) $error = t($lang, 'err_no_swish');
     elseif ($v['payment'] === 'faktura' && (!preg_match('/^\d{6}-?\d{4}$/', $v['orgNumber']) || !$v['invoiceAddress'])) $error = t($lang, 'err_invoice');
@@ -221,6 +223,8 @@ function order_ad(array $ctx): never
     if ($error) html(view_annonser($ctx, $renewAd, $error, $v, $mode), 400);
 
     $logo = $renewAd['logo'] ?? null;
+    // Har företaget beställt förut används den logga de redan har, om de inte laddar upp en ny.
+    if (!$logo) foreach (array_reverse(DB::$d['ads']) as $a) if (org_key($a['orgNumber'] ?? '') === org_key($v['orgNumber']) && !empty($a['logo'])) { $logo = $a['logo']; break; }
     try {
         $f = upload_file($_FILES['logo'] ?? null);
         if ($f && $hasLogo) $logo = save_image($f, true);
@@ -236,22 +240,18 @@ function order_ad(array $ctx): never
         'renewalOf' => $renewAd['id'] ?? null, 'recurringSentAt' => null, 'createdAt' => now_iso(), 'note' => '',
     ];
     $ad['startDate'] = null; // sätts den dag annonsen publiceras (när betalningen har kommit)
+    // Är företaget redan flergångsstödjare fortsätter det att vara det, så att stödmejlen fortsätter.
+    if (!$ad['recurring']) foreach (DB::$d['ads'] as $a) if (!empty($a['recurring']) && ($a['status'] ?? '') !== 'avböjd' && strlen(org_key($ad['orgNumber'])) >= 6 && org_key($a['orgNumber'] ?? '') === org_key($ad['orgNumber'])) { $ad['recurring'] = true; break; }
     DB::$d['ads'][] = $ad;
     if ($renewAd) DB::$d['ads'][$renewIdx]['renewedBy'] = $ad['id'];
+    // En ny beställning från samma företag räknas som att de har stöttat igen: stödmejlen
+    // för de tidigare beställningarna slutar, och den nya beställningen tar över.
+    foreach (DB::$d['ads'] as $i => $a) if ($a['id'] !== $ad['id'] && empty($a['renewedBy']) && org_key($a['orgNumber'] ?? '') === org_key($ad['orgNumber'])) DB::$d['ads'][$i]['renewedBy'] = $ad['id'];
     DB::save();
 
-    $o = org($ad['org']); $en = $lang === 'en'; $base = base_url();
-    $pkgName = $en && !empty($pkg['name_en']) ? $pkg['name_en'] : $pkg['name'];
-    $ref = pay_ref($ad['orderNo']);
-    $payText = $ad['payment'] === 'swish'
-        ? ($en ? "Pay by Swish to {$o['swish']} ({$o['name']}).\nAmount: {$ad['price']} SEK\nMessage: $ref" : "Betala med Swish till {$o['swish']} ({$o['name']}).\nBelopp: {$ad['price']} kr\nMeddelande: $ref")
-        : ($en ? "We will send an invoice to {$ad['company']}, reg. no. {$ad['orgNumber']}, by email to {$ad['invoiceEmail']}. Payment terms {$s['invoiceDueDays']} days. Please state $ref when paying." : "Vi skickar en faktura till {$ad['company']}, org.nr {$ad['orgNumber']}, via e-post till {$ad['invoiceEmail']}. Betalningsvillkor {$s['invoiceDueDays']} dagar. Ange $ref när ni betalar.");
-    $months = (int) ($s['recurringMonths'] ?? 6);
-    $recText = $ad['recurring'] ? ($en ? "\n\nYou are a recurring supporter. We will email you every $months months with a link where you choose the amount for your next contribution." : "\n\nNi är flergångsstödjare. Vi mejlar er var $months:e månad med en länk där ni själva väljer belopp för nästa stöd.") : '';
-    send_mail($ad['email'],
-        $en ? "Thank you for your order – $ref" : "Tack för er beställning – $ref",
-        $en ? "Hello {$ad['contactName']},\n\nThank you for supporting the rebuilding of {$o['name']}.\n\nOrder: $ref\nCompany: {$ad['company']}\nPackage: $pkgName\n\n$payText$recText\n\nThe ad will be published on $base as soon as payment is registered.\n\nKind regards\n{$o['name']}"
-            : "Hej {$ad['contactName']}!\n\nTack för att ni stödjer återuppbyggnaden av {$o['name']}.\n\nBeställning: $ref\nFöretag: {$ad['company']}\nPaket: $pkgName\n\n$payText$recText\n\nAnnonsen publiceras på $base så snart betalningen är registrerad.\n\nVarma hälsningar\n{$o['name']}");
+    // Orderbekräftelsen byggs från mallen under Admin → Utskick.
+    $m = reminder_mail($ad, null, 'orderConfirmation');
+    send_mail($ad['email'], $m['subject'], $m['text']);
     notify_admin($ad);
     notify_economy($ad);
     sess_start();
@@ -283,26 +283,9 @@ function notify_economy(array $ad): void
 {
     $to = trim((string) (DB::$d['settings']['economyEmail'] ?? ''));
     if (!is_email($to)) return;
-    $o = org($ad['org']); $ref = pay_ref($ad['orderNo']);
-    $row = fn(string $label, $value) => mb_str_pad($label . ':', 22) . (trim((string) $value) !== '' ? trim((string) $value) : '–') . "\n";
-    $invoice = $ad['payment'] === 'faktura';
-    send_mail($to, "Ny annonsbeställning: $ref {$ad['company']}",
-        "Hej!\n\nEn ny annonsbeställning har kommit in på webbplatsen.\n\n"
-        . "BESTÄLLNING\n"
-        . $row('Referensnummer', $ref)
-        . $row('Företagsnamn', $ad['company'])
-        . $row('Organisationsnummer', $ad['orgNumber'] ?? '')
-        . "\nKONTAKTUPPGIFTER\n"
-        . $row('Kontaktperson', $ad['contactName'] ?? '')
-        . $row('E-post', $ad['email'] ?? '')
-        . $row('Telefon', $ad['phone'] ?? '')
-        . "\nBETALNING\n"
-        . $row('Paket', $ad['packageName'] ?? '')
-        . $row('Belopp', kr((int) $ad['price'], 'sv') . ' (momsfritt)')
-        . $row('Stödjer', $o['name'])
-        . $row('Betalsätt', $invoice ? 'Faktura' : 'Swish')
-        . ($invoice ? $row('Fakturamejl', $ad['invoiceEmail'] ?? '') . $row('Fakturaadress', str_replace("\n", ', ', (string) ($ad['invoiceAddress'] ?? ''))) . $row('Kundens referens', $ad['invoiceRef'] ?? '') : '')
-        . "\n" . ($invoice ? "Skapa fakturan i bokföringssystemet och skriv $ref på fakturan, så att betalningen går att matcha." : "Betalningen kommer via Swish med meddelandet $ref.") . "\n");
+    // Texten ändras under Admin → Utskick ("Mejl till ekonomi").
+    $m = reminder_mail($ad, null, 'economy');
+    send_mail($to, $m['subject'], $m['text']);
 }
 
 // Mejl till admin när en givare vill synas på sidan Sponsorer.

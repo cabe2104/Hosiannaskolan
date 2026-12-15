@@ -13,6 +13,14 @@ const TIER_ORDER = ['bas', 'mellan', 'stor'];
 const TIER_OPTS = [['bas', 'Baspaket – bara företagsnamnet på sidan Sponsorer'], ['mellan', 'Mellanpaket – loggan på sidan Sponsorer'], ['stor', 'Stora paketet – loggan på sidan Sponsorer och i bildspelet på startsidan, med länkar']];
 const tierOf = (a) => (TIER_ORDER.includes(a.tier) ? a.tier : 'stor');
 const HEART = '<span class="heart-tag" title="Flergångsstödjare">♥</span>';
+// Samma företag = samma organisationsnummer. Hjärtat kommer vid andra betalda beställningen.
+const orgKey = (n) => { const d = String(n || '').replace(/\D/g, ''); return d.length === 12 ? d.slice(2) : d; };
+function companyAds(a) { const k = orgKey(a.orgNumber); return k.length >= 6 ? S.ads.filter((x) => orgKey(x.orgNumber) === k && x.status !== 'avböjd') : [a]; }
+function hasHeart(a) { const all = companyAds(a); return all.filter((x) => x.paid).length >= 2 && all.some((x) => x.recurring); }
+function orderOfCompany(a) {
+  const all = companyAds(a).slice().sort((x, y) => String(x.createdAt).localeCompare(String(y.createdAt)));
+  return all.length > 1 ? ` · beställning ${all.findIndex((x) => x.id === a.id) + 1} av ${all.length} från org.nr ${esc(a.orgNumber)}` : '';
+}
 // Engelska fält läggs i en hopfällbar ruta i formulären.
 const EN_OPEN = { type: 'html', html: '<details class="en-fields"><summary>English – engelsk översättning (valfritt, annars visas svenskan)</summary>' };
 const EN_CLOSE = { type: 'html', html: '</details>' };
@@ -207,7 +215,7 @@ function renderAds() {
         return `<tr>
         <td class="num ref">${ref(a.orderNo)}</td>
         <td>${a.logo ? `<img src="${esc(a.logo)}" class="thumb" alt="">` : ''}</td>
-        <td><strong>${esc(a.company)}</strong>${a.recurring ? ' ' + HEART : ''} <span class="tag tag-${a.org}">${a.org === 'nkc' ? 'NKC' : 'Hosianna'}</span><span class="sub">${esc(TIER_NAMES[tierOf(a)])}${a.recurring ? ' · flergångsstödjare' : ''}</span><span class="sub">${esc(a.contactName)} · ${esc(a.email)}</span></td>
+        <td><strong>${esc(a.company)}</strong>${hasHeart(a) ? ' ' + HEART : ''} <span class="tag tag-${a.org}">${a.org === 'nkc' ? 'NKC' : 'Hosianna'}</span><span class="sub">${esc(TIER_NAMES[tierOf(a)])}${a.recurring ? ' · vill vara flergångsstödjare' + (hasHeart(a) ? '' : ' (hjärta från andra betalda beställningen)') : ''}${orderOfCompany(a)}</span><span class="sub">${esc(a.contactName)} · ${esc(a.email)}</span></td>
         <td class="num">${a.startDate || '<span class="muted">Ej publicerad</span>'}<span class="sub">${esc(a.packageName)}</span>${stodStatus(a)}</td>
         <td class="num">${kr(a.price)}</td>
         <td>${a.payment === 'faktura' ? `Faktura${a.invoiceEmail ? `<span class="sub">${esc(a.invoiceEmail)}</span>` : ''}` : 'Swish'}<br><span class="pill ${a.paid ? 'paid' : 'unpaid'}">${a.paid ? 'Betald' : 'Ej betald'}</span></td>
@@ -220,7 +228,7 @@ function renderAds() {
           <button class="danger" data-act="del" data-id="${a.id}">Ta bort</button>
         </div></td></tr>`;
       }).join('')}</tbody></table>` : '<p class="empty">Inga annonser här.</p>'}</div>
-    <p class="help" style="margin-top:14px">Annonser har ingen giltighetstid. De publiceras när du klickar <em>Betald – publicera</em> efter att betalningen har kommit, och syns så länge status är <em>aktiv</em>. Vill du ta bort en annons från sidan sätter du status <em>Avslutad</em>. <em>Baspaketet</em> visar bara företagsnamnet och <em>Mellanpaketet</em> loggan på sidan Sponsorer. <em>Stora paketet</em> rullar dessutom på startsidan med länkar. På sidan Sponsorer står den senast betalda först. Flergångsstödjare (${HEART}) får ett stödmejl ${S.settings.recurringMonths || 6} månader efter publiceringen och sedan var ${S.settings.recurringMonths || 6}:e månad, tills de har stöttat igen. Andra företag får inga påminnelser.</p>`;
+    <p class="help" style="margin-top:14px">Annonser har ingen giltighetstid. De publiceras när du klickar <em>Betald – publicera</em> efter att betalningen har kommit, och syns så länge status är <em>aktiv</em>. Vill du ta bort en annons från sidan sätter du status <em>Avslutad</em>. <em>Baspaketet</em> visar bara företagsnamnet och <em>Mellanpaketet</em> loggan på sidan Sponsorer. <em>Stora paketet</em> rullar dessutom på startsidan med länkar. På sidan Sponsorer står den senast betalda först. Företag som vill vara flergångsstödjare får ett hjärta (${HEART}) först när de har betalat sin andra beställning. Samma företag känns igen på organisationsnumret och visas bara en gång på sidan Sponsorer. Flergångsstödjare får ett stödmejl ${S.settings.recurringMonths || 6} månader efter publiceringen och sedan var ${S.settings.recurringMonths || 6}:e månad, tills de har stöttat igen. Andra företag får inga påminnelser.</p>`;
   document.querySelectorAll('.filters button').forEach((b) => (b.onclick = () => { adFilter = b.dataset.f; search = ''; renderAds(); }));
   bindSearch(renderAds); bindHowto();
   $('#new-ad').onclick = () => adForm();
@@ -518,15 +526,22 @@ function packageForm(p) {
 
 // ---------- Utskick ----------
 const TPL_INFO = {
+  orderConfirmation: ['Orderbekräftelse till kunden', () => 'Skickas direkt när ett företag beställer en annons. <code>{betalningsinfo}</code> blir Swish- eller fakturauppgifterna och <code>{flergångsstödjare}</code> en mening om flergångsstöd (tom om de inte kryssat i det).'],
+  economy: ['Mejl till ekonomi', (st) => `Skickas till <strong>${esc(st.economyEmail || 'e-post till ekonomi (fyll i under Inställningar)')}</strong> vid varje annonsbeställning. Alltid på svenska. <code>{fakturauppgifter}</code> är tomt vid Swish.`],
   recurring: ['Stödmejl till flergångsstödjare', (st) => `Det enda automatiska mejlet. Det går till företag som kryssat i <em>flergångsstödjare</em> och har betalat: första gången ${esc(st.recurringMonths || 6)} månader efter att annonsen publicerades, och sedan var ${esc(st.recurringMonths || 6)}:e månad igen tills de har stöttat igen via länken. Länken <code>{stödlänk}</code> leder till en dold sida där de själva väljer belopp.`],
 };
-let tplKey = 'recurring';
-const TPL_FIELDS = [
+let tplKey = 'orderConfirmation';
+const TPL_FIELDS_BY = {
+  orderConfirmation: [['kontaktperson', 'Kontaktpersonens namn'], ['företag', 'Företagets namn'], ['organisation', 'Hosiannaskolan eller NKC'], ['ordernummer', 'Referensnummer, t.ex. branden 0012'], ['paket', 'Paketet de valt'], ['pris', 'Beställt belopp'], ['betalningsinfo', 'Swish- eller fakturauppgifter'], ['flergångsstödjare', 'Mening om flergångsstöd (tom om de inte kryssat i)'], ['organisationsnummer', 'Organisationsnummer'], ['webbplats', 'Webbplatsens adress']],
+  economy: [['ordernummer', 'Referensnummer'], ['företag', 'Företagets namn'], ['organisationsnummer', 'Organisationsnummer'], ['kontaktperson', 'Kontaktperson'], ['epost', 'Kontaktens e-post'], ['telefon', 'Telefon'], ['paket', 'Paket'], ['pris', 'Belopp'], ['organisation', 'Vem de stödjer'], ['betalsätt', 'Swish eller Faktura'], ['fakturauppgifter', 'Fakturamejl, adress och referens (tom vid Swish)'], ['betalningsinstruktion', 'Vad ekonomi ska göra med betalningen']],
+};
+const TPL_FIELDS_RECURRING = [
   ['kontaktperson', 'Kontaktpersonens namn'], ['företag', 'Företagets namn'], ['organisation', 'Hosiannaskolan eller NKC'],
   ['startdatum', 'När annonsen publicerades'], ['paket', 'Paketet de har, t.ex. Stora paketet'],
   ['pris', 'Vad de betalade senast'], ['prisalternativ', 'Lista med alla paket och frånpriser'],
   ['stödlänk', 'Flergångsstödjare: länk till dold sida där de väljer belopp'], ['ordernummer', 'Ordernummer'], ['webbplats', 'Webbplatsens adress'],
 ];
+TPL_FIELDS_BY.recurring = TPL_FIELDS_RECURRING;
 function renderMail() {
   const tpl = S.mailTemplates[tplKey];
   const smtpOk = S.settings.smtp ? !!(S.settings.smtp.host && S.settings.smtp.from) : null;
@@ -535,15 +550,17 @@ function renderMail() {
     : smtpOk === false
       ? `<div class="notice"><strong>Mejl skickas inte ännu.</strong> E-postserver (SMTP) är inte inställd. ${isOwner() ? 'Fyll i den under <a href="#settings">Inställningar</a>.' : 'Be huvudadministratören fylla i den under Inställningar.'} Fram till dess sparas mejlen bara i listan nedan.</div>`
       : '';
-  const ads = S.ads.filter((a) => a.recurring);
+  const ads = tplKey === 'recurring' ? S.ads.filter((a) => a.recurring) : S.ads;
+  const TPL_FIELDS = TPL_FIELDS_BY[tplKey];
   $('#view').innerHTML = `<div class="toolbar"><h1>Utskick</h1></div>
     ${status}
+    <div class="filters tpl-tabs">${Object.keys(TPL_INFO).map((k) => `<button data-tpl="${k}" class="${k === tplKey ? 'on' : ''}">${esc(TPL_INFO[k][0])}</button>`).join('')}</div>
     <div class="panel"><h2>${esc(TPL_INFO[tplKey][0])}</h2>
-      <p class="help">${TPL_INFO[tplKey][1](S.settings)} Tiden ändras under Inställningar. Ord inom klammerparentes, som <code>{företag}</code>, byts mot uppgifterna för varje annons.</p>
+      <p class="help">${TPL_INFO[tplKey][1](S.settings)}${tplKey === 'recurring' ? ' Tiden ändras under Inställningar.' : ''} Ord inom klammerparentes, som <code>{företag}</code>, byts mot uppgifterna för varje beställning.</p>
       <form id="tpl-form">
         <label class="field">Ämnesrad<input name="subject" value="${esc(tpl.subject)}" required></label>
         <label class="field">Text<textarea name="body" rows="16" required>${esc(tpl.body)}</textarea></label>
-        <details class="en-fields"><summary>Engelska (skickas till dem som beställde på engelska)</summary>
+        <details class="en-fields"${tplKey === 'economy' ? ' hidden' : ''}><summary>Engelska (skickas till dem som beställde på engelska)</summary>
           <label class="field">Subject<input name="subject_en" value="${esc(tpl.subject_en)}"></label>
           <label class="field">Text<textarea name="body_en" rows="16">${esc(tpl.body_en)}</textarea></label>
         </details>
@@ -558,14 +575,14 @@ function renderMail() {
       </form>
       <h3>Förhandsgranska</h3>
       <div class="tpl-preview-bar">
-        <label class="field">Annons<select id="tpl-ad"><option value="">Exempelföretaget AB (påhittat exempel)</option>${ads.map((a) => `<option value="${a.id}">${esc(a.company)} – publicerad ${esc(a.startDate || 'ej än')}</option>`).join('')}</select></label>
-        <label class="field">Språk<select id="tpl-lang"><option value="sv">Svenska</option><option value="en">Engelska</option></select></label>
+        <label class="field">Annons<select id="tpl-ad"><option value="">Exempelföretaget AB (påhittat exempel)</option>${ads.map((a) => `<option value="${a.id}">${esc(ref(a.orderNo))} ${esc(a.company)} – ${a.startDate ? 'publicerad ' + esc(a.startDate) : 'ej publicerad'}</option>`).join('')}</select></label>
+        <label class="field"${tplKey === 'economy' ? ' hidden' : ''}>Språk<select id="tpl-lang"><option value="sv">Svenska</option><option value="en">Engelska</option></select></label>
         <button class="btn btn-ghost btn-sm" type="button" id="tpl-test">Skicka test till mig</button>
       </div>
       <div class="mail-preview"><div class="mail-subject" id="pv-subject"></div><pre class="mail-text" id="pv-text"></pre></div>
     </div>
     <h2>Skickade mejl</h2>
-    <p class="help">Alla mejl webbplatsen skickat: orderbekräftelser, aviseringar om nya beställningar och stödmejl till flergångsstödjare.</p>
+    <p class="help">Alla mejl webbplatsen skickat: orderbekräftelser, mejl till ekonomi, aviseringar om nya beställningar och stödmejl till flergångsstödjare.</p>
     <div class="table-wrap">${S.mailLog.length ? `<table><thead><tr><th>Tid</th><th>Till</th><th>Ämne</th><th>Status</th></tr></thead><tbody>
     ${S.mailLog.map((m) => `<tr><td class="num">${new Date(m.at).toLocaleString('sv-SE')}</td><td>${esc(m.to)}</td>
       <td><details><summary>${esc(m.subject)}</summary><div class="mail-text">${esc(m.text)}</div>${m.attachments ? `<span class="sub">Bilaga: ${m.attachments.map(esc).join(", ")}</span>` : ""}</details></td>
@@ -574,6 +591,7 @@ function renderMail() {
   bindTemplate();
 }
 function bindTemplate() {
+  document.querySelectorAll('.tpl-tabs [data-tpl]').forEach((b) => (b.onclick = () => { tplKey = b.dataset.tpl; renderMail(); }));
   const form = $('#tpl-form');
   let lastField = form.elements.body;
   form.querySelectorAll('input, textarea').forEach((el) => el.addEventListener('focus', () => (lastField = el)));
