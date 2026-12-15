@@ -108,6 +108,56 @@ function render() {
   ({ ads: renderAds, posts: renderPosts, hero: renderHero, gallery: renderGallery, sections: renderSections, packages: renderPackages, mail: renderMail, gifts: renderGifts, orgs: renderOrgs, users: renderUsers, settings: renderSettings, help: renderHelp }[tab] || renderAds)();
 }
 
+// ---------- Instruktioner överst på flikarna Annonser och Givare ----------
+// Rutan går att fälla ihop. Valet sparas i webbläsaren.
+const HOWTO = {
+  ads: [
+    ['Publicera en annons när betalningen har kommit', `<ol>
+      <li>Titta i banken eller Swish efter meddelandet, till exempel <strong>branden 0012</strong>.</li>
+      <li>Skriv <strong>0012</strong> i sökrutan nedan.</li>
+      <li>Kontrollera att beloppet stämmer.</li>
+      <li>Klicka <em>Betald – publicera</em>. Annonsen syns direkt på webbplatsen.</li></ol>`],
+    ['Skicka faktura', `<ol>
+      <li>Hitta beställningen. Det står <em>Faktura</em> och <em>Inte skickad</em> under Betalning.</li>
+      <li>Klicka <em>Visa faktura</em> och kontrollera företag, adress och belopp. Fel? Ändra under <em>Redigera</em>.</li>
+      <li>Klicka <em>Skicka faktura</em> och bekräfta. Fakturan mejlas till företagets fakturamejl.</li>
+      <li>När pengarna har kommit klickar du <em>Betald – publicera</em>.</li></ol>`],
+    ['Ändra logga, text eller länkar', `<ol>
+      <li>Klicka <em>Redigera</em> på annonsen.</li>
+      <li>Ändra det som ska ändras. Ny logga laddar du upp under <em>Logotyp</em>.</li>
+      <li>Klicka <em>Spara</em>.</li></ol>`],
+    ['Ta ner en annons', `<ol>
+      <li>Klicka <em>Redigera</em>.</li>
+      <li>Välj status <em>Avslutad</em> och klicka <em>Spara</em>. Annonsen finns kvar under <em>Avslutade</em> men syns inte på webbplatsen.</li></ol>
+      <p>Vill ni inte ta emot en beställning väljer du <em>Avböjd</em>. <em>Ta bort</em> raderar annonsen helt.</p>`],
+    ['Lägga till ett företag som betalat på annat sätt', `<ol>
+      <li>Klicka <em>+ Lägg till annons manuellt</em>.</li>
+      <li>Fyll i företag, paket och belopp. Ladda upp loggan för mellan- och stora paketet.</li>
+      <li>Låt status vara <em>Aktiv</em> och <em>Betald</em> vara ikryssad. Klicka <em>Spara</em>.</li></ol>`],
+    ['Flergångsstödjare (♥)', `<p>Sex månader efter publiceringen får de automatiskt ett mejl där de själva väljer belopp för nästa stöd. Sedan kommer ett nytt mejl var sjätte månad, tills de har stöttat igen. Datumet för nästa mejl står under <em>Start</em>. Vill du skicka mejlet tidigare klickar du <em>Skicka stödmejl nu</em>.</p>`],
+  ],
+  gifts: [
+    ['Visa en givare på sidan Sponsorer', `<ol>
+      <li>Givaren har fått ett eget nummer, till exempel <strong>branden 0013</strong>. Du får ett mejl när någon vill synas.</li>
+      <li>Titta i banken eller Swish efter <strong>branden 0013</strong>.</li>
+      <li>Skriv <strong>0013</strong> i sökrutan nedan.</li>
+      <li>Klicka <em>Gåvan har kommit – visa</em>. Namnet syns direkt på sidan Sponsorer. Beloppet visas inte.</li></ol>`],
+    ['Om gåvan aldrig kommer', `<p>Klicka <em>Ta bort</em>. Givaren syns aldrig på webbplatsen förrän du har klickat <em>Gåvan har kommit – visa</em>.</p>`],
+    ['Ändra eller dölja ett namn', `<p>Klicka <em>Ändra namn</em> om givaren vill stå på ett annat sätt, till exempel <em>Familjen Andersson</em>. Vill någon inte längre synas klickar du <em>Dölj</em>.</p>`],
+    ['Lägga till någon som gett på annat sätt', `<p>Klicka <em>+ Lägg till givare</em>, fyll i namnet och klicka <em>Lägg till</em>. Namnet syns direkt.</p>`],
+    ['Gåvor med bara "branden"', `<p>De kommer från personer som inte vill synas. Du behöver inte göra något med dem här.</p>`],
+  ],
+};
+function howto(key) {
+  const open = localStorage.getItem('howto-' + key) !== 'closed';
+  return `<details class="howto" data-howto="${key}"${open ? ' open' : ''}><summary>Så gör du</summary>
+    <div class="howto-grid">${HOWTO[key].map(([t, h]) => `<div class="howto-item"><h3>${esc(t)}</h3>${h}</div>`).join('')}</div></details>`;
+}
+function bindHowto() {
+  const d = document.querySelector('details.howto');
+  if (d) d.addEventListener('toggle', () => localStorage.setItem('howto-' + d.dataset.howto, d.open ? 'open' : 'closed'));
+}
+
 // ---------- Annonser ----------
 // Nästa stödmejl till en flergångsstödjare: x månader efter startdatum, sedan efter förra mejlet.
 function addMonths(iso, m) { const d = new Date(iso + 'T12:00:00'); const day = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + m); d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); return d.toISOString().slice(0, 10); }
@@ -127,6 +177,7 @@ function renderAds() {
   const total = S.ads.filter((a) => a.paid).reduce((s, a) => s + a.price, 0);
   $('#view').innerHTML = `
     <div class="toolbar"><h1>Annonser</h1><button class="btn btn-sm" id="new-ad">+ Lägg till annons manuellt</button></div>
+    ${howto('ads')}
     ${isOwner() ? `<p class="help">Nya beställningar mejlas till <strong>${esc(S.settings.notifyEmail || 'huvudadministratören')}</strong>. Ändra under <a href="#settings">Inställningar</a>.</p>` : ''}
     <div class="stat-row">
       <div class="stat"><span>Aktiva annonser</span><strong>${active.length}</strong></div>
@@ -159,7 +210,7 @@ function renderAds() {
       }).join('')}</tbody></table>` : '<p class="empty">Inga annonser här.</p>'}</div>
     <p class="help" style="margin-top:14px">Annonser har ingen giltighetstid. De publiceras när du klickar <em>Betald – publicera</em> efter att betalningen har kommit, och syns så länge status är <em>aktiv</em>. Vill du ta bort en annons från sidan sätter du status <em>Avslutad</em>. <em>Baspaketet</em> visar bara företagsnamnet och <em>Mellanpaketet</em> loggan på sidan Sponsorer. <em>Stora paketet</em> rullar dessutom på startsidan med länkar. På sidan Sponsorer står den senast betalda först. Flergångsstödjare (${HEART}) får ett stödmejl ${S.settings.recurringMonths || 6} månader efter publiceringen och sedan var ${S.settings.recurringMonths || 6}:e månad, tills de har stöttat igen. Andra företag får inga påminnelser.</p>`;
   document.querySelectorAll('.filters button').forEach((b) => (b.onclick = () => { adFilter = b.dataset.f; search = ''; renderAds(); }));
-  bindSearch(renderAds);
+  bindSearch(renderAds); bindHowto();
   $('#new-ad').onclick = () => adForm();
   document.querySelectorAll('[data-act]').forEach((b) => (b.onclick = async () => {
     const a = S.ads.find((x) => x.id === b.dataset.id);
@@ -582,6 +633,7 @@ function renderGifts() {
   const list = (S.gifts || []).filter((g) => matches(g, ['name'])).sort((a, b) => (a.status === 'väntar' ? -1 : 0) - (b.status === 'väntar' ? -1 : 0) || String(b.paidAt || b.createdAt).localeCompare(String(a.paidAt || a.createdAt)));
   const waiting = list.filter((g) => g.status === 'väntar').length;
   $('#view').innerHTML = `<div class="toolbar"><h1>Givare</h1><button class="btn btn-sm" id="new-gift">+ Lägg till givare</button></div>
+    ${howto('gifts')}
     <p class="help">Privatpersoner som kryssar i <em>Visa mitt namn på sidan Sponsorer</em> när de ger en gåva hamnar här. Varje givare har en egen referens, till exempel <em>branden 0012</em>, som står som meddelande på Swish eller bankgiro. Sök på numret, kontrollera att gåvan har kommit in och klicka <em>Gåvan har kommit – visa</em>. Den senaste visas först. Gåvor utan kryss sparas inte.</p>
     ${waiting ? `<p class="notice">${waiting} givare väntar på att du kontrollerar gåvan.</p>` : ''}
     ${searchBox('Sök på referens (t.ex. 0012), namn eller belopp')}
@@ -597,7 +649,7 @@ function renderGifts() {
         <button data-g="edit" data-id="${g.id}">Ändra namn</button>
         <button class="danger" data-g="del" data-id="${g.id}">Ta bort</button>
       </div></td></tr>`).join('')}</tbody></table>` : '<p class="empty">Inga givare ännu.</p>'}</div>`;
-  bindSearch(renderGifts);
+  bindSearch(renderGifts); bindHowto();
   $('#new-gift').onclick = () => openForm({
     title: 'Lägg till givare', json: true, submitLabel: 'Lägg till',
     fields: [{ name: 'name', label: 'Namn som visas', required: true }, { name: 'org', label: 'Gåva till', type: 'select', value: 'hosianna', options: ORG_OPTS }, { name: 'amount', label: 'Belopp (kr, visas inte på sidan)', type: 'number', value: '' }],
