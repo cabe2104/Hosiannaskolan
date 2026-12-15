@@ -105,7 +105,7 @@ function render() {
   const g = (S.gifts || []).filter((x) => x.status === 'väntar').length;
   const gb = $('#badge-gifts'); if (gb) { gb.hidden = !g; gb.textContent = g; }
   if (tab !== lastTab) { search = ''; lastTab = tab; }
-  ({ ads: renderAds, posts: renderPosts, hero: renderHero, gallery: renderGallery, sections: renderSections, packages: renderPackages, mail: renderMail, gifts: renderGifts, orgs: renderOrgs, users: renderUsers, settings: renderSettings }[tab] || renderAds)();
+  ({ ads: renderAds, posts: renderPosts, hero: renderHero, gallery: renderGallery, sections: renderSections, packages: renderPackages, mail: renderMail, gifts: renderGifts, orgs: renderOrgs, users: renderUsers, settings: renderSettings, help: renderHelp }[tab] || renderAds)();
 }
 
 // ---------- Annonser ----------
@@ -738,3 +738,74 @@ function bindAdmins() {
 
 
 load();
+
+// ---------- Hjälp ----------
+// Kort handledning för administratörer. Håll texterna korta och uppdatera dem när något ändras.
+const HELP = [
+  ['Det här gör du oftast', `
+    <ol>
+      <li>Du får ett mejl när ett företag beställer ett paket eller när en givare vill synas på sidan Sponsorer. Siffrorna på flikarna <a href="#ads">Annonser</a> och <a href="#gifts">Givare</a> visar hur många som väntar.</li>
+      <li>Titta i banken eller i Swish efter meddelandet, till exempel <strong>branden 0012</strong>.</li>
+      <li>Sök på <strong>0012</strong> i sökrutan under Annonser eller Givare.</li>
+      <li>Har pengarna kommit? Klicka <em>Betald – publicera</em> (företag) eller <em>Gåvan har kommit – visa</em> (givare). Då syns de direkt på webbplatsen.</li>
+    </ol>`],
+  ['Referensnummer – så hittar du rätt betalning', `
+    <p>Företag som köper ett paket och givare som vill synas får ett eget nummer, till exempel <strong>branden 0012</strong>. Samma nummer står i beställningen, i Swish-meddelandet, på bankgiro/överföring och på fakturan.</p>
+    <p>Vanliga gåvor från personer som inte vill synas har bara meddelandet <strong>branden</strong>. De behöver du inte göra något med.</p>
+    <p>Saknas numret i betalningen? Sök på namn, företag eller belopp i stället.</p>`],
+  ['Annonser och sponsorer (företag)', `
+    <ul>
+      <li><strong>Ny</strong> – beställd men inte betald. Syns inte på webbplatsen.</li>
+      <li><strong>Betald – publicera</strong> – annonsen syns direkt. Den dagen blir startdag.</li>
+      <li><strong>Avslutad</strong> – annonsen syns inte längre. Välj det under <em>Redigera</em> om ni vill ta ner en annons. Annonser har ingen slutdag.</li>
+      <li><strong>Avböjd</strong> – för beställningar ni inte vill ta emot.</li>
+      <li><em>Lägg till annons manuellt</em> – för företag som har betalat på annat sätt.</li>
+    </ul>
+    <p><strong>Baspaket</strong> visar företagsnamnet på sidan Sponsorer. <strong>Mellanpaket</strong> visar loggan där. <strong>Stora paketet</strong> visar loggan även i bildspelet på startsidan, med länkar. Den som betalat senast står först.</p>`],
+  ['Faktura', `
+    <ol>
+      <li>Kontrollera beställningen (företag, belopp, fakturamejl). Ändra under <em>Redigera</em> om något är fel.</li>
+      <li>Klicka <em>Visa faktura</em> för att se PDF:en.</li>
+      <li>Klicka <em>Skicka faktura</em>. Den mejlas till företagets fakturamejl. I listan står det sedan <em>Skickad</em> och datum.</li>
+      <li>När pengarna har kommit, med meddelandet <strong>branden 0012</strong>: klicka <em>Betald – publicera</em>.</li>
+    </ol>
+    <p>Fakturan har ingen moms. Organisationsnummer och bankgiro hämtas från <a href="#orgs">Organisationer</a>.</p>`],
+  ['Givare (privatpersoner)', `
+    <ul>
+      <li><strong>Väntar</strong> – givaren har valt att synas men gåvan är inte kontrollerad.</li>
+      <li><strong>Gåvan har kommit – visa</strong> – namnet syns på sidan Sponsorer. Beloppet visas aldrig.</li>
+      <li><strong>Dölj</strong> eller <strong>Ta bort</strong> – om någon ångrar sig eller om gåvan aldrig kom.</li>
+      <li><em>Lägg till givare</em> – för någon som gett på annat sätt och vill synas.</li>
+    </ul>`],
+  ['Flergångsstödjare och stödmejl', `
+    <p>Företag som kryssar i <em>flergångsstödjare</em> får ett hjärta vid loggan. Sex månader efter att annonsen publicerades får de ett mejl med en länk där de själva väljer belopp för nästa stöd. Sedan kommer ett nytt mejl var sjätte månad, tills de har stöttat igen.</p>
+    <p>I annonslistan står när nästa stödmejl går. Texten i mejlet ändrar du under <a href="#mail">Utskick</a>. Där ser du också alla mejl som har skickats.</p>`],
+  ['Dagbok, bildspel, galleri och texter', `
+    <ul>
+      <li><a href="#posts">Dagbok</a> – inlägg på startsidan. Bocka ur <em>Publicerad</em> för att spara ett utkast.</li>
+      <li><a href="#hero">Bildspel</a> – bilderna överst på startsidan. Liggande bilder blir bäst.</li>
+      <li><a href="#gallery">Galleri</a> – före- och efterbilder som man drar mellan.</li>
+      <li><a href="#sections">Texter</a> – texterna på sidorna. Tom rad = nytt stycke, <code>**fet**</code> = fetstil.</li>
+    </ul>
+    <p>Allt kan skrivas på engelska också. Öppna rutan <em>Engelska</em> i formuläret. Lämnar du den tom visas den svenska texten.</p>`],
+  ['Paket, organisationer och inställningar', `
+    <ul>
+      <li><a href="#packages">Paket &amp; priser</a> – namn, frånpris och beskrivning för paketen.</li>
+      <li><a href="#orgs">Organisationer</a> – Swish, bankgiro, organisationsnummer, kontaktuppgifter och bankuppgifter för utlandet.</li>
+      <li><a href="#settings">Inställningar</a> – vem som får mejl om nya beställningar, betalningsvillkor, e-postserver (SMTP) med mera.</li>
+      <li><a href="#users">Användare</a> – lägg till eller ta bort administratörer och godkänn ansökningar.</li>
+    </ul>
+    <p>Organisationer, Inställningar och Användare kan bara huvudadministratören ändra.</p>`],
+  ['Bra att veta', `
+    <ul>
+      <li>Ändringar syns direkt på webbplatsen. Öppna sidan i ett nytt fönster för att kontrollera.</li>
+      <li>Mejl skickas bara när e-postservern (SMTP) är inställd under Inställningar.</li>
+      <li>Byt ditt eget lösenord under <a href="#users">Användare</a>.</li>
+      <li>Något som inte fungerar? Skriv ner vad du gjorde och vad som hände, och skicka det till den som sköter webbplatsen.</li>
+    </ul>`],
+];
+function renderHelp() {
+  $('#view').innerHTML = `<div class="toolbar"><h1>Hjälp – så administrerar du webbplatsen</h1></div>
+    <p class="help">Korta instruktioner. Klicka på en rubrik för att läsa mer.</p>
+    <div class="help-list">${HELP.map(([title, html], i) => `<details class="help-item"${i === 0 ? ' open' : ''}><summary>${esc(title)}</summary><div class="help-body">${html}</div></details>`).join('')}</div>`;
+}
