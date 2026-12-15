@@ -124,7 +124,7 @@ function renderAds() {
         <td class="num">${a.orderNo}</td>
         <td>${a.logo ? `<img src="${esc(a.logo)}" class="thumb" alt="">` : ''}</td>
         <td><strong>${esc(a.company)}</strong>${a.recurring ? ' ' + HEART : ''} <span class="tag tag-${a.org}">${a.org === 'nkc' ? 'NKC' : 'Hosianna'}</span><span class="sub">${esc(TIER_NAMES[tierOf(a)])}${a.recurring ? ' · flergångsstödjare' : ''}</span><span class="sub">${esc(a.contactName)} · ${esc(a.email)}</span></td>
-        <td class="num">${a.startDate}<span class="sub">${esc(a.packageName)}${a.recurringSentAt ? ' · stödmejl skickat ' + a.recurringSentAt.slice(0, 10) : ''}${next ? ' · nästa stödmejl ' + next : ''}${a.renewedBy ? ' · har stöttat igen' : ''}</span></td>
+        <td class="num">${a.startDate || '<span class="muted">Ej publicerad</span>'}<span class="sub">${esc(a.packageName)}${a.recurringSentAt ? ' · stödmejl skickat ' + a.recurringSentAt.slice(0, 10) : ''}${next ? ' · nästa stödmejl ' + next : ''}${a.renewedBy ? ' · har stöttat igen' : ''}</span></td>
         <td class="num">${kr(a.price)}</td>
         <td>${a.payment === 'faktura' ? `Faktura${a.invoiceEmail ? `<span class="sub">${esc(a.invoiceEmail)}</span>` : ''}` : 'Swish'}<br><span class="pill ${a.paid ? 'paid' : 'unpaid'}">${a.paid ? 'Betald' : 'Ej betald'}</span></td>
         <td><span class="pill ${a.status === 'avslutad' ? 'utgången' : esc(a.status)}">${esc(STATUS_NAMES[a.status] || a.status)}</span></td>
@@ -136,7 +136,7 @@ function renderAds() {
           <button class="danger" data-act="del" data-id="${a.id}">Ta bort</button>
         </div></td></tr>`;
       }).join('')}</tbody></table>` : '<p class="empty">Inga annonser här.</p>'}</div>
-    <p class="help" style="margin-top:14px">Annonser har ingen giltighetstid. De syns från startdatum så länge status är <em>aktiv</em>. Vill du ta bort en annons från sidan sätter du status <em>Avslutad</em>. <em>Baspaketet</em> visar bara företagsnamnet och <em>Mellanpaketet</em> loggan på sidan Sponsorer. <em>Stora paketet</em> rullar dessutom på startsidan med länkar. På sidan Sponsorer står den senast betalda först. Flergångsstödjare (${HEART}) får ett stödmejl ${S.settings.recurringMonths || 6} månader efter startdatum och sedan var ${S.settings.recurringMonths || 6}:e månad, tills de har stöttat igen. Andra företag får inga påminnelser.</p>`;
+    <p class="help" style="margin-top:14px">Annonser har ingen giltighetstid. De publiceras när du klickar <em>Betald – publicera</em> efter att betalningen har kommit, och syns så länge status är <em>aktiv</em>. Vill du ta bort en annons från sidan sätter du status <em>Avslutad</em>. <em>Baspaketet</em> visar bara företagsnamnet och <em>Mellanpaketet</em> loggan på sidan Sponsorer. <em>Stora paketet</em> rullar dessutom på startsidan med länkar. På sidan Sponsorer står den senast betalda först. Flergångsstödjare (${HEART}) får ett stödmejl ${S.settings.recurringMonths || 6} månader efter publiceringen och sedan var ${S.settings.recurringMonths || 6}:e månad, tills de har stöttat igen. Andra företag får inga påminnelser.</p>`;
   document.querySelectorAll('.filters button').forEach((b) => (b.onclick = () => { adFilter = b.dataset.f; renderAds(); }));
   $('#new-ad').onclick = () => adForm();
   document.querySelectorAll('[data-act]').forEach((b) => (b.onclick = async () => {
@@ -172,7 +172,7 @@ function adForm(a) {
       { type: 'html', html: '</div>' },
       { type: 'file', name: 'logo', label: 'Logotyp', current: a.logo, removeName: 'removeLogo' },
       { type: 'html', html: '<div class="grid-2">' },
-      { name: 'startDate', label: 'Startdatum *', type: 'date', value: a.startDate, required: true },
+      { name: 'startDate', label: 'Publicerad', type: 'date', value: a.startDate || '', help: 'Sätts automatiskt när du publicerar. Stödmejlet räknas från detta datum.' },
       { name: 'price', label: 'Belopp (kr)', type: 'number', min: 0, value: a.price ?? '' },
       { type: 'html', html: '</div>' },
       { name: 'packageName', label: 'Paket/benämning', value: a.packageName || '' },
@@ -433,12 +433,12 @@ function packageForm(p) {
 
 // ---------- Utskick ----------
 const TPL_INFO = {
-  recurring: ['Stödmejl till flergångsstödjare', (st) => `Det enda automatiska mejlet. Det går till företag som kryssat i <em>flergångsstödjare</em> och har betalat: första gången ${esc(st.recurringMonths || 6)} månader efter annonsens startdatum, och sedan var ${esc(st.recurringMonths || 6)}:e månad igen tills de har stöttat igen via länken. Länken <code>{stödlänk}</code> leder till en dold sida där de själva väljer belopp.`],
+  recurring: ['Stödmejl till flergångsstödjare', (st) => `Det enda automatiska mejlet. Det går till företag som kryssat i <em>flergångsstödjare</em> och har betalat: första gången ${esc(st.recurringMonths || 6)} månader efter att annonsen publicerades, och sedan var ${esc(st.recurringMonths || 6)}:e månad igen tills de har stöttat igen via länken. Länken <code>{stödlänk}</code> leder till en dold sida där de själva väljer belopp.`],
 };
 let tplKey = 'recurring';
 const TPL_FIELDS = [
   ['kontaktperson', 'Kontaktpersonens namn'], ['företag', 'Företagets namn'], ['organisation', 'Hosiannaskolan eller NKC'],
-  ['startdatum', 'När annonsen började visas'], ['paket', 'Paketet de har, t.ex. Stora paketet'],
+  ['startdatum', 'När annonsen publicerades'], ['paket', 'Paketet de har, t.ex. Stora paketet'],
   ['pris', 'Vad de betalade senast'], ['prisalternativ', 'Lista med alla paket och frånpriser'],
   ['stödlänk', 'Flergångsstödjare: länk till dold sida där de väljer belopp'], ['ordernummer', 'Ordernummer'], ['webbplats', 'Webbplatsens adress'],
 ];
@@ -473,7 +473,7 @@ function renderMail() {
       </form>
       <h3>Förhandsgranska</h3>
       <div class="tpl-preview-bar">
-        <label class="field">Annons<select id="tpl-ad"><option value="">Exempelföretaget AB (påhittat exempel)</option>${ads.map((a) => `<option value="${a.id}">${esc(a.company)} – start ${esc(a.startDate || '?')}</option>`).join('')}</select></label>
+        <label class="field">Annons<select id="tpl-ad"><option value="">Exempelföretaget AB (påhittat exempel)</option>${ads.map((a) => `<option value="${a.id}">${esc(a.company)} – publicerad ${esc(a.startDate || 'ej än')}</option>`).join('')}</select></label>
         <label class="field">Språk<select id="tpl-lang"><option value="sv">Svenska</option><option value="en">Engelska</option></select></label>
         <button class="btn btn-ghost btn-sm" type="button" id="tpl-test">Skicka test till mig</button>
       </div>

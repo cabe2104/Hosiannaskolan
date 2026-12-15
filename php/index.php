@@ -197,7 +197,7 @@ function order_ad(array $ctx): never
         'website' => $big ? str($b['website'] ?? '', 200) : '', 'facebook' => $big ? str($b['facebook'] ?? '', 200) : '', 'instagram' => $big ? str($b['instagram'] ?? '', 200) : '',
         'adText' => $big ? str($b['adText'] ?? '', 90) : '', 'payment' => ($b['payment'] ?? '') === 'faktura' ? 'faktura' : 'swish',
         'orgNumber' => str($b['orgNumber'] ?? '', 20), 'invoiceAddress' => str($b['invoiceAddress'] ?? '', 300), 'invoiceRef' => str($b['invoiceRef'] ?? '', 80), 'invoiceEmail' => str($b['invoiceEmail'] ?? '', 160),
-        'packageId' => (string) ($b['packageId'] ?? ''), 'startDate' => is_date($b['startDate'] ?? null) ? $b['startDate'] : today(),
+        'packageId' => (string) ($b['packageId'] ?? ''),
         'recurring' => truthy($b['recurring'] ?? false), 'amount' => $rawAmount,
     ];
     $min = $pkg ? (int) $pkg['price'] : 0;
@@ -222,7 +222,6 @@ function order_ad(array $ctx): never
         html(view_annonser($ctx, $renewAd, t($lang, 'err_logo'), $v, $mode), 400);
     }
 
-    $startDate = $renewAd || $v['startDate'] < today() ? today() : $v['startDate'];
 
     unset($v['amount']);
     $ad = ['id' => id(), 'orderNo' => next_order_no()] + $v + [
@@ -230,7 +229,7 @@ function order_ad(array $ctx): never
         'endDate' => null, 'status' => 'ny', 'paid' => false, 'renewToken' => bin2hex(random_bytes(16)),
         'renewalOf' => $renewAd['id'] ?? null, 'recurringSentAt' => null, 'createdAt' => now_iso(), 'note' => '',
     ];
-    $ad['startDate'] = $startDate;
+    $ad['startDate'] = null; // sätts den dag annonsen publiceras (när betalningen har kommit)
     DB::$d['ads'][] = $ad;
     if ($renewAd) DB::$d['ads'][$renewIdx]['renewedBy'] = $ad['id'];
     DB::save();
@@ -244,8 +243,8 @@ function order_ad(array $ctx): never
     $recText = $ad['recurring'] ? ($en ? "\n\nYou are a recurring supporter. We will email you every $months months with a link where you choose the amount for your next contribution." : "\n\nNi är flergångsstödjare. Vi mejlar er var $months:e månad med en länk där ni själva väljer belopp för nästa stöd.") : '';
     send_mail($ad['email'],
         $en ? "Thank you for your order – #{$ad['orderNo']}" : "Tack för er beställning – #{$ad['orderNo']}",
-        $en ? "Hello {$ad['contactName']},\n\nThank you for supporting the rebuilding of {$o['name']}.\n\nOrder: #{$ad['orderNo']}\nCompany: {$ad['company']}\nPackage: $pkgName\nStart: {$ad['startDate']}\n\n$payText$recText\n\nThe ad will be published on $base as soon as payment is registered.\n\nKind regards\n{$o['name']}"
-            : "Hej {$ad['contactName']}!\n\nTack för att ni stödjer återuppbyggnaden av {$o['name']}.\n\nBeställning: #{$ad['orderNo']}\nFöretag: {$ad['company']}\nPaket: $pkgName\nStart: {$ad['startDate']}\n\n$payText$recText\n\nAnnonsen publiceras på $base så snart betalningen är registrerad.\n\nVarma hälsningar\n{$o['name']}");
+        $en ? "Hello {$ad['contactName']},\n\nThank you for supporting the rebuilding of {$o['name']}.\n\nOrder: #{$ad['orderNo']}\nCompany: {$ad['company']}\nPackage: $pkgName\n\n$payText$recText\n\nThe ad will be published on $base as soon as payment is registered.\n\nKind regards\n{$o['name']}"
+            : "Hej {$ad['contactName']}!\n\nTack för att ni stödjer återuppbyggnaden av {$o['name']}.\n\nBeställning: #{$ad['orderNo']}\nFöretag: {$ad['company']}\nPaket: $pkgName\n\n$payText$recText\n\nAnnonsen publiceras på $base så snart betalningen är registrerad.\n\nVarma hälsningar\n{$o['name']}");
     notify_admin($ad);
     sess_start();
     $_SESSION['lastOrder'] = $ad['id'];

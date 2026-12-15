@@ -257,7 +257,9 @@ function api_routes(string $method, string $p): never
     if ($is('PUT /ads/(\w+)')) {
         $i = idx_or_404('ads', $m[1]); $copy = $d['ads'][$i];
         if ($err = apply_ad($copy, $b)) json_out(['error' => $err], 400);
-        if ($copy['startDate'] !== $d['ads'][$i]['startDate']) $copy['recurringSentAt'] = null;
+        // Publiceringsdagen blir startdag (räknas för stödmejlet), om inget annat datum anges.
+        if ($copy['status'] === 'aktiv' && $d['ads'][$i]['status'] !== 'aktiv' && !is_date($b['startDate'] ?? null)) $copy['startDate'] = today();
+        if (($copy['startDate'] ?? null) !== ($d['ads'][$i]['startDate'] ?? null)) $copy['recurringSentAt'] = null;
         if ($f = file_field('logo')) { remove_image($copy['logo'] ?? null); $copy['logo'] = save_image($f, true); }
         if (($b['removeLogo'] ?? '') === '1') { remove_image($copy['logo'] ?? null); $copy['logo'] = null; }
         // När ett nytt stöd från en flergångsstödjare publiceras ersätter det det förra.

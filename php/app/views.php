@@ -441,7 +441,6 @@ function view_annonser(array $ctx, ?array $renewAd = null, ?string $error = null
         <div class="packages">' . $pkgOpts . '</div>
         <div class="grid-2">
           <label class="field amount-field"><span class="amount-label">' . t($lang, 'own_amount_req') . ' *</span><input type="number" name="amount" min="1" max="1000000" step="1" inputmode="numeric" required value="' . $val('amount') . '"><small class="amount-help" data-tpl="' . esc(t($lang, 'own_amount_help', ['p' => '{p}'])) . '">' . t($lang, 'own_amount_help0') . '</small><small class="amount-error" role="alert" hidden></small></label>
-          ' . ($renewAd ? '' : '<label class="field">' . t($lang, 'start_date') . '<input type="date" name="startDate" value="' . esc(($v['startDate'] ?? '') ?: today()) . '" min="' . today() . '"></label>') . '
         </div>
         <label class="check recurring-check"><input type="checkbox" name="recurring" value="1"' . ($recurring ? ' checked' : '') . '> <span><strong>' . t($lang, 'recurring') . '</strong> <span class="heart-inline" aria-hidden="true">♥</span><br><small class="muted">' . esc(t($lang, 'recurring_help', ['m' => (int) ($s['recurringMonths'] ?? 6)])) . '</small></span></label>
       </fieldset>
@@ -510,7 +509,7 @@ function view_tack(array $ctx, array $ad, ?string $qr): string
       <dl>
         <dt>' . t($lang, 'company') . '</dt><dd>' . esc($ad['company']) . heart($ad, $lang) . '</dd>
         <dt>' . t($lang, 'supporting') . '</dt><dd>' . esc($o['name']) . '</dd>
-        <dt>' . t($lang, 'period') . '</dt><dd>' . esc($pkg ? L($lang, $pkg, 'name') : $ad['packageName']) . ' · ' . t($lang, 'from') . ' ' . fmt_date($lang, $ad['startDate']) . '</dd>
+        <dt>' . t($lang, 'period') . '</dt><dd>' . esc($pkg ? L($lang, $pkg, 'name') : $ad['packageName']) . '</dd>
         <dt>' . t($lang, 'amount') . '</dt><dd>' . kr($ad['price'], $lang) . '</dd>
         ' . (!empty($ad['recurring']) ? '<dt>' . t($lang, 'recurring_badge') . '</dt><dd>' . esc(t($lang, 'recurring_help', ['m' => (int) ($s['recurringMonths'] ?? 6)])) . '</dd>' : '') . '
       </dl>' . $payBox . '
