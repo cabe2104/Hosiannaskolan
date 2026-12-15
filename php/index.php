@@ -189,6 +189,10 @@ function register_gift(array $ctx, callable $org_param): never
 function order_ad(array $ctx): never
 {
     $b = $_POST; $lang = $ctx['lang']; $s = DB::$d['settings'];
+    // Skydd mot dubbla beställningar: har samma formulär redan skickats visas den beställningen igen.
+    sess_start();
+    $nonce = preg_replace('/[^a-f0-9]/', '', (string) ($b['nonce'] ?? ''));
+    if ($nonce !== '' && isset($_SESSION['orderNonces'][$nonce])) { $_SESSION['lastOrder'] = $_SESSION['orderNonces'][$nonce]; redirect('/annonser/tack/' . $_SESSION['orderNonces'][$nonce], 303); }
     $renewAd = null; $renewIdx = null;
     // Bara flergångsstödjare (från länken i mejlet) kan stödja igen med sina sparade uppgifter.
     if (!empty($b['renewToken'])) foreach (DB::$d['ads'] as $i => $a) if (($a['renewToken'] ?? '') === $b['renewToken'] && !empty($a['recurring']) && empty($a['renewedBy'])) { $renewAd = $a; $renewIdx = $i; }
@@ -256,6 +260,7 @@ function order_ad(array $ctx): never
     notify_economy($ad);
     sess_start();
     $_SESSION['lastOrder'] = $ad['id'];
+    if ($nonce !== '') $_SESSION['orderNonces'] = array_slice([$nonce => $ad['id']] + ($_SESSION['orderNonces'] ?? []), 0, 20, true);
     redirect('/annonser/tack/' . $ad['id'], 303);
 }
 

@@ -63,6 +63,10 @@ p { margin: 0 0 1em; }
 /* Buttons */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: var(--ink); color: var(--white); border: 1px solid var(--ink); padding: 12px 22px; border-radius: 999px; font: 600 .95rem var(--sans); text-decoration: none; cursor: pointer; transition: background .15s; }
 .btn:hover { background: var(--leaf); border-color: var(--leaf); }
+.btn:disabled { opacity: .75; cursor: wait; }
+.spinner { width: 1em; height: 1em; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .7s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2s; } }
 .btn-ghost { background: transparent; color: var(--ink); }
 .btn-ghost:hover { background: var(--ink); color: var(--white); border-color: var(--ink); }
 .btn-lg { padding: 15px 30px; font-size: 1rem; }

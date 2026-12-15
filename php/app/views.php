@@ -459,6 +459,7 @@ function view_annonser(array $ctx, ?array $renewAd = null, ?string $error = null
     ' . ($stod ? '' : sections_html($lang, 'annonser', true)) . '
     ' . ($error ? '<div class="notice notice-error" role="alert">' . esc($error) . '</div>' : '') . '
     <form class="order-form" id="bestall" method="post" action="/annonser" enctype="multipart/form-data">
+      <input type="hidden" name="nonce" value="' . bin2hex(random_bytes(8)) . '">
       ' . ($renewAd ? '<input type="hidden" name="renewToken" value="' . esc($renewAd['renewToken']) . '">' : '') . ($stod ? '<input type="hidden" name="mode" value="stod">' : '') . '
       <fieldset>
         <legend><span class="step">1</span> ' . t($lang, 'step_org') . '</legend>
@@ -487,7 +488,7 @@ function view_annonser(array $ctx, ?array $renewAd = null, ?string $error = null
       </fieldset>
       <div class="order-summary">
         <div><span class="muted">' . t($lang, 'to_pay') . '</span><strong class="sum-price" data-cur="' . ($lang === 'en' ? ' SEK' : ' kr') . '" data-locale="' . ($lang === 'en' ? 'en-GB' : 'sv-SE') . '">–</strong></div>
-        <button class="btn btn-lg" type="submit">' . t($lang, 'send_order') . '</button>
+        <button class="btn btn-lg order-submit" type="submit" data-busy="' . esc(t($lang, 'sending_order')) . '">' . t($lang, 'send_order') . '</button>
       </div>
       <p class="muted small">' . t($lang, 'order_note') . '</p>
     </form>

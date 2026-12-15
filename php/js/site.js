@@ -96,6 +96,18 @@ if (form) {
   };
   form.addEventListener('change', update);
   amount.addEventListener('input', update);
+  // När beställningen skickas: spärra knappen och visa en spinner, så att ingen råkar beställa två gånger.
+  const submitBtn = form.querySelector('.order-submit');
+  form.addEventListener('submit', (e) => {
+    if (form.dataset.sending) { e.preventDefault(); return; }
+    form.dataset.sending = '1';
+    submitBtn.disabled = true;
+    submitBtn.setAttribute('aria-busy', 'true');
+    submitBtn.innerHTML = '<span class="spinner" aria-hidden="true"></span>' + submitBtn.dataset.busy;
+  });
+  // Går man tillbaka till sidan med webbläsarens bakåtknapp ska knappen fungera igen.
+  const label = submitBtn.innerHTML;
+  window.addEventListener('pageshow', () => { delete form.dataset.sending; submitBtn.disabled = false; submitBtn.removeAttribute('aria-busy'); submitBtn.innerHTML = label; });
   // Dolda fält (sidan för flergångsstödjare) visas om något i dem måste fyllas i.
   form.addEventListener('invalid', (e) => { const d = e.target.closest('details'); if (d) d.open = true; }, true);
   update();
