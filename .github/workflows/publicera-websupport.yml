@@ -1,11 +1,13 @@
-# Laddar upp PHP-versionen (mappen php/) till webbhotellet via FTP.
+# Laddar upp PHP-versionen (mappen php/) till webbhotellet via krypterad FTP (FTPS).
 # Körs bara när någon klickar "Run workflow" under fliken Actions i GitHub.
-# Kräver tre hemligheter under Settings → Secrets and variables → Actions:
-#   FTP_SERVER     t.ex. ftp.hosiannaskolan.se (från Websupports kontrollpanel)
+# Kräver hemligheter under Settings → Secrets and variables → Actions:
+#   FTP_SERVER     servernamnet som certifikatet gäller för, t.ex. ftp.r103.websupport.se
 #   FTP_USERNAME   FTP-användaren
 #   FTP_PASSWORD   FTP-lösenordet
 #   FTP_DIR        (valfri) mappen för webbplatsen på servern, t.ex. web/ – annars roten
-# Data, uppladdade bilder och config.php på webbhotellet rörs aldrig.
+# Inget tas bort på servern: data, uppladdade bilder och config.php rörs aldrig.
+# Verktyget lftp används eftersom Websupports FTP-server kräver att den krypterade
+# dataanslutningen återanvänder sessionen, vilket lftp klarar.
 name: Publicera till webbhotellet
 
 on:
@@ -16,37 +18,34 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Testa anslutningen till webbhotellet
-        run: |
-          for h in efterbranden.se 109.235.174.19 109.235.175.19; do
-            for p in 21 22; do
-              if timeout 8 bash -c "</dev/tcp/$h/$p" 2>/dev/null; then echo "$h port $p: svarar"; else echo "$h port $p: svarar INTE"; fi
-            done
-          done
-          echo "Har FTP_SERVER rätt form? (visar bara längd och om den innehåller mellanslag)"
-          echo "  längd: ${#FTP_SERVER}"
-          case "$FTP_SERVER" in *" "*) echo "  innehåller mellanslag: JA – ta bort det";; *) echo "  innehåller mellanslag: nej";; esac
-          [ "$FTP_SERVER" = "efterbranden.se" ] && echo "  FTP_SERVER är efterbranden.se" || echo "  FTP_SERVER är INTE exakt efterbranden.se"
+      - name: Installera lftp
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+      - name: Ladda upp via FTPS
         env:
           FTP_SERVER: ${{ secrets.FTP_SERVER }}
-      - name: Ladda upp via FTP
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
-        with:
-          server: ${{ secrets.FTP_SERVER }}
-          username: ${{ secrets.FTP_USERNAME }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          protocol: ftps
-          log-level: verbose
-          local-dir: ./php/
-          server-dir: ${{ secrets.FTP_DIR || './' }}
-          exclude: |
-            **/.git*
-            **/.git*/**
-            data/**
-            uploads/*.jpg
-            uploads/*.png
-            uploads/*.mp4
-            uploads/*.webm
-            uploads/*.mov
-            config.php
-            dev-router.php
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          LFTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          FTP_DIR: ${{ secrets.FTP_DIR }}
+        run: |
+          DIR="${FTP_DIR:-.}"
+          lftp -u "$FTP_USERNAME" --env-password "ftp://$FTP_SERVER" <<EOF
+          set ftp:ssl-force true
+          set ftp:ssl-protect-data true
+          set ftp:ssl-protect-list true
+          set ftp:passive-mode true
+          set net:timeout 30
+          set net:max-retries 3
+          set net:reconnect-interval-base 5
+          mirror --reverse --verbose --parallel=2 --no-perms \
+            -x '^\.git' \
+            -x '^data/' \
+            -x '^config\.php$' \
+            -x '^dev-router\.php$' \
+            -x '^Dockerfile$' \
+            -x '^\.dockerignore$' \
+            -x '^docker-start\.sh$' \
+            -x '^\.ftp-deploy-sync-state\.json$' \
+            -x '^uploads/.*\.(jpe?g|png|webp|gif|mp4|webm|mov)$' \
+            ./php/ "$DIR"
+          bye
+          EOF
