@@ -159,11 +159,6 @@ function active_ads(?string $tier = null): array
     usort($ads, fn($a, $b) => ((int) $b['price'] <=> (int) $a['price']) ?: strcasecmp((string) $a['company'], (string) $b['company']));
     return $ads;
 }
-// Startsidans bildspel: stora paketet och alla flergångsstödjare (oavsett paket).
-function home_ads(): array
-{
-    return array_values(array_filter(active_ads(), fn($a) => ad_tier($a) === 'stor' || !empty($a['recurring'])));
-}
 function active_packages(): array
 {
     $p = array_values(array_filter(DB::$d['packages'], fn($p) => !empty($p['active'])));
@@ -211,7 +206,7 @@ function ad_slideshow(string $lang): string
         ' . social_links($a, $lang, 'noopener sponsored') . '
       </div>
     </li>';
-    }, home_ads());
+    }, active_ads('stor'));
     $slides[] = '<li class="slide slide-cta">
       <div class="slide-info"><strong>' . t($lang, 'your_ad_here') . '</strong><span>' . t($lang, 'your_ad_here_text') . '</span>
       <a class="btn btn-sm" href="/annonser">' . t($lang, 'advertise_cta') . ($minPrice ? ' – ' . t($lang, 'from') . ' ' . kr($minPrice, $lang) : '') . '</a></div>
