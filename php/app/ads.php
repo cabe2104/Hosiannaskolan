@@ -57,7 +57,7 @@ function reminder_vars(array $ad): array
         'pris' => kr($ad['price'] ?? 0, $lang),
         'prisalternativ' => implode("\n", $alts),
         'stödlänk' => base_url() . '/stod/' . $token . ($en ? '?lang=en' : ''),
-        'ordernummer' => $ad['orderNo'] ?? '', 'webbplats' => base_url(),
+        'ordernummer' => pay_ref($ad['orderNo'] ?? 0), 'webbplats' => base_url(),
     ];
 }
 function fill_tpl($tpl, array $vars): string

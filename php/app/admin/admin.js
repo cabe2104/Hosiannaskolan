@@ -17,6 +17,24 @@ const EN_CLOSE = { type: 'html', html: '</details>' };
 let S = null;
 let tab = location.hash.slice(1) || 'ads';
 let adFilter = 'aktuella';
+let lastTab = null;
+let search = ''; // sökrutan under Annonser och Givare (referens, namn, e-post eller belopp)
+// Referensen som står i beställningen, i Swish-meddelandet, på bankgiro och på fakturan.
+const ref = (no) => (no ? 'branden ' + String(no).padStart(4, '0') : 'branden');
+function matches(x, fields) {
+  const q = search.trim().toLowerCase().replace(/^branden\s*/, '');
+  if (!q) return true;
+  const n = q.replace(/\s/g, '');
+  if (/^\d+$/.test(n) && (Number(n) === Number(x.orderNo) || String(x.price ?? x.amount ?? '') === n)) return true;
+  return fields.some((f) => String(x[f] || '').toLowerCase().includes(q));
+}
+function searchBox(placeholder) {
+  return `<div class="search-row"><input type="search" id="search" value="${esc(search)}" placeholder="${esc(placeholder)}" aria-label="Sök"></div>`;
+}
+function bindSearch(render) {
+  const el = $('#search');
+  el.oninput = () => { search = el.value; const pos = el.selectionStart; render(); const n = $('#search'); n.focus(); n.setSelectionRange(pos, pos); };
+}
 
 // PUT och DELETE skickas som POST med ett huvud: PHP läser bara uppladdade filer i POST.
 async function api(method, url, body) {
@@ -86,6 +104,7 @@ function render() {
   const badge = $('#badge-new'); badge.hidden = !n; badge.textContent = n;
   const g = (S.gifts || []).filter((x) => x.status === 'väntar').length;
   const gb = $('#badge-gifts'); if (gb) { gb.hidden = !g; gb.textContent = g; }
+  if (tab !== lastTab) { search = ''; lastTab = tab; }
   ({ ads: renderAds, posts: renderPosts, hero: renderHero, gallery: renderGallery, sections: renderSections, packages: renderPackages, mail: renderMail, gifts: renderGifts, orgs: renderOrgs, users: renderUsers, settings: renderSettings }[tab] || renderAds)();
 }
 
@@ -102,7 +121,7 @@ function renderAds() {
     avslutade: (a) => a.status === 'avslutad' || a.status === 'avböjd',
     alla: () => true,
   };
-  const list = S.ads.filter(groups[adFilter]).sort((a, b) => (a.status === 'ny' ? -1 : 0) - (b.status === 'ny' ? -1 : 0) || String(b.paidAt || b.createdAt).localeCompare(String(a.paidAt || a.createdAt)));
+  const list = S.ads.filter((a) => (search.trim() ? true : groups[adFilter](a)) && matches(a, ['company', 'contactName', 'email', 'invoiceEmail', 'orgNumber'])).sort((a, b) => (a.status === 'ny' ? -1 : 0) - (b.status === 'ny' ? -1 : 0) || String(b.paidAt || b.createdAt).localeCompare(String(a.paidAt || a.createdAt)));
   const active = S.ads.filter((a) => a.status === 'aktiv');
   const unpaid = S.ads.filter((a) => !a.paid && a.status !== 'avböjd');
   const total = S.ads.filter((a) => a.paid).reduce((s, a) => s + a.price, 0);
@@ -115,29 +134,32 @@ function renderAds() {
       <div class="stat"><span>Obetalda</span><strong>${unpaid.length}</strong></div>
       <div class="stat"><span>Inbetalt totalt</span><strong>${kr(total)}</strong></div>
     </div>
-    <div class="filters">${Object.keys(groups).map((k) => `<button data-f="${k}" class="${k === adFilter ? 'on' : ''}">${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}</div>
+    ${searchBox('Sök på referens (t.ex. 0012), företag, e-post eller belopp')}
+    <div class="filters">${Object.keys(groups).map((k) => `<button data-f="${k}" class="${k === adFilter && !search.trim() ? 'on' : ''}">${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}</div>
     <div class="table-wrap">${list.length ? `<table>
-      <thead><tr><th>#</th><th></th><th>Företag</th><th>Start</th><th>Belopp</th><th>Betalning</th><th>Status</th><th></th></tr></thead>
+      <thead><tr><th>Referens</th><th></th><th>Företag</th><th>Start</th><th>Belopp</th><th>Betalning</th><th>Status</th><th></th></tr></thead>
       <tbody>${list.map((a) => {
         const next = a.status === 'aktiv' && a.paid ? nextStod(a) : null;
         return `<tr>
-        <td class="num">${a.orderNo}</td>
+        <td class="num ref">${ref(a.orderNo)}</td>
         <td>${a.logo ? `<img src="${esc(a.logo)}" class="thumb" alt="">` : ''}</td>
         <td><strong>${esc(a.company)}</strong>${a.recurring ? ' ' + HEART : ''} <span class="tag tag-${a.org}">${a.org === 'nkc' ? 'NKC' : 'Hosianna'}</span><span class="sub">${esc(TIER_NAMES[tierOf(a)])}${a.recurring ? ' · flergångsstödjare' : ''}</span><span class="sub">${esc(a.contactName)} · ${esc(a.email)}</span></td>
         <td class="num">${a.startDate || '<span class="muted">Ej publicerad</span>'}<span class="sub">${esc(a.packageName)}${a.recurringSentAt ? ' · stödmejl skickat ' + a.recurringSentAt.slice(0, 10) : ''}${next ? ' · nästa stödmejl ' + next : ''}${a.renewedBy ? ' · har stöttat igen' : ''}</span></td>
         <td class="num">${kr(a.price)}</td>
-        <td>${a.payment === 'faktura' ? `Faktura${a.invoiceEmail ? `<span class="sub">${esc(a.invoiceEmail)}</span>` : ''}` : 'Swish'}<br><span class="pill ${a.paid ? 'paid' : 'unpaid'}">${a.paid ? 'Betald' : 'Ej betald'}</span></td>
+        <td>${a.payment === 'faktura' ? `Faktura${a.invoiceEmail ? `<span class="sub">${esc(a.invoiceEmail)}</span>` : ''}${a.invoiceSentAt ? `<span class="sub">Skickad ${a.invoiceSentAt.slice(0, 10)}</span>` : '<span class="sub">Inte skickad</span>'}` : 'Swish'}<br><span class="pill ${a.paid ? 'paid' : 'unpaid'}">${a.paid ? 'Betald' : 'Ej betald'}</span></td>
         <td><span class="pill ${a.status === 'avslutad' ? 'utgången' : esc(a.status)}">${esc(STATUS_NAMES[a.status] || a.status)}</span></td>
         <td><div class="actions">
           ${a.status === 'ny' ? `<button class="primary" data-act="activate" data-id="${a.id}">Betald – publicera</button>` : ''}
           ${!a.paid && a.status !== 'ny' ? `<button data-act="paid" data-id="${a.id}">Markera betald</button>` : ''}
+          ${a.payment === 'faktura' ? `<button data-act="invoice" data-id="${a.id}">${a.invoiceSentAt ? 'Skicka faktura igen' : 'Skicka faktura'}</button><a class="btn-link" href="/api/admin/ads/${a.id}/invoice" target="_blank" rel="noopener">Visa faktura</a>` : ''}
           <button data-act="edit" data-id="${a.id}">Redigera</button>
           ${a.recurring && a.paid && !a.renewedBy && a.email ? `<button data-act="remind" data-id="${a.id}">Skicka stödmejl nu</button>` : ''}
           <button class="danger" data-act="del" data-id="${a.id}">Ta bort</button>
         </div></td></tr>`;
       }).join('')}</tbody></table>` : '<p class="empty">Inga annonser här.</p>'}</div>
     <p class="help" style="margin-top:14px">Annonser har ingen giltighetstid. De publiceras när du klickar <em>Betald – publicera</em> efter att betalningen har kommit, och syns så länge status är <em>aktiv</em>. Vill du ta bort en annons från sidan sätter du status <em>Avslutad</em>. <em>Baspaketet</em> visar bara företagsnamnet och <em>Mellanpaketet</em> loggan på sidan Sponsorer. <em>Stora paketet</em> rullar dessutom på startsidan med länkar. På sidan Sponsorer står den senast betalda först. Flergångsstödjare (${HEART}) får ett stödmejl ${S.settings.recurringMonths || 6} månader efter publiceringen och sedan var ${S.settings.recurringMonths || 6}:e månad, tills de har stöttat igen. Andra företag får inga påminnelser.</p>`;
-  document.querySelectorAll('.filters button').forEach((b) => (b.onclick = () => { adFilter = b.dataset.f; renderAds(); }));
+  document.querySelectorAll('.filters button').forEach((b) => (b.onclick = () => { adFilter = b.dataset.f; search = ''; renderAds(); }));
+  bindSearch(renderAds);
   $('#new-ad').onclick = () => adForm();
   document.querySelectorAll('[data-act]').forEach((b) => (b.onclick = async () => {
     const a = S.ads.find((x) => x.id === b.dataset.id);
@@ -145,6 +167,11 @@ function renderAds() {
     try {
       if (b.dataset.act === 'activate') { await api('PUT', '/ads/' + a.id, fd({ status: 'aktiv', paid: '1' })); toast(`${a.company} är publicerad`); }
       if (b.dataset.act === 'paid') { await api('PUT', '/ads/' + a.id, fd({ paid: '1' })); toast('Markerad som betald'); }
+      if (b.dataset.act === 'invoice') {
+        const to = a.invoiceEmail || a.email;
+        if (!confirm(`Skicka faktura ${ref(a.orderNo)} på ${kr(a.price)} till ${to}?`)) return;
+        const r = await api('POST', `/ads/${a.id}/invoice`); toast(`Faktura: ${r.status}`);
+      }
       if (b.dataset.act === 'remind') { const r = await api('POST', `/ads/${a.id}/remind`); toast('Stödmejl: ' + r.status); }
       if (b.dataset.act === 'edit') return adForm(a);
       if (b.dataset.act === 'del') { if (!confirmDel(`annonsen för ${a.company}`)) return; await api('DELETE', '/ads/' + a.id); toast('Borttagen'); }
@@ -156,7 +183,7 @@ function adForm(a) {
   const isNew = !a;
   a = a || { startDate: S.today, payment: 'faktura', status: 'aktiv', paid: true, tier: 'stor' };
   openForm({
-    title: isNew ? 'Ny annons' : `Annons #${a.orderNo} – ${a.company}`,
+    title: isNew ? 'Ny annons' : `${ref(a.orderNo)} – ${a.company}`,
     fields: [
       { name: 'org', label: 'Stödjer', type: 'select', value: a.org || 'hosianna', options: ORG_OPTS },
       { name: 'company', label: 'Företag *', value: a.company, required: true },
@@ -483,7 +510,7 @@ function renderMail() {
     <p class="help">Alla mejl webbplatsen skickat: orderbekräftelser, aviseringar om nya beställningar och stödmejl till flergångsstödjare.</p>
     <div class="table-wrap">${S.mailLog.length ? `<table><thead><tr><th>Tid</th><th>Till</th><th>Ämne</th><th>Status</th></tr></thead><tbody>
     ${S.mailLog.map((m) => `<tr><td class="num">${new Date(m.at).toLocaleString('sv-SE')}</td><td>${esc(m.to)}</td>
-      <td><details><summary>${esc(m.subject)}</summary><div class="mail-text">${esc(m.text)}</div></details></td>
+      <td><details><summary>${esc(m.subject)}</summary><div class="mail-text">${esc(m.text)}</div>${m.attachments ? `<span class="sub">Bilaga: ${m.attachments.map(esc).join(", ")}</span>` : ""}</details></td>
       <td><span class="pill ${m.status === 'skickat' ? 'aktiv' : 'unpaid'}">${esc(m.status)}</span></td></tr>`).join('')}
     </tbody></table>` : '<p class="empty">Inga utskick ännu.</p>'}</div>`;
   bindTemplate();
@@ -552,12 +579,14 @@ function collect(form) {
 // ---------- Givare (privatpersoner som vill synas på sidan Sponsorer) ----------
 const GIFT_STATUS = { väntar: 'Väntar på gåvan', visas: 'Visas', dold: 'Dold' };
 function renderGifts() {
-  const list = [...(S.gifts || [])].sort((a, b) => (a.status === 'väntar' ? -1 : 0) - (b.status === 'väntar' ? -1 : 0) || String(b.paidAt || b.createdAt).localeCompare(String(a.paidAt || a.createdAt)));
+  const list = (S.gifts || []).filter((g) => matches(g, ['name'])).sort((a, b) => (a.status === 'väntar' ? -1 : 0) - (b.status === 'väntar' ? -1 : 0) || String(b.paidAt || b.createdAt).localeCompare(String(a.paidAt || a.createdAt)));
   const waiting = list.filter((g) => g.status === 'väntar').length;
   $('#view').innerHTML = `<div class="toolbar"><h1>Givare</h1><button class="btn btn-sm" id="new-gift">+ Lägg till givare</button></div>
-    <p class="help">Privatpersoner som kryssar i <em>Visa mitt namn på sidan Sponsorer</em> när de ger en gåva hamnar här. Kontrollera att gåvan har kommit in (Swish eller bankgiro, meddelande ”branden”) och klicka <em>Gåvan har kommit – visa</em>. Den senaste visas först. Gåvor utan kryss sparas inte.</p>
+    <p class="help">Privatpersoner som kryssar i <em>Visa mitt namn på sidan Sponsorer</em> när de ger en gåva hamnar här. Varje givare har en egen referens, till exempel <em>branden 0012</em>, som står som meddelande på Swish eller bankgiro. Sök på numret, kontrollera att gåvan har kommit in och klicka <em>Gåvan har kommit – visa</em>. Den senaste visas först. Gåvor utan kryss sparas inte.</p>
     ${waiting ? `<p class="notice">${waiting} givare väntar på att du kontrollerar gåvan.</p>` : ''}
-    <div class="table-wrap">${list.length ? `<table><thead><tr><th>Namn</th><th>Till</th><th>Belopp</th><th>Datum</th><th>Status</th><th></th></tr></thead><tbody>${list.map((g) => `<tr>
+    ${searchBox('Sök på referens (t.ex. 0012), namn eller belopp')}
+    <div class="table-wrap">${list.length ? `<table><thead><tr><th>Referens</th><th>Namn</th><th>Till</th><th>Belopp</th><th>Datum</th><th>Status</th><th></th></tr></thead><tbody>${list.map((g) => `<tr>
+      <td class="num ref">${ref(g.orderNo)}</td>
       <td><strong>${esc(g.name)}</strong></td>
       <td><span class="tag tag-${g.org}">${g.org === 'nkc' ? 'NKC' : 'Hosianna'}</span><span class="sub">${g.method === 'bankgiro' ? 'Bankgiro' : g.method === 'swish' ? 'Swish' : 'Manuellt'}</span></td>
       <td class="num">${kr(g.amount)}</td>
@@ -568,6 +597,7 @@ function renderGifts() {
         <button data-g="edit" data-id="${g.id}">Ändra namn</button>
         <button class="danger" data-g="del" data-id="${g.id}">Ta bort</button>
       </div></td></tr>`).join('')}</tbody></table>` : '<p class="empty">Inga givare ännu.</p>'}</div>`;
+  bindSearch(renderGifts);
   $('#new-gift').onclick = () => openForm({
     title: 'Lägg till givare', json: true, submitLabel: 'Lägg till',
     fields: [{ name: 'name', label: 'Namn som visas', required: true }, { name: 'org', label: 'Gåva till', type: 'select', value: 'hosianna', options: ORG_OPTS }, { name: 'amount', label: 'Belopp (kr, visas inte på sidan)', type: 'number', value: '' }],

@@ -5,15 +5,16 @@
 
 declare(strict_types=1);
 
-function send_mail(string $to, string $subject, string $text): array
+// $attachments: [[filnamn, mime-typ, innehåll], …]
+function send_mail(string $to, string $subject, string $text, array $attachments = []): array
 {
     $s = DB::$d['settings'];
     $smtp = $s['smtp'];
-    $entry = ['id' => id(), 'to' => $to, 'subject' => $subject, 'text' => $text, 'at' => now_iso(), 'status' => 'ej skickat (SMTP saknas)'];
+    $entry = ['id' => id(), 'to' => $to, 'subject' => $subject, 'text' => $text, 'at' => now_iso(), 'status' => 'ej skickat (SMTP saknas)'] + ($attachments ? ['attachments' => array_map(fn($a) => $a[0], $attachments)] : []);
     if (DEMO) $entry['status'] = 'testversion – skickas inte';
     elseif (!empty($smtp['host']) && !empty($smtp['from'])) {
         try {
-            smtp_send($smtp, (string) $s['siteName'], $to, $subject, $text);
+            smtp_send($smtp, (string) $s['siteName'], $to, $subject, $text, $attachments);
             $entry['status'] = 'skickat';
         } catch (Throwable $e) {
             $entry['status'] = 'fel: ' . $e->getMessage();
@@ -26,7 +27,7 @@ function send_mail(string $to, string $subject, string $text): array
     return $entry;
 }
 
-function smtp_send(array $cfg, string $fromName, string $to, string $subject, string $text): void
+function smtp_send(array $cfg, string $fromName, string $to, string $subject, string $text, array $attachments = []): void
 {
     $clean = fn($s) => str_replace(["\r", "\n"], '', (string) $s);
     $to = $clean($to); $from = $clean($cfg['from']);
@@ -80,10 +81,23 @@ function smtp_send(array $cfg, string $fromName, string $to, string $subject, st
             'Subject: ' . mb_encode_mimeheader($clean($subject), 'UTF-8', 'B', "\r\n", 9),
             'Message-ID: <' . id() . id() . '@' . $helo . '>',
             'MIME-Version: 1.0',
-            'Content-Type: text/plain; charset=UTF-8',
-            'Content-Transfer-Encoding: base64',
         ];
-        fwrite($fp, implode("\r\n", $headers) . "\r\n\r\n" . rtrim(chunk_split(base64_encode($body), 76, "\r\n")) . "\r\n");
+        $b64 = fn($x) => rtrim(chunk_split(base64_encode($x), 76, "\r\n"));
+        if (!$attachments) {
+            $headers[] = 'Content-Type: text/plain; charset=UTF-8';
+            $headers[] = 'Content-Transfer-Encoding: base64';
+            $data = $b64($body);
+        } else {
+            $bnd = 'b' . bin2hex(random_bytes(12));
+            $headers[] = "Content-Type: multipart/mixed; boundary=\"$bnd\"";
+            $data = "--$bnd\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" . $b64($body) . "\r\n";
+            foreach ($attachments as [$name, $mime, $bytes]) {
+                $name = preg_replace('/[^\w.-]/', '_', (string) $name);
+                $data .= "--$bnd\r\nContent-Type: $mime; name=\"$name\"\r\nContent-Disposition: attachment; filename=\"$name\"\r\nContent-Transfer-Encoding: base64\r\n\r\n" . $b64($bytes) . "\r\n";
+            }
+            $data .= "--$bnd--";
+        }
+        fwrite($fp, implode("\r\n", $headers) . "\r\n\r\n" . $data . "\r\n");
         $cmd('.', [250]);
         try { $cmd('QUIT', [221]); } catch (Throwable) {}
     } finally {

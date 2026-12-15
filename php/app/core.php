@@ -20,7 +20,7 @@ const DEMO_PASS = 'hosianna-demo';
 define('DATA_DIR', rtrim($CONFIG['data_dir'], '/\\'));
 define('UPLOAD_DIR', ROOT . '/uploads');
 const ORGS = ['hosianna', 'nkc'];
-const SCHEMA = 6; // höjs när migrate() får nya steg
+const SCHEMA = 7; // höjs när migrate() får nya steg
 
 // Mapparna skapas vid första start. data/ får aldrig visas på webben.
 foreach ([DATA_DIR, DATA_DIR . '/sessions', UPLOAD_DIR] as $dir) if (!is_dir($dir)) mkdir($dir, 0775, true);
@@ -140,6 +140,13 @@ function migrate(array $d): array
         foreach ($d['packages'] as &$p) unset($p['months']);
         unset($p, $d['mailTemplates']['reminder'], $d['settings']['reminderDaysBefore']);
     }
+    // Schema 7: ny gemensam nummerserie (branden 0001 …) för företag och synliga givare, i den ordning de kom in.
+    if ($old < 7) {
+        $all = [];
+        foreach (['ads', 'gifts'] as $c) foreach ($d[$c] as $i => $x) $all[] = [$x['createdAt'] ?? '', $c, $i];
+        sort($all);
+        foreach ($all as $n => [, $c, $i]) $d[$c][$i]['orderNo'] = $n + 1;
+    }
     // YouTube-klipp stöds inte längre på startsidan.
     $d['schema'] = SCHEMA;
     foreach ($d['homeMedia'] as $k => $m) if (($m['type'] ?? '') === 'youtube') $d['homeMedia'][$k] = ['type' => 'image', 'src' => '', 'caption' => '', 'caption_en' => '', 'autoplay' => false];
@@ -198,7 +205,16 @@ function add_months(string $date, int $m): string
 }
 function org(?string $k): array { $o = DB::$d['settings']['orgs']; return $o[$k] ?? $o['hosianna']; }
 function owners(): array { return array_values(array_filter(DB::$d['admins'], fn($a) => $a['role'] === 'owner' && $a['status'] === 'active')); }
-function next_order_no(): int { $m = 1000; foreach (DB::$d['ads'] as $a) $m = max($m, (int) ($a['orderNo'] ?? 1000)); return $m + 1; }
+// En gemensam nummerserie för företag och för givare som vill synas: 1, 2, 3 …
+// Numret visas som "branden 0001" i beställningen, i Swish, på bankgiro/överföring och på fakturan.
+function next_order_no(): int
+{
+    $m = 0;
+    foreach (['ads', 'gifts'] as $c) foreach (DB::$d[$c] ?? [] as $x) $m = max($m, (int) ($x['orderNo'] ?? 0));
+    return $m + 1;
+}
+const PAY_WORD = 'branden'; // meddelandet på alla gåvor och betalningar, så att de syns i bokföringen
+function pay_ref($no): string { return (int) $no > 0 ? PAY_WORD . ' ' . str_pad((string) (int) $no, 4, '0', STR_PAD_LEFT) : PAY_WORD; }
 // Webbplatsens adress för mejl och delningslänkar. Tom inställning = adressen besökaren använder.
 function base_url(): string
 {

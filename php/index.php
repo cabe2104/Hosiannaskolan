@@ -10,6 +10,7 @@ require __DIR__ . '/app/media.php';
 require __DIR__ . '/app/mail.php';
 require __DIR__ . '/app/content.php';
 require __DIR__ . '/app/ads.php';
+require __DIR__ . '/app/invoice.php';
 require __DIR__ . '/app/views.php';
 require __DIR__ . '/app/admin.php';
 
@@ -103,12 +104,16 @@ if ($method === 'GET' || $method === 'HEAD') {
     if ($path === '/hosiannaskolan') html(view_org($ctx, 'hosianna'));
     if ($path === '/nkc') html(view_org($ctx, 'nkc'));
 
-    // Ge en gåva: Swish-kod eller bankgiro för vald organisation och belopp. Meddelandet är alltid "branden".
+    // Ge en gåva: Swish-kod eller bankgiro för vald organisation och belopp. Meddelandet är "branden",
+    // eller "branden 0001" för den som vill synas på sidan Sponsorer (så att betalningen kan matchas).
     if ($path === '/ge') {
         [$k, $amount, $method] = gift_params($_GET, $org_param);
+        $gift = null;
+        if (!empty($_GET['nr'])) foreach (DB::$d['gifts'] as $g) if ((int) ($g['orderNo'] ?? 0) === (int) $_GET['nr'] && $g['org'] === $k && (int) $g['amount'] === $amount) $gift = $g;
+        $msg = $gift ? pay_ref($gift['orderNo']) : PAY_WORD;
         $num = $k ? swish_digits(org($k)['swish']) : '';
-        $qr = $amount && $num && $method === 'swish' ? QR::svgDataUrl("C$num;$amount;" . GIFT_MESSAGE . ';0') : null;
-        html(view_gava($ctx, $k, $amount, $qr, $method, !empty($_GET['sparad']) ? t($lang, 'gift_name_saved') : null));
+        $qr = $amount && $num && $method === 'swish' ? QR::svgDataUrl("C$num;$amount;$msg;0") : null;
+        html(view_gava($ctx, $k, $amount, $qr, $method, $gift ? t($lang, 'gift_name_saved', ['m' => $msg]) : null, $msg));
     }
     if ($path === '/sponsorer' || $path === '/sponsors') html(view_sponsorer($ctx));
     if ($path === '/gava' || $path === '/give') redirect('/ge', 301);
@@ -129,7 +134,7 @@ if ($method === 'GET' || $method === 'HEAD') {
         $ad = $i !== null ? DB::$d['ads'][$i] : null;
         if (!$ad || (($_SESSION['lastOrder'] ?? null) !== $ad['id'] && empty($_SESSION['adminId']))) html(view_not_found($ctx), 404);
         $o = org($ad['org']);
-        $qr = $ad['payment'] === 'swish' && $o['swish'] ? QR::svgDataUrl('C' . swish_digits($o['swish']) . ';' . $ad['price'] . ';Annons ' . $ad['orderNo'] . ';0') : null;
+        $qr = $ad['payment'] === 'swish' && $o['swish'] ? QR::svgDataUrl('C' . swish_digits($o['swish']) . ';' . $ad['price'] . ';' . pay_ref($ad['orderNo']) . ';0') : null;
         html(view_tack($ctx, $ad, $qr));
     }
 
@@ -171,9 +176,11 @@ function register_gift(array $ctx, callable $org_param): never
     if ($show && $k && $amount) {
         if ($name === '') html(view_gava($ctx, $k, null, null, $method, t($ctx['lang'], 'err_gift_name')), 400);
         if (!limited('gift:' . client_ip(), 20, 60)) {
-            DB::$d['gifts'][] = ['id' => id(), 'org' => $k, 'amount' => $amount, 'method' => $method, 'name' => $name, 'status' => 'väntar', 'createdAt' => now_iso(), 'paidAt' => null, 'lang' => $ctx['lang']];
+            $gift = ['id' => id(), 'orderNo' => next_order_no(), 'org' => $k, 'amount' => $amount, 'method' => $method, 'name' => $name, 'status' => 'väntar', 'createdAt' => now_iso(), 'paidAt' => null, 'lang' => $ctx['lang']];
+            DB::$d['gifts'][] = $gift;
             DB::save();
-            $q['sparad'] = 1;
+            notify_admin_gift($gift);
+            $q['nr'] = $gift['orderNo'];
         }
     }
     redirect('/ge?' . http_build_query($q) . '#betala', 303);
@@ -236,15 +243,16 @@ function order_ad(array $ctx): never
 
     $o = org($ad['org']); $en = $lang === 'en'; $base = base_url();
     $pkgName = $en && !empty($pkg['name_en']) ? $pkg['name_en'] : $pkg['name'];
+    $ref = pay_ref($ad['orderNo']);
     $payText = $ad['payment'] === 'swish'
-        ? ($en ? "Pay by Swish to {$o['swish']} ({$o['name']}).\nAmount: {$ad['price']} SEK\nMessage: Annons {$ad['orderNo']}" : "Betala med Swish till {$o['swish']} ({$o['name']}).\nBelopp: {$ad['price']} kr\nMeddelande: Annons {$ad['orderNo']}")
-        : ($en ? "We will send an invoice to {$ad['company']}, reg. no. {$ad['orgNumber']}, by email to {$ad['invoiceEmail']}. Payment terms {$s['invoiceDueDays']} days." : "Vi skickar en faktura till {$ad['company']}, org.nr {$ad['orgNumber']}, via e-post till {$ad['invoiceEmail']}. Betalningsvillkor {$s['invoiceDueDays']} dagar.");
+        ? ($en ? "Pay by Swish to {$o['swish']} ({$o['name']}).\nAmount: {$ad['price']} SEK\nMessage: $ref" : "Betala med Swish till {$o['swish']} ({$o['name']}).\nBelopp: {$ad['price']} kr\nMeddelande: $ref")
+        : ($en ? "We will send an invoice to {$ad['company']}, reg. no. {$ad['orgNumber']}, by email to {$ad['invoiceEmail']}. Payment terms {$s['invoiceDueDays']} days. Please state $ref when paying." : "Vi skickar en faktura till {$ad['company']}, org.nr {$ad['orgNumber']}, via e-post till {$ad['invoiceEmail']}. Betalningsvillkor {$s['invoiceDueDays']} dagar. Ange $ref när ni betalar.");
     $months = (int) ($s['recurringMonths'] ?? 6);
     $recText = $ad['recurring'] ? ($en ? "\n\nYou are a recurring supporter. We will email you every $months months with a link where you choose the amount for your next contribution." : "\n\nNi är flergångsstödjare. Vi mejlar er var $months:e månad med en länk där ni själva väljer belopp för nästa stöd.") : '';
     send_mail($ad['email'],
-        $en ? "Thank you for your order – #{$ad['orderNo']}" : "Tack för er beställning – #{$ad['orderNo']}",
-        $en ? "Hello {$ad['contactName']},\n\nThank you for supporting the rebuilding of {$o['name']}.\n\nOrder: #{$ad['orderNo']}\nCompany: {$ad['company']}\nPackage: $pkgName\n\n$payText$recText\n\nThe ad will be published on $base as soon as payment is registered.\n\nKind regards\n{$o['name']}"
-            : "Hej {$ad['contactName']}!\n\nTack för att ni stödjer återuppbyggnaden av {$o['name']}.\n\nBeställning: #{$ad['orderNo']}\nFöretag: {$ad['company']}\nPaket: $pkgName\n\n$payText$recText\n\nAnnonsen publiceras på $base så snart betalningen är registrerad.\n\nVarma hälsningar\n{$o['name']}");
+        $en ? "Thank you for your order – $ref" : "Tack för er beställning – $ref",
+        $en ? "Hello {$ad['contactName']},\n\nThank you for supporting the rebuilding of {$o['name']}.\n\nOrder: $ref\nCompany: {$ad['company']}\nPackage: $pkgName\n\n$payText$recText\n\nThe ad will be published on $base as soon as payment is registered.\n\nKind regards\n{$o['name']}"
+            : "Hej {$ad['contactName']}!\n\nTack för att ni stödjer återuppbyggnaden av {$o['name']}.\n\nBeställning: $ref\nFöretag: {$ad['company']}\nPaket: $pkgName\n\n$payText$recText\n\nAnnonsen publiceras på $base så snart betalningen är registrerad.\n\nVarma hälsningar\n{$o['name']}");
     notify_admin($ad);
     sess_start();
     $_SESSION['lastOrder'] = $ad['id'];
@@ -260,11 +268,24 @@ function notify_admin(array $ad): void
     $o = org($ad['org']); $base = base_url();
     $pay = $ad['payment'] === 'faktura' ? 'faktura' : 'Swish';
     send_mail($to,
-        "Ny beställning att hantera: #{$ad['orderNo']} {$ad['company']}",
+        "Ny beställning att hantera: " . pay_ref($ad['orderNo']) . " {$ad['company']}",
         "Hej!\n\nDet har kommit en ny beställning på webbplatsen som behöver hanteras.\n\n"
         . "Företag: {$ad['company']}\nPaket: {$ad['packageName']}\nBelopp: " . kr($ad['price'], 'sv') . ($ad['price'] > ($ad['minPrice'] ?? 0) && ($ad['minPrice'] ?? 0) > 0 ? ' (frånpris ' . kr($ad['minPrice'], 'sv') . ')' : '') . "\nStödjer: {$o['name']}\nBetalning: $pay\n"
         . 'Flergångsstödjare: ' . (!empty($ad['recurring']) ? 'ja' : 'nej') . "\n"
         . "Kontakt: {$ad['contactName']}, {$ad['email']}" . ($ad['phone'] ? ", {$ad['phone']}" : '') . "\n"
         . ($ad['payment'] === 'faktura' ? "\nFaktura ska skickas till: {$ad['invoiceEmail']}\nOrg.nr: {$ad['orgNumber']}\nFakturaadress: {$ad['invoiceAddress']}\n" . ($ad['invoiceRef'] ? "Referens: {$ad['invoiceRef']}\n" : '') : '')
-        . "\nNär betalningen har kommit in: klicka på \"Betald – publicera\" här:\n$base/admin#ads\n");
+        . "\nBetalningen ska vara märkt " . pay_ref($ad['orderNo']) . ". Sök på numret i admin. När betalningen har kommit in klickar du på \"Betald – publicera\":\n$base/admin#ads\n");
+}
+
+// Mejl till admin när en givare vill synas på sidan Sponsorer.
+function notify_admin_gift(array $g): void
+{
+    $s = DB::$d['settings'];
+    $to = $s['notifyEmail'] ?: (owners()[0]['email'] ?? '');
+    if (!$to) return;
+    $ref = pay_ref($g['orderNo']);
+    send_mail($to, "Ny givare att kontrollera: $ref {$g['name']}",
+        "Hej!\n\n{$g['name']} har gett en gåva och vill synas på sidan Sponsorer.\n\n"
+        . "Referens: $ref\nGåva till: " . org($g['org'])['name'] . "\nBelopp: " . kr($g['amount'], 'sv') . "\nBetalsätt: " . ($g['method'] === 'bankgiro' ? 'bankgiro' : 'Swish') . "\n\n"
+        . "Leta efter meddelandet \"$ref\" i banken. När gåvan har kommit in klickar du på \"Gåvan har kommit – visa\":\n" . base_url() . "/admin#gifts\n");
 }

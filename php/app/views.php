@@ -498,12 +498,12 @@ function view_tack(array $ctx, array $ad, ?string $qr): string
         <div>
           <h2>' . t($lang, 'pay_with_swish') . '</h2>
           <p>' . t($lang, 'scan_qr') . '</p>
-          <p class="swish-rows">' . t($lang, 'number') . ': <strong>' . esc($o['swish']) . '</strong> (' . esc($o['name']) . ')<br>' . t($lang, 'amount') . ': <strong>' . kr($ad['price'], $lang) . '</strong><br>' . t($lang, 'message') . ': <strong>' . t($lang, 'ad_word') . ' ' . (int) $ad['orderNo'] . '</strong></p>
+          <p class="swish-rows">' . t($lang, 'number') . ': <strong>' . esc($o['swish']) . '</strong> (' . esc($o['name']) . ')<br>' . t($lang, 'amount') . ': <strong>' . kr($ad['price'], $lang) . '</strong><br>' . t($lang, 'message') . ': <strong>' . esc(pay_ref($ad['orderNo'])) . '</strong></p>
         </div>
       </div>' : '
-      <div class="swish-box"><div><h2>' . t($lang, 'invoice') . '</h2><p>' . esc(t($lang, 'invoice_text', ['c' => $ad['company'], 'o' => $ad['orgNumber'], 'e' => ($ad['invoiceEmail'] ?? '') ?: $ad['email'], 'd' => $s['invoiceDueDays']])) . '</p></div></div>';
+      <div class="swish-box"><div><h2>' . t($lang, 'invoice') . '</h2><p>' . esc(t($lang, 'invoice_text', ['c' => $ad['company'], 'o' => $ad['orgNumber'], 'e' => ($ad['invoiceEmail'] ?? '') ?: $ad['email'], 'd' => $s['invoiceDueDays'], 'r' => pay_ref($ad['orderNo'])])) . '</p></div></div>';
     $body = '
-  <div class="page-head"><div class="wrap narrow"><h1>' . t($lang, 'thanks') . '</h1><p class="lead">' . esc(t($lang, 'order_received', ['n' => $ad['orderNo'], 'e' => $ad['email']])) . '</p></div></div>
+  <div class="page-head"><div class="wrap narrow"><h1>' . t($lang, 'thanks') . '</h1><p class="lead">' . esc(t($lang, 'order_received', ['n' => pay_ref($ad['orderNo']), 'e' => $ad['email']])) . '</p></div></div>
   <div class="wrap narrow">
     <div class="receipt">
       <dl>
@@ -605,8 +605,7 @@ function international_box(string $lang, ?string $only = null): string
     }
     return $rows ? '<section class="intl-box" id="abroad"><h2>' . t($lang, 'intl_title') . '</h2><div class="prose">' . rich_text(t($lang, 'intl_text')) . '</div><div class="intl-grid">' . $rows . '</div></section>' : '';
 }
-const GIFT_MESSAGE = 'branden'; // meddelandet på alla gåvor, så att de syns i bokföringen
-function view_gava(array $ctx, ?string $org, ?int $amount, ?string $qr, string $method = 'swish', ?string $notice = null): string
+function view_gava(array $ctx, ?string $org, ?int $amount, ?string $qr, string $method = 'swish', ?string $notice = null, string $msg = PAY_WORD): string
 {
     $lang = $ctx['lang'];
     $o = $org ? orgs()[$org] : null;
@@ -616,8 +615,8 @@ function view_gava(array $ctx, ?string $org, ?int $amount, ?string $qr, string $
     <div class="gift-result" id="betala">
       <div class="swish-box"><div>
         <h2>' . t($lang, 'gift_bg_title') . '</h2>
-        ' . ($o['bankgiro'] ? '<div class="prose">' . rich_text(t($lang, 'gift_bg_text', ['bg' => $o['bankgiro'], 'o' => $o['name']])) . '</div>' : '') . '
-        <p class="swish-rows">' . ($o['bankgiro'] ? t($lang, 'bankgiro') . ': <strong>' . esc($o['bankgiro']) . '</strong> (' . esc($o['name']) . ')<br>' : '') . t($lang, 'amount') . ': <strong>' . kr($amount, $lang) . '</strong><br>' . t($lang, 'message') . ': <strong>' . GIFT_MESSAGE . '</strong></p>
+        ' . ($o['bankgiro'] ? '<div class="prose">' . rich_text(t($lang, 'gift_bg_text', ['bg' => $o['bankgiro'], 'o' => $o['name'], 'm' => $msg])) . '</div>' : '') . '
+        <p class="swish-rows">' . ($o['bankgiro'] ? t($lang, 'bankgiro') . ': <strong>' . esc($o['bankgiro']) . '</strong> (' . esc($o['name']) . ')<br>' : '') . t($lang, 'amount') . ': <strong>' . kr($amount, $lang) . '</strong><br>' . t($lang, 'message') . ': <strong>' . esc($msg) . '</strong></p>
       </div></div>
     </div>';
     } elseif ($o && $amount) {
@@ -628,8 +627,8 @@ function view_gava(array $ctx, ?string $org, ?int $amount, ?string $qr, string $
         <div>
           <h2>' . t($lang, 'gift_thanks') . '</h2>
           <p>' . t($lang, 'gift_scan') . '</p>
-          <p class="swish-rows">' . ($o['swish'] ? t($lang, 'number') . ': <strong>' . esc($o['swish']) . '</strong> (' . esc($o['name']) . ')<br>' : '') . t($lang, 'amount') . ': <strong>' . kr($amount, $lang) . '</strong><br>' . t($lang, 'message') . ': <strong>' . GIFT_MESSAGE . '</strong></p>
-          ' . ($o['swish'] ? '<a class="btn swish-app" href="' . esc(swish_link($o['swish'], $amount, GIFT_MESSAGE)) . '">' . t($lang, 'open_swish') . '</a>' : '') . '
+          <p class="swish-rows">' . ($o['swish'] ? t($lang, 'number') . ': <strong>' . esc($o['swish']) . '</strong> (' . esc($o['name']) . ')<br>' : '') . t($lang, 'amount') . ': <strong>' . kr($amount, $lang) . '</strong><br>' . t($lang, 'message') . ': <strong>' . esc($msg) . '</strong></p>
+          ' . ($o['swish'] ? '<a class="btn swish-app" href="' . esc(swish_link($o['swish'], $amount, $msg)) . '">' . t($lang, 'open_swish') . '</a>' : '') . '
         </div>
       </div>
     </div>';
@@ -659,7 +658,7 @@ function view_gava(array $ctx, ?string $org, ?int $amount, ?string $qr, string $
         <label class="field gift-name-field">' . t($lang, 'gift_name') . '<input name="namn" maxlength="80" autocomplete="name"></label>
       </div>
       <button class="btn" type="submit">' . t($lang, 'gift_show_qr') . '</button>
-      <p class="muted gift-bg">' . t($lang, 'message') . ': <strong>' . GIFT_MESSAGE . '</strong>' . ($x['swish'] ? ' · Swish ' . esc($x['swish']) : '') . ($x['bankgiro'] ? ' · ' . t($lang, 'bankgiro') . ' ' . esc($x['bankgiro']) : '') . '</p>
+      <p class="muted gift-bg">' . t($lang, 'message') . ': <strong>' . PAY_WORD . '</strong>' . ($x['swish'] ? ' · Swish ' . esc($x['swish']) : '') . ($x['bankgiro'] ? ' · ' . t($lang, 'bankgiro') . ' ' . esc($x['bankgiro']) : '') . '</p>
     </form>';
     };
     $body = page_head($lang, 'gava', t($lang, 'give_gift')) . '
