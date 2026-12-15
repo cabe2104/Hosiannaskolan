@@ -295,7 +295,13 @@ function visible_givers(): array
     return paid_order(array_values(array_filter(DB::$d['gifts'] ?? [], fn($g) => ($g['status'] ?? '') === 'visas' && trim((string) ($g['name'] ?? '')) !== '')));
 }
 
-function org_tag(?string $org): string { return '<span class="tag tag-' . esc($org) . '">' . ($org === 'nkc' ? 'NKC' : 'Hosiannaskolan') . '</span>'; }
+function org_tag(?string $org): string
+{
+    if ($org === 'both') return org_tag('hosianna') . ' ' . org_tag('nkc'); // gemensamma bilder i galleriet
+    return '<span class="tag tag-' . esc($org) . '">' . ($org === 'nkc' ? 'NKC' : 'Hosiannaskolan') . '</span>';
+}
+// Hör bilden till organisationen? Bilder märkta "both" hör till båda.
+function for_org(array $item, string $org): bool { return $item['org'] === $org || $item['org'] === 'both'; }
 
 function post_cards(string $lang, array $posts): string
 {
@@ -552,7 +558,7 @@ function view_post(array $ctx, array $p): string
 function view_galleri(array $ctx, string $org): string
 {
     $lang = $ctx['lang'];
-    $items = array_values(array_filter(DB::$d['gallery'], fn($g) => $org === '' || $g['org'] === $org));
+    $items = array_values(array_filter(DB::$d['gallery'], fn($g) => $org === '' || for_org($g, $org)));
     usort($items, fn($a, $b) => strcmp((string) ($b['date'] ?? ''), (string) ($a['date'] ?? '')));
     $body = page_head($lang, 'galleri', t($lang, 'nav_gallery')) . '<div class="wrap">' . sections_html($lang, 'galleri', true) . org_filter($lang, '/galleri', $org) . gallery_items($lang, $items) . '</div>';
     return layout($ctx, ['title' => t($lang, 'nav_gallery'), 'active' => 'galleri', 'body' => $body, 'meta' => ['url' => '/galleri']]);
@@ -583,7 +589,7 @@ function view_org(array $ctx, string $key): string
       ' . international_box($lang, $key) . '
     </aside>
   </div>
-  <section class="wrap"><h2>' . t($lang, 'images') . '</h2>' . gallery_items($lang, array_values(array_filter(DB::$d['gallery'], fn($g) => $g['org'] === $key))) . '</section>';
+  <section class="wrap"><h2>' . t($lang, 'images') . '</h2>' . gallery_items($lang, array_values(array_filter(DB::$d['gallery'], fn($g) => for_org($g, $key)))) . '</section>';
     return layout($ctx, ['title' => $o['name'], 'active' => $key, 'body' => $body, 'meta' => ['url' => ORG_PATH[$key]]]);
 }
 

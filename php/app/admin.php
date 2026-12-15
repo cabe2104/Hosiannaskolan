@@ -545,7 +545,7 @@ function apply_gallery(array &$x, array $b): void
     $x['title'] = str($b['title'] ?? '', 200); $x['caption'] = str($b['caption'] ?? '', 500);
     $x['title_en'] = str($b['title_en'] ?? '', 200); $x['caption_en'] = str($b['caption_en'] ?? '', 500);
     $x['date'] = is_date($b['date'] ?? null) ? $b['date'] : ($x['date'] ?? today());
-    $x['org'] = org_of($b['org'] ?? '');
+    $x['org'] = ($b['org'] ?? '') === 'both' ? 'both' : org_of($b['org'] ?? '');
     foreach (['before', 'after'] as $k) {
         if ($f = file_field($k)) { remove_image($x[$k] ?? null); $x[$k] = save_image($f); }
         if (($b['remove_' . $k] ?? '') === '1') { remove_image($x[$k] ?? null); $x[$k] = null; }

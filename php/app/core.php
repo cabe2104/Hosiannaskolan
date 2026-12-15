@@ -20,7 +20,7 @@ const DEMO_PASS = 'hosianna-demo';
 define('DATA_DIR', rtrim($CONFIG['data_dir'], '/\\'));
 define('UPLOAD_DIR', ROOT . '/uploads');
 const ORGS = ['hosianna', 'nkc'];
-const SCHEMA = 10; // höjs när migrate() får nya steg
+const SCHEMA = 11; // höjs när migrate() får nya steg
 
 // Mapparna skapas vid första start. data/ får aldrig visas på webben.
 foreach ([DATA_DIR, DATA_DIR . '/sessions', UPLOAD_DIR] as $dir) if (!is_dir($dir)) mkdir($dir, 0775, true);
@@ -160,6 +160,13 @@ function migrate(array $d): array
     if ($old < 9) $d['settings']['orgs']['nkc']['international'] = "Account holder: Nordanstigs Kristna Cente, Bergevagen 7A, 82077 Gnarp, Sweden\nIBAN: SE0380000812990437413362\nBIC: SWEDSESS\nBank name: Halsinglands Sparbank\nBank address: Storgatan 28, Box 1202, 82415 Hudiksvall";
     // Schema 10: Hosiannaskolans Swishnummer.
     if ($old < 10) $d['settings']['orgs']['hosianna']['swish'] = '123 723 67 63';
+    // Schema 11: skolan och kyrkan har samma byggnad, så galleriet har ett gemensamt före/efter-par.
+    // Exempelparet "Byggnaden på Bergevägen" tas bort (bara om det är orört) och "Det som finns kvar" visas för båda.
+    if ($old < 11) {
+        $d['gallery'] = array_values(array_filter($d['gallery'], fn($g) => !(($g['before'] ?? '') === '/img/galleri/fore-1.jpg' && ($g['after'] ?? '') === '/img/galleri/efter-1.jpg')));
+        foreach ($d['gallery'] as &$g) if (($g['after'] ?? '') === '/img/galleri/efter-2.jpg') $g['org'] = 'both';
+        unset($g);
+    }
     // YouTube-klipp stöds inte längre på startsidan.
     $d['schema'] = SCHEMA;
     foreach ($d['homeMedia'] as $k => $m) if (($m['type'] ?? '') === 'youtube') $d['homeMedia'][$k] = ['type' => 'image', 'src' => '', 'caption' => '', 'caption_en' => '', 'autoplay' => false];

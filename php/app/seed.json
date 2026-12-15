@@ -142,16 +142,6 @@
   },
   "gallery": [
     {
-      "title": "Byggnaden på Bergevägen",
-      "title_en": "The building on Bergevägen",
-      "caption": "Dra i reglaget för att jämföra före och efter branden.",
-      "caption_en": "Drag the slider to compare before and after the fire.",
-      "before": "/img/galleri/fore-1.jpg",
-      "after": "/img/galleri/efter-1.jpg",
-      "date": "2026-12-01",
-      "org": "hosianna"
-    },
-    {
       "title": "Det som finns kvar",
       "title_en": "What remains",
       "caption": "Morgonen efter branden.",
@@ -159,7 +149,7 @@
       "before": "/img/galleri/fore-2.jpg",
       "after": "/img/galleri/efter-2.jpg",
       "date": "2026-12-01",
-      "org": "nkc"
+      "org": "both"
     }
   ]
 }

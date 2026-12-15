@@ -5,6 +5,8 @@ const kr = (n) => Number(n || 0).toLocaleString('sv-SE') + ' kr';
 const PAGE_NAMES = { home: 'Startsidan (Dagbok)', info: 'Startsidan – de tre rutorna', gava: 'Ge en gåva', annonser: 'Annonser', sponsorer: 'Sponsorer', galleri: 'Galleri', hosianna: 'Hosiannaskolan', nkc: 'Nordanstigs Kristna Center' };
 const ORG_NAMES = { hosianna: 'Hosiannaskolan', nkc: 'Nordanstigs Kristna Center' };
 const ORG_OPTS = [['hosianna', 'Hosiannaskolan'], ['nkc', 'Nordanstigs Kristna Center']];
+// Galleribilder kan höra till båda, eftersom skolan och kyrkan har samma byggnad.
+const GALLERY_ORG_OPTS = [['both', 'Båda'], ...ORG_OPTS];
 const isOwner = () => S.me.role === 'owner';
 const TIER_NAMES = { bas: 'Baspaket', mellan: 'Mellanpaket', stor: 'Stora paketet' };
 const TIER_ORDER = ['bas', 'mellan', 'stor'];
@@ -419,7 +421,7 @@ function renderGallery() {
     ${list.length ? `<div class="cards">${list.map((g) => `
       <div class="card">
         <div class="pair">${g.before ? `<img src="${esc(g.before)}" alt="Före">` : '<span>Ingen före-bild</span>'}${g.after ? `<img src="${esc(g.after)}" alt="Efter">` : '<span>Ingen efter-bild</span>'}</div>
-        <div class="card-body"><h3>${esc(g.title)}</h3>${g.org === 'nkc' ? '<span class="tag">NKC</span> ' : ''}<span class="sub muted">${esc(g.date || '')}</span></div>
+        <div class="card-body"><h3>${esc(g.title)}</h3>${g.org === 'nkc' ? '<span class="tag">NKC</span> ' : g.org === 'both' ? '<span class="tag">Båda</span> ' : ''}<span class="sub muted">${esc(g.date || '')}</span></div>
         <div class="actions"><button data-edit="${g.id}">Redigera</button><button class="danger" data-del="${g.id}">Ta bort</button></div>
       </div>`).join('')}</div>` : '<div class="panel empty">Inga bilder ännu. Lägg till ett före/efter-par – eller bara en bild i taget och komplettera med efter-bilden senare.</div>'}`;
   $('#new-g').onclick = () => galleryForm();
@@ -427,7 +429,7 @@ function renderGallery() {
   document.querySelectorAll('[data-del]').forEach((b) => (b.onclick = async () => { if (!confirmDel('bilderna')) return; await api('DELETE', '/gallery/' + b.dataset.del); load(); }));
 }
 function galleryForm(g) {
-  const isNew = !g; g = g || { date: S.today, org: 'hosianna' };
+  const isNew = !g; g = g || { date: S.today, org: 'both' };
   openForm({
     title: isNew ? 'Nya bilder' : 'Redigera bilder',
     fields: [
@@ -438,7 +440,7 @@ function galleryForm(g) {
       EN_OPEN, { name: 'title_en', label: 'Title', value: g.title_en }, { name: 'caption_en', label: 'Caption', type: 'textarea', rows: 3, value: g.caption_en }, EN_CLOSE,
       { type: 'html', html: '<div class="grid-2">' },
       { name: 'date', label: 'Datum', type: 'date', value: g.date },
-      { name: 'org', label: 'Hör till', type: 'select', value: g.org, options: ORG_OPTS },
+      { name: 'org', label: 'Hör till', type: 'select', value: g.org, options: GALLERY_ORG_OPTS },
       { type: 'html', html: '</div>' },
     ],
     submit: (fd) => isNew ? api('POST', '/gallery', fd) : api('PUT', '/gallery/' + g.id, fd),
