@@ -479,10 +479,10 @@ function view_sponsorer(array $ctx): string
     $body = page_head($lang, 'sponsorer', t($lang, 'sponsors_page_title')) . '
   <div class="wrap">
     ' . sections_html($lang, 'sponsorer', true) . '
-    ' . (!$ads && !$givers ? '<div class="empty-sponsors"><p>' . t($lang, 'no_sponsors') . '</p><a class="btn" href="/annonser">' . t($lang, 'advertise_cta') . '</a></div>' : '') . '
+    <p class="sponsor-cta"><a class="btn" href="/annonser">' . t($lang, 'advertise_cta') . '</a> <a class="btn btn-ghost" href="/ge">' . t($lang, 'give_now') . '</a></p>
+    ' . (!$ads && !$givers ? '<div class="empty-sponsors"><p>' . t($lang, 'no_sponsors') . '</p></div>' : '') . '
     ' . ($ads ? '<section class="sponsor-level"><h2>' . t($lang, 'sponsors_companies') . '</h2>' . sponsor_list($lang, $ads) . '</section>' : '') . '
     ' . ($givers ? '<section class="sponsor-level"><h2>' . t($lang, 'sponsors_private') . '</h2>' . $people . '</section>' : '') . '
-    ' . ($ads || $givers ? '<p class="sponsor-cta"><a class="btn" href="/annonser">' . t($lang, 'advertise_cta') . '</a> <a class="btn btn-ghost" href="/ge">' . t($lang, 'give_now') . '</a></p>' : '') . '
   </div>';
     return layout($ctx, ['title' => t($lang, 'nav_sponsors'), 'active' => 'sponsorer', 'body' => $body, 'meta' => ['url' => '/sponsorer']]);
 }
