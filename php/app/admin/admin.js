@@ -482,7 +482,7 @@ function sectionForm(s, page) {
 function renderPackages() {
   const list = [...S.packages].sort((a, b) => TIER_ORDER.indexOf(tierOf(a)) - TIER_ORDER.indexOf(tierOf(b)) || a.price - b.price);
   $('#view').innerHTML = `<div class="toolbar"><h1>Paket & priser</h1><button class="btn btn-sm" id="new-p">+ Nytt paket</button></div>
-    <p class="help"><strong>Baspaket:</strong> företagsnamnet visas på sidan Sponsorer. <strong>Mellanpaket:</strong> loggan visas på sidan Sponsorer. <strong>Stora paketet:</strong> loggan rullar på startsidan med länk till hemsida, Facebook och Instagram, och visas också på sidan Sponsorer. Paketen har ingen giltighetstid.</p>
+    <p class="help"><strong>Baspaket:</strong> företagsnamnet visas på sidan Sponsorer. <strong>Mellanpaket:</strong> loggan visas på sidan Sponsorer. <strong>Stora paketet:</strong> loggan rullar på startsidan med länk till hemsida, Facebook och Instagram, och visas också på sidan Sponsorer. Flergångsstödjare visas också i bildspelet på startsidan, oavsett paket. Paketen har ingen giltighetstid.</p>
     <p class="help">Priset är ett <em>frånpris</em>. Företaget kan skriva in ett högre belopp, och det beloppet står då på beställningen. Ett lägre belopp går inte att skicka. Med frånpris 0 väljer företaget själv beloppet.</p>
     <div class="table-wrap"><table><thead><tr><th>Namn</th><th>Typ</th><th>Frånpris</th><th>Beskrivning</th><th>Visas</th><th></th></tr></thead><tbody>
     ${list.map((p) => `<tr><td><strong>${esc(p.name)}</strong></td><td>${esc(TIER_NAMES[tierOf(p)])}</td><td class="num">${p.price ? 'från ' + kr(p.price) : '<span class="pill unpaid">Ej satt</span>'}</td><td>${esc(p.description)}</td>
@@ -813,7 +813,7 @@ const HELP = [
       <li><strong>Avböjd</strong> – för beställningar ni inte vill ta emot.</li>
       <li><em>Lägg till annons manuellt</em> – för företag som har betalat på annat sätt.</li>
     </ul>
-    <p><strong>Baspaket</strong> visar företagsnamnet på sidan Sponsorer. <strong>Mellanpaket</strong> visar loggan där. <strong>Stora paketet</strong> visar loggan även i bildspelet på startsidan, med länkar. Den som betalat senast står först.</p>`],
+    <p><strong>Baspaket</strong> visar företagsnamnet på sidan Sponsorer. <strong>Mellanpaket</strong> visar loggan där. <strong>Stora paketet</strong> visar loggan även i bildspelet på startsidan, med länkar. Flergångsstödjare visas också där, oavsett paket. Den som betalat senast står först.</p>`],
   ['Faktura', `
     <ol>
       <li>Kontrollera beställningen (företag, belopp, fakturamejl). Ändra under <em>Redigera</em> om något är fel.</li>
