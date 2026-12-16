@@ -514,6 +514,7 @@ function apply_section(array &$x, array $b): void
     $x['heading'] = str($b['heading'] ?? '', 200); $x['body'] = str($b['body'] ?? '', 20000);
     $x['heading_en'] = str($b['heading_en'] ?? '', 200); $x['body_en'] = str($b['body_en'] ?? '', 20000);
     if (isset($b['order']) && $b['order'] !== '') $x['order'] = (int) $b['order'];
+    $x['imagePos'] = ($b['imagePos'] ?? '') === 'above' ? 'above' : 'below';
 }
 function apply_package(array &$x, array $b): void
 {

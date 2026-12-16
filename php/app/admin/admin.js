@@ -462,11 +462,11 @@ function galleryForm(g) {
 // ---------- Texter ----------
 function renderSections() {
   $('#view').innerHTML = `<div class="toolbar"><h1>Texter på webbplatsen</h1></div>
-    <p class="help">Varje sida är byggd av textblock i den ordning de står här. Den första texten blir sidans rubrik och ingress, och dess bild visas under ingressen. I de andra blocken visas bilden stor ovanför texten. Växla gärna mellan text och bild, så blir sidan lättare att läsa. Lägg till block med <strong>+ Nytt textblock</strong>, välj bild under <strong>Redigera</strong> och flytta blocken med pilarna. Rubriken får vara tom. De stora bilderna högst upp på startsidan ändrar du under <a href="#hero">Bildspel</a>, och bilderna i galleriet under <a href="#gallery">Galleri</a>.</p>
+    <p class="help">Varje sida är byggd av textblock i den ordning de står här. Den första texten blir sidans rubrik och ingress, och dess bild visas under ingressen. I de andra blocken visas bilden stor under texten, eller ovanför om du väljer det under Redigera. Växla gärna mellan text och bild, så blir sidan lättare att läsa. Lägg till block med <strong>+ Nytt textblock</strong>, välj bild under <strong>Redigera</strong> och flytta blocken med pilarna. Rubriken får vara tom. De stora bilderna högst upp på startsidan ändrar du under <a href="#hero">Bildspel</a>, och bilderna i galleriet under <a href="#gallery">Galleri</a>.</p>
     ${Object.entries(PAGE_NAMES).map(([page, name]) => {
       const list = S.sections.filter((s) => s.page === page).sort((a, b) => a.order - b.order);
       return `<div class="page-group"><h2>${esc(name)} <span><a class="btn btn-ghost btn-sm" href="${({ home: '/', annonser: '/annonser', galleri: '/galleri', hosianna: '/hosiannaskolan', nkc: '/nkc' })[page]}" target="_blank">Visa sidan</a> <button class="btn btn-sm" data-add="${page}">+ Nytt textblock</button></span></h2>
-      ${list.map((s, i) => `<div class="section-row">${s.image ? `<img src="${esc(s.image)}" alt="" class="section-thumb">` : '<span class="section-thumb none">Ingen bild</span>'}<div><span class="first">${esc(blockPlace(page, i))}</span>${s.body_en ? '' : ' <span class="pill unpaid">saknar engelska</span>'}<h3>${esc(s.heading || '(utan rubrik)')}</h3><p>${esc((s.body || '').slice(0, 180))}${(s.body || '').length > 180 ? '…' : ''}</p></div>
+      ${list.map((s, i) => `<div class="section-row">${s.image ? `<img src="${esc(s.image)}" alt="" class="section-thumb">` : '<span class="section-thumb none">Ingen bild</span>'}<div><span class="first">${esc(blockPlace(page, i))}</span>${s.image && i > 0 ? ` <span class="muted sub">· bild ${s.imagePos === 'above' ? 'ovanför' : 'under'} texten</span>` : ''}${s.body_en ? '' : ' <span class="pill unpaid">saknar engelska</span>'}<h3>${esc(s.heading || '(utan rubrik)')}</h3><p>${esc((s.body || '').slice(0, 180))}${(s.body || '').length > 180 ? '…' : ''}</p></div>
         <div class="actions">${i > 0 ? `<button data-up="${s.id}" title="Flytta upp">↑</button>` : ''}${i < list.length - 1 ? `<button data-down="${s.id}" title="Flytta ned">↓</button>` : ''}<button data-edit="${s.id}">Redigera</button><button class="danger" data-del="${s.id}">Ta bort</button></div></div>`).join('') || '<p class="muted">Inga texter.</p>'}</div>`;
     }).join('')}`;
   document.querySelectorAll('[data-add]').forEach((b) => (b.onclick = () => sectionForm(null, b.dataset.add)));
@@ -497,7 +497,8 @@ function sectionForm(s, page) {
       { name: 'heading', label: 'Rubrik', value: s.heading },
       { name: 'body', label: 'Text', type: 'textarea', rows: 12, value: s.body, help: 'Tom rad = nytt stycke. **fet text** för fetstil. Länkar blir klickbara.' },
       EN_OPEN, { name: 'heading_en', label: 'Heading', value: s.heading_en }, { name: 'body_en', label: 'Text', type: 'textarea', rows: 10, value: s.body_en }, EN_CLOSE,
-      { type: 'file', name: 'image', label: 'Bild (valfri)', current: s.image, removeName: 'removeImage', help: 'Visas stor ovanför texten (i det första blocket under ingressen).' },
+      { type: 'file', name: 'image', label: 'Bild (valfri)', current: s.image, removeName: 'removeImage', help: 'Visas stor i blocket. I det första blocket visas den under ingressen.' },
+      { name: 'imagePos', label: 'Bildens placering', type: 'select', value: s.imagePos === 'above' ? 'above' : 'below', options: [['below', 'Under texten'], ['above', 'Ovanför texten']] },
     ],
     submit: (fd) => isNew ? api('POST', '/sections', fd) : api('PUT', '/sections/' + s.id, fd),
   });

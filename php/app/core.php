@@ -20,7 +20,7 @@ const DEMO_PASS = 'hosianna-demo';
 define('DATA_DIR', rtrim($CONFIG['data_dir'], '/\\'));
 define('UPLOAD_DIR', ROOT . '/uploads');
 const ORGS = ['hosianna', 'nkc'];
-const SCHEMA = 16; // höjs när migrate() får nya steg
+const SCHEMA = 17; // höjs när migrate() får nya steg
 
 // Mapparna skapas vid första start. data/ får aldrig visas på webben.
 foreach ([DATA_DIR, DATA_DIR . '/sessions', UPLOAD_DIR] as $dir) if (!is_dir($dir)) mkdir($dir, 0775, true);
@@ -187,6 +187,12 @@ function migrate(array $d): array
         $d['mailTemplates']['economy'][$f] = str_replace(['Referensnummer:       {ordernummer}', '{ordernummer}'], ['Beställningsnr:       {beställningsnr}', '{beställningsnr}'], $cur);
     }
     if ($old < 16) migrate_home_blocks($d);
+    // Schema 17: bilden i ett textblock visas under texten, utom startsidans text 2 (den enskilda bilden före texten).
+    if ($old < 17) {
+        $h = array_keys(array_filter($d['sections'], fn($x) => $x['page'] === 'home'));
+        usort($h, fn($a, $b) => ($d['sections'][$a]['order'] ?? 0) <=> ($d['sections'][$b]['order'] ?? 0));
+        if (isset($h[1]) && !empty($d['sections'][$h[1]]['image'])) $d['sections'][$h[1]]['imagePos'] ??= 'above';
+    }
     // YouTube-klipp stöds inte längre på startsidan.
     $d['schema'] = SCHEMA;
     foreach ($d['homeMedia'] as $k => $m) if (($m['type'] ?? '') === 'youtube') $d['homeMedia'][$k] = ['type' => 'image', 'src' => '', 'caption' => '', 'caption_en' => '', 'autoplay' => false];
@@ -215,6 +221,7 @@ function migrate_home_blocks(array &$d): void
         $to = $secs[$n] ?? null;
         if (!$m || ($m['type'] ?? '') !== 'image' || empty($m['src']) || $to === null || !empty($d['sections'][$to]['image'])) continue;
         $d['sections'][$to]['image'] = $m['src'];
+        $d['sections'][$to]['imagePos'] = 'above';
         $d['homeMedia'][$slot] = ['type' => 'image', 'src' => '', 'caption' => '', 'caption_en' => '', 'autoplay' => false];
     }
 }

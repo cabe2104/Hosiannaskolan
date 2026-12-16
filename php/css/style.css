@@ -87,6 +87,7 @@ p { margin: 0 0 1em; }
 .text-section:last-child { border-bottom: 0; }
 /* Blockets bild visas stor ovanför texten. */
 .section-img { display: block; width: 100%; height: auto; max-height: 80vh; object-fit: cover; border-radius: var(--radius); margin: 0 0 24px; }
+.img-below .section-img { margin: 24px 0 0; }
 .home-text .text-section { border-bottom: 0; padding: 32px 0; }
 .head-img { display: block; width: 100%; max-height: 520px; object-fit: cover; border-radius: var(--radius); margin: 24px 0 0; }
 .org-main > .head-img { margin: 0 0 8px; }

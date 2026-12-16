@@ -138,15 +138,18 @@ function sections_html(string $lang, string $page, bool $skipFirst = false): str
     $list = page_sections($page);
     return section_blocks($lang, $skipFirst ? array_slice($list, 1) : $list);
 }
-// Textblocken på en sida: blockets bild (Admin → Texter) visas stor ovanför texten,
-// så att sidan växlar mellan bild och text.
+// Textblocken på en sida: blockets bild (Admin → Texter) visas stor under texten,
+// eller ovanför om det är valt för blocket, så att sidan växlar mellan bild och text.
 function section_blocks(string $lang, array $list): string
 {
-    return implode('', array_map(fn($x) => '
-    <section class="text-section' . (!empty($x['image']) ? ' has-image' : '') . '">
-      ' . (!empty($x['image']) ? '<img src="' . esc($x['image']) . '" alt="" class="section-img" loading="lazy">' : '') . '
-      ' . (L($lang, $x, 'heading') !== '' ? '<h2>' . esc(L($lang, $x, 'heading')) . '</h2>' : '') . '<div class="prose">' . rich_text(L($lang, $x, 'body')) . '</div>
-    </section>', $list));
+    return implode('', array_map(function ($x) use ($lang) {
+        $img = !empty($x['image']) ? '<img src="' . esc($x['image']) . '" alt="" class="section-img" loading="lazy">' : '';
+        $above = ($x['imagePos'] ?? 'below') === 'above';
+        return '
+    <section class="text-section' . ($img ? ' has-image img-' . ($above ? 'above' : 'below') : '') . '">
+      ' . ($above ? $img : '') . (L($lang, $x, 'heading') !== '' ? '<h2>' . esc(L($lang, $x, 'heading')) . '</h2>' : '') . '<div class="prose">' . rich_text(L($lang, $x, 'body')) . '</div>' . ($above ? '' : $img) . '
+    </section>';
+    }, $list));
 }
 // Bilden som hör till sidans första text (rubrik och ingress) visas under ingressen.
 function head_img(?array $f): string
