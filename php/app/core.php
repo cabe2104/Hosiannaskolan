@@ -20,7 +20,7 @@ const DEMO_PASS = 'hosianna-demo';
 define('DATA_DIR', rtrim($CONFIG['data_dir'], '/\\'));
 define('UPLOAD_DIR', ROOT . '/uploads');
 const ORGS = ['hosianna', 'nkc'];
-const SCHEMA = 15; // höjs när migrate() får nya steg
+const SCHEMA = 16; // höjs när migrate() får nya steg
 
 // Mapparna skapas vid första start. data/ får aldrig visas på webben.
 foreach ([DATA_DIR, DATA_DIR . '/sessions', UPLOAD_DIR] as $dir) if (!is_dir($dir)) mkdir($dir, 0775, true);
@@ -186,10 +186,47 @@ function migrate(array $d): array
         $cur = $d['mailTemplates']['economy'][$f] ?? '';
         $d['mailTemplates']['economy'][$f] = str_replace(['Referensnummer:       {ordernummer}', '{ordernummer}'], ['Beställningsnr:       {beställningsnr}', '{beställningsnr}'], $cur);
     }
+    if ($old < 16) migrate_home_blocks($d);
     // YouTube-klipp stöds inte längre på startsidan.
     $d['schema'] = SCHEMA;
     foreach ($d['homeMedia'] as $k => $m) if (($m['type'] ?? '') === 'youtube') $d['homeMedia'][$k] = ['type' => 'image', 'src' => '', 'caption' => '', 'caption_en' => '', 'autoplay' => false];
     return $d;
+}
+
+// Schema 16: startsidans text delas i tre block (text 1 under bildspelet, text 2 före rutorna,
+// resten efter företagen), och bilderna på plats 1 och 2 under Bildspel flyttas till block 2 och 3
+// under Texter. Videor ligger kvar på sina platser. Texter som inte känns igen lämnas orörda.
+function migrate_home_blocks(array &$d): void
+{
+    $idx = array_keys(array_filter($d['sections'], fn($x) => $x['page'] === 'home'));
+    if (count($idx) === 1) {
+        $i0 = $idx[0]; $x = $d['sections'][$i0];
+        $sv = split_home_text((string) ($x['body'] ?? ''), 'Här hade barn', 'Nu står vi', 'Vi vill fortsätta');
+        $en = trim((string) ($x['body_en'] ?? '')) === '' ? ['', '', ''] : split_home_text((string) $x['body_en'], 'This was where', 'We are now facing', 'We want to continue');
+        if ($sv && $en) {
+            $d['sections'][$i0]['body'] = $sv[0]; $d['sections'][$i0]['body_en'] = $en[0];
+            foreach ([1, 2] as $n) $d['sections'][] = ['id' => id(), 'page' => 'home', 'order' => (int) ($x['order'] ?? 1) + $n, 'heading' => '', 'body' => $sv[$n], 'heading_en' => '', 'body_en' => $en[$n], 'image' => null];
+        }
+    }
+    $secs = array_keys(array_filter($d['sections'], fn($x) => $x['page'] === 'home'));
+    usort($secs, fn($a, $b) => ($d['sections'][$a]['order'] ?? 0) <=> ($d['sections'][$b]['order'] ?? 0));
+    foreach (['a' => 1, 'b' => 2] as $slot => $n) {
+        $m = $d['homeMedia'][$slot] ?? null;
+        $to = $secs[$n] ?? null;
+        if (!$m || ($m['type'] ?? '') !== 'image' || empty($m['src']) || $to === null || !empty($d['sections'][$to]['image'])) continue;
+        $d['sections'][$to]['image'] = $m['src'];
+        $d['homeMedia'][$slot] = ['type' => 'image', 'src' => '', 'caption' => '', 'caption_en' => '', 'autoplay' => false];
+    }
+}
+// Delar texten i stycken: [stycken före $h, stycken $i till $w, stycken $h till $i och från $w]. Null om ordningen inte stämmer.
+function split_home_text(string $body, string $h, string $i, string $w): ?array
+{
+    $p = preg_split("/\n\s*\n/", trim(str_replace("\r\n", "\n", $body)));
+    $at = function (string $s) use ($p) { foreach ($p as $k => $q) if (str_starts_with(trim($q), $s)) return $k; return -1; };
+    [$H, $I, $W] = [$at($h), $at($i), $at($w)];
+    if ($H < 1 || $I <= $H || $W <= $I) return null;
+    $j = fn(array $a) => implode("\n\n", array_map('trim', $a));
+    return [$j(array_slice($p, 0, $H)), $j(array_slice($p, $I, $W - $I)), $j(array_merge(array_slice($p, $H, $I - $H), array_slice($p, $W)))];
 }
 
 // ---------- Språk ----------

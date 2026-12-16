@@ -136,11 +136,16 @@ function page_sections(string $page): array
 function sections_html(string $lang, string $page, bool $skipFirst = false): string
 {
     $list = page_sections($page);
-    if ($skipFirst) $list = array_slice($list, 1);
+    return section_blocks($lang, $skipFirst ? array_slice($list, 1) : $list);
+}
+// Textblocken på en sida: blockets bild (Admin → Texter) visas stor ovanför texten,
+// så att sidan växlar mellan bild och text.
+function section_blocks(string $lang, array $list): string
+{
     return implode('', array_map(fn($x) => '
     <section class="text-section' . (!empty($x['image']) ? ' has-image' : '') . '">
-      ' . (!empty($x['image']) ? '<img src="' . esc($x['image']) . '" alt="" class="section-img">' : '') . '
-      <div>' . (L($lang, $x, 'heading') !== '' ? '<h2>' . esc(L($lang, $x, 'heading')) . '</h2>' : '') . '<div class="prose">' . rich_text(L($lang, $x, 'body')) . '</div></div>
+      ' . (!empty($x['image']) ? '<img src="' . esc($x['image']) . '" alt="" class="section-img" loading="lazy">' : '') . '
+      ' . (L($lang, $x, 'heading') !== '' ? '<h2>' . esc(L($lang, $x, 'heading')) . '</h2>' : '') . '<div class="prose">' . rich_text(L($lang, $x, 'body')) . '</div>
     </section>', $list));
 }
 // Bilden som hör till sidans första text (rubrik och ingress) visas under ingressen.
@@ -386,10 +391,15 @@ function info_boxes(string $lang): string
 function view_home(array $ctx, string $org): string
 {
     $lang = $ctx['lang'];
-    $f = page_sections('home')[0] ?? null;
-    $body = hero_show($lang, $f) . hero_intro($lang, $f) . media_block($lang, 'a') . info_boxes($lang)
-        . '<div class="wrap">' . ad_slideshow($lang) . '</div>' . media_block($lang, 'b') . '
-  <div class="wrap narrow">' . sections_html($lang, 'home', true) . '</div>
+    // Ordning: bildspel, text 1 och knapparna, text 2 (med sin bild), rutorna och företagen,
+    // resten av texterna och sist dagboksinläggen. Bilderna hör till textblocken under Admin → Texter.
+    // (Plats 1 och 2 under Bildspel visas bara om det finns en video kvar där.)
+    $secs = page_sections('home');
+    $f = $secs[0] ?? null;
+    $narrow = fn(array $l) => $l ? '<div class="wrap narrow home-text">' . section_blocks($lang, $l) . '</div>' : '';
+    $body = hero_show($lang, $f) . hero_intro($lang, $f) . media_block($lang, 'a') . $narrow(array_slice($secs, 1, 1))
+        . info_boxes($lang) . '<div class="wrap">' . ad_slideshow($lang) . '</div>'
+        . $narrow(array_slice($secs, 2)) . media_block($lang, 'b') . '
   <section class="wrap feed">
     <div class="feed-head"><div><h2>' . t($lang, 'diary_entries') . '</h2></div>' . org_filter($lang, '/', $org) . '</div>
     ' . post_cards($lang, published_posts($org)) . '

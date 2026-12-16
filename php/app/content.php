@@ -28,9 +28,9 @@ function content_sections(string $s): array
 {
     $out = []; $cur = null;
     foreach (explode("\n", $s) as $line) {
-        if (preg_match('/^#\s+(.*)$/', $line, $m)) {
+        if (preg_match('/^#(?:\s+(.*))?$/', $line, $m)) { // en rad med bara # = nytt block utan rubrik
             if ($cur) $out[] = $cur;
-            $cur = ['heading' => trim($m[1]), 'body' => ''];
+            $cur = ['heading' => trim($m[1] ?? ''), 'body' => ''];
         } else {
             if (!$cur) { if (trim($line) === '') continue; $cur = ['heading' => '', 'body' => '']; }
             $cur['body'] .= $line . "\n";

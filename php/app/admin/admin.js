@@ -386,7 +386,7 @@ function renderHero() {
 }
 
 // ---------- Bild/video-platserna på startsidan ----------
-const SLOT_NAMES = { a: 'Plats 1 – under texten och knapparna, före rutorna 1–3', b: 'Plats 2 – efter rutorna 1–3, före företagen' };
+const SLOT_NAMES = { a: 'Plats 1 – under text 1 och knapparna', b: 'Plats 2 – efter den sista texten' };
 function mediaPreview(m) {
   if (!m || !m.src) return '<div class="media-empty">Tom – visas inte på startsidan</div>';
   if (m.type === 'video') return `<video src="${esc(m.src)}" class="hero-thumb" muted preload="metadata"></video>`;
@@ -394,10 +394,12 @@ function mediaPreview(m) {
 }
 function renderMediaSlots() {
   const M = S.homeMedia || {};
+  // Bilderna på startsidan läggs nu under Texter. Platserna visas bara så länge det ligger en video kvar.
+  if (!['a', 'b'].some((k) => M[k] && M[k].src)) return;
   const kind = { image: 'Stillbild', video: 'Videofil' };
   $('#view').insertAdjacentHTML('beforeend', `
     <div class="toolbar" style="margin-top:40px"><h1>Bilder och video på startsidan</h1></div>
-    <p class="help">Två platser mellan texterna på startsidan. Varje plats kan ha en stillbild eller en kort videofil. Håll videofilerna korta, eftersom stora filer gör sidan långsam.</p>
+    <p class="help">Bilderna på startsidan lägger du nu under <a href="#sections">Texter</a> (en bild per textblock). Här ligger en video kvar. Den visas tills du tar bort den, och sedan försvinner den här rutan.</p>
     <div class="cards">${['a', 'b'].map((k) => { const m = M[k] || {}; return `
       <div class="card">${mediaPreview(m)}
         <div class="card-body"><span class="sub muted">${esc(SLOT_NAMES[k])}</span><h3>${m.src ? esc(m.caption || '(ingen bildtext)') : 'Tom'}</h3>${m.src ? `<span class="sub muted">${kind[m.type] || ''}${m.type === 'video' && m.autoplay ? ' · spelas automatiskt utan ljud' : ''}</span>` : ''}</div>
@@ -460,11 +462,11 @@ function galleryForm(g) {
 // ---------- Texter ----------
 function renderSections() {
   $('#view').innerHTML = `<div class="toolbar"><h1>Texter på webbplatsen</h1></div>
-    <p class="help">Den första texten på varje sida blir sidans rubrik och ingress, och dess bild visas under ingressen. Lägg till fler textblock för att bygga ut sidan. De stora bilderna högst upp på startsidan ändrar du under <a href="#hero">Bildspel</a>, och bilderna i galleriet under <a href="#gallery">Galleri</a>.</p>
+    <p class="help">Varje sida är byggd av textblock i den ordning de står här. Den första texten blir sidans rubrik och ingress, och dess bild visas under ingressen. I de andra blocken visas bilden stor ovanför texten. Växla gärna mellan text och bild, så blir sidan lättare att läsa. Lägg till block med <strong>+ Nytt textblock</strong>, välj bild under <strong>Redigera</strong> och flytta blocken med pilarna. Rubriken får vara tom. De stora bilderna högst upp på startsidan ändrar du under <a href="#hero">Bildspel</a>, och bilderna i galleriet under <a href="#gallery">Galleri</a>.</p>
     ${Object.entries(PAGE_NAMES).map(([page, name]) => {
       const list = S.sections.filter((s) => s.page === page).sort((a, b) => a.order - b.order);
       return `<div class="page-group"><h2>${esc(name)} <span><a class="btn btn-ghost btn-sm" href="${({ home: '/', annonser: '/annonser', galleri: '/galleri', hosianna: '/hosiannaskolan', nkc: '/nkc' })[page]}" target="_blank">Visa sidan</a> <button class="btn btn-sm" data-add="${page}">+ Nytt textblock</button></span></h2>
-      ${list.map((s, i) => `<div class="section-row"><div>${i === 0 ? '<span class="first">Sidrubrik & ingress</span>' : ''}${s.body_en ? '' : ' <span class="pill unpaid">saknar engelska</span>'}<h3>${esc(s.heading || '(utan rubrik)')}</h3><p>${esc((s.body || '').slice(0, 180))}${(s.body || '').length > 180 ? '…' : ''}</p></div>
+      ${list.map((s, i) => `<div class="section-row">${s.image ? `<img src="${esc(s.image)}" alt="" class="section-thumb">` : '<span class="section-thumb none">Ingen bild</span>'}<div><span class="first">${esc(blockPlace(page, i))}</span>${s.body_en ? '' : ' <span class="pill unpaid">saknar engelska</span>'}<h3>${esc(s.heading || '(utan rubrik)')}</h3><p>${esc((s.body || '').slice(0, 180))}${(s.body || '').length > 180 ? '…' : ''}</p></div>
         <div class="actions">${i > 0 ? `<button data-up="${s.id}" title="Flytta upp">↑</button>` : ''}${i < list.length - 1 ? `<button data-down="${s.id}" title="Flytta ned">↓</button>` : ''}<button data-edit="${s.id}">Redigera</button><button class="danger" data-del="${s.id}">Ta bort</button></div></div>`).join('') || '<p class="muted">Inga texter.</p>'}</div>`;
     }).join('')}`;
   document.querySelectorAll('[data-add]').forEach((b) => (b.onclick = () => sectionForm(null, b.dataset.add)));
@@ -480,6 +482,12 @@ function renderSections() {
   document.querySelectorAll('[data-up]').forEach((b) => (b.onclick = () => move(b.dataset.up, -1)));
   document.querySelectorAll('[data-down]').forEach((b) => (b.onclick = () => move(b.dataset.down, 1)));
 }
+// Var blocket visas på sidan.
+function blockPlace(page, i) {
+  if (i === 0) return page === 'home' ? 'Text 1 – rubriken på bildspelet, texten under' : 'Sidrubrik & ingress';
+  if (page === 'home') return i === 1 ? 'Text 2 – före rutorna och företagen' : `Text ${i + 1} – efter rutorna och företagen`;
+  return 'Textblock ' + (i + 1);
+}
 function sectionForm(s, page) {
   const isNew = !s; s = s || { page };
   openForm({
@@ -489,7 +497,7 @@ function sectionForm(s, page) {
       { name: 'heading', label: 'Rubrik', value: s.heading },
       { name: 'body', label: 'Text', type: 'textarea', rows: 12, value: s.body, help: 'Tom rad = nytt stycke. **fet text** för fetstil. Länkar blir klickbara.' },
       EN_OPEN, { name: 'heading_en', label: 'Heading', value: s.heading_en }, { name: 'body_en', label: 'Text', type: 'textarea', rows: 10, value: s.body_en }, EN_CLOSE,
-      { type: 'file', name: 'image', label: 'Bild (valfri)', current: s.image, removeName: 'removeImage' },
+      { type: 'file', name: 'image', label: 'Bild (valfri)', current: s.image, removeName: 'removeImage', help: 'Visas stor ovanför texten (i det första blocket under ingressen).' },
     ],
     submit: (fd) => isNew ? api('POST', '/sections', fd) : api('PUT', '/sections/' + s.id, fd),
   });

@@ -85,12 +85,12 @@ p { margin: 0 0 1em; }
 
 .text-section { padding: 40px 0; border-bottom: 1px solid var(--line); }
 .text-section:last-child { border-bottom: 0; }
-.text-section.has-image { display: grid; grid-template-columns: 220px 1fr; gap: 28px; align-items: start; }
-.section-img { border-radius: var(--radius); }
+/* Blockets bild visas stor ovanför texten. */
+.section-img { display: block; width: 100%; height: auto; max-height: 80vh; object-fit: cover; border-radius: var(--radius); margin: 0 0 24px; }
+.home-text .text-section { border-bottom: 0; padding: 32px 0; }
 .head-img { display: block; width: 100%; max-height: 520px; object-fit: cover; border-radius: var(--radius); margin: 24px 0 0; }
 .org-main > .head-img { margin: 0 0 8px; }
 .info-img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: var(--radius); margin-bottom: 14px; }
-@media (max-width: 640px) { .text-section.has-image { grid-template-columns: 1fr; } }
 .prose p:last-child { margin-bottom: 0; }
 
 .band { background: var(--paper-2); padding: 56px 0; margin: 40px 0; border-block: 1px solid var(--line); }
