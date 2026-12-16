@@ -128,6 +128,7 @@ function reminder_mail(array $ad, ?array $tpl = null, string $key = 'recurring')
 // Bara ett mejl som faktiskt skickats räknas: då flyttas nästa utskick fram x månader.
 function send_ad_mail(int $i, string $key, bool $manual = false): array
 {
+    if (empty(DB::$d['ads'][$i]['renewToken'])) DB::$d['ads'][$i]['renewToken'] = bin2hex(random_bytes(16));
     $ad = DB::$d['ads'][$i];
     $m = reminder_mail($ad, null, $key);
     $r = send_mail($ad['email'], $m['subject'], $m['text']);

@@ -121,9 +121,12 @@ if ($method === 'GET' || $method === 'HEAD') {
     if ($path === '/annonsera') redirect('/annonser', 301);
     if ($path === '/annonser') html(view_annonser($ctx, null, null, ['org' => $org_param($_GET['org'] ?? '') ?: null]));
     // Dold sida för flergångsstödjare: länken kommer i mejlet efter x månader.
-    if (preg_match('#^/stod/(\w+)$#', $path, $m)) {
-        $ad = null; foreach (DB::$d['ads'] as $a) if (($a['renewToken'] ?? '') === $m[1] && !empty($a['recurring'])) $ad = $a;
+    // Koden plockas ut även om mejlprogrammet råkat få med ett tecken efter länken (punkt, mellanslag m.m.).
+    if (preg_match('#^/stod(?:/([0-9A-Za-z]*).*)?$#', $path, $m)) {
+        $tok = $m[1] ?? '';
+        $ad = null; if ($tok !== '') foreach (DB::$d['ads'] as $a) if (($a['renewToken'] ?? '') === $tok && !empty($a['recurring'])) $ad = $a;
         header('X-Robots-Tag: noindex');
+        if (!$ad && $tok === 'exempel') html(view_simple($ctx, t($lang, 'sample_link'), '<p>' . t($lang, 'sample_link_text') . '</p>'));
         if (!$ad) html(view_simple($ctx, t($lang, 'invalid_link'), '<p>' . t($lang, 'invalid_link_text') . ' <a href="/annonser">' . t($lang, 'new_order') . '</a>.</p>'), 404);
         if (!empty($ad['renewedBy'])) html(view_simple($ctx, t($lang, 'invalid_link'), '<p>' . t($lang, 'invalid_link_text') . ' <a href="/annonser">' . t($lang, 'new_order') . '</a>.</p>'));
         html(view_annonser($ctx, $ad, null, ['recurring' => true], 'stod'));

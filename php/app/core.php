@@ -20,7 +20,7 @@ const DEMO_PASS = 'hosianna-demo';
 define('DATA_DIR', rtrim($CONFIG['data_dir'], '/\\'));
 define('UPLOAD_DIR', ROOT . '/uploads');
 const ORGS = ['hosianna', 'nkc'];
-const SCHEMA = 17; // höjs när migrate() får nya steg
+const SCHEMA = 18; // höjs när migrate() får nya steg
 
 // Mapparna skapas vid första start. data/ får aldrig visas på webben.
 foreach ([DATA_DIR, DATA_DIR . '/sessions', UPLOAD_DIR] as $dir) if (!is_dir($dir)) mkdir($dir, 0775, true);
@@ -193,6 +193,8 @@ function migrate(array $d): array
         usort($h, fn($a, $b) => ($d['sections'][$a]['order'] ?? 0) <=> ($d['sections'][$b]['order'] ?? 0));
         if (isset($h[1]) && !empty($d['sections'][$h[1]]['image'])) $d['sections'][$h[1]]['imagePos'] ??= 'above';
     }
+    // Schema 18: varje annons har en egen kod till stödlänken (/stod/<kod>).
+    if ($old < 18) foreach ($d['ads'] as $i => $a) if (empty($a['renewToken'])) $d['ads'][$i]['renewToken'] = bin2hex(random_bytes(16));
     // YouTube-klipp stöds inte längre på startsidan.
     $d['schema'] = SCHEMA;
     foreach ($d['homeMedia'] as $k => $m) if (($m['type'] ?? '') === 'youtube') $d['homeMedia'][$k] = ['type' => 'image', 'src' => '', 'caption' => '', 'caption_en' => '', 'autoplay' => false];
