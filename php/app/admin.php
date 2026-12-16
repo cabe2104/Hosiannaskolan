@@ -453,14 +453,22 @@ function api_routes(string $method, string $p): never
             $t = $b['smtp'];
             $s['smtp']['host'] = str($t['host'] ?? '', 200); $s['smtp']['port'] = (int) ($t['port'] ?? 0) ?: 587; $s['smtp']['secure'] = truthy($t['secure'] ?? false);
             $s['smtp']['user'] = str($t['user'] ?? '', 200); $s['smtp']['from'] = str($t['from'] ?? '', 200);
-            if (!empty($t['pass']) && $t['pass'] !== '********') $s['smtp']['pass'] = (string) $t['pass'];
+            if (!empty($t['pass']) && $t['pass'] !== '********') $s['smtp']['pass'] = trim((string) $t['pass']);
         }
         ok();
     }
     if ($is('POST /test-mail')) {
         require_owner($me);
         if (DEMO) json_out(['error' => 'Inte tillgängligt i testversionen.'], 403);
-        $r = send_mail($me['email'], 'Testmejl från webbplatsen', 'Det här är ett testmejl. E-postinställningarna fungerar!');
+        // Testa med det som står i rutorna just nu (osparat), annars med de sparade uppgifterna.
+        $cfg = null;
+        if (isset($b['smtp']) && is_array($b['smtp'])) {
+            $t = $b['smtp']; $saved = $d['settings']['smtp'];
+            $cfg = ['host' => str($t['host'] ?? '', 200), 'port' => (int) ($t['port'] ?? 0) ?: 587, 'secure' => truthy($t['secure'] ?? false),
+                    'user' => str($t['user'] ?? '', 200), 'from' => str($t['from'] ?? '', 200),
+                    'pass' => (!empty($t['pass']) && $t['pass'] !== '********') ? trim((string) $t['pass']) : (string) ($saved['pass'] ?? '')];
+        }
+        $r = send_mail($me['email'], 'Testmejl från webbplatsen', 'Det här är ett testmejl. E-postinställningarna fungerar!', [], $cfg);
         json_out(['ok' => $r['status'] === 'skickat', 'status' => $r['status']]);
     }
     // Läs in texter och inlägg från mappen innehall/ igen

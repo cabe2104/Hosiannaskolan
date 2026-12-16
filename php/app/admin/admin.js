@@ -769,7 +769,7 @@ function renderSettings() {
       ${S.demo ? '<p class="notice">I testversionen skickas inga mejl och e-postinställningarna kan inte ändras.</p>' : ''}
       <p class="help">Krävs för att mejl ska skickas. Uppgifterna får ni från er e-postleverantör (t.ex. Microsoft 365, Google Workspace, One.com, Loopia).</p>
       <div class="grid-3">${inp('smtp.host', 'Server', s.smtp.host, 'text', '', 'smtp.office365.com')}${inp('smtp.port', 'Port', s.smtp.port, 'number')}${inp('smtp.from', 'Avsändare', s.smtp.from, 'email')}</div>
-      <div class="grid-2">${inp('smtp.user', 'Användarnamn', s.smtp.user)}${inp('smtp.pass', 'Lösenord', s.smtp.pass, 'password')}</div>
+      <div class="grid-2">${inp('smtp.user', 'Användarnamn', s.smtp.user).replace('<input ', '<input autocomplete="off" ')}${inp('smtp.pass', 'Lösenord', s.smtp.pass, 'password').replace('<input ', '<input autocomplete="new-password" ')}</div>
       <label class="check"><input type="checkbox" name="smtp.secure" ${s.smtp.secure ? 'checked' : ''}> Använd SSL (port 465)</label>
       <button type="button" class="btn btn-ghost btn-sm" id="test-mail" ${S.demo ? 'disabled' : ''}>Skicka testmejl till mig</button>
     </div>
@@ -794,7 +794,8 @@ function renderSettings() {
     e.preventDefault();
     try { await api('PUT', '/settings', collect(e.target)); toast('Inställningarna är sparade'); load(); } catch (err) { alert(err.message); }
   };
-  $('#test-mail').onclick = async () => { try { const r = await api('POST', '/test-mail', {}); toast('Testmejl: ' + r.status); } catch (e) { alert(e.message); } };
+  // Testmejlet använder det som står i rutorna, så man kan prova innan man sparar.
+  $('#test-mail').onclick = async () => { try { const r = await api('POST', '/test-mail', { smtp: collect($('#set-form')).smtp }); if (r.ok) toast('Testmejlet är skickat till din e-postadress'); else alert('Testmejlet kunde inte skickas:\n\n' + r.status); } catch (e) { alert(e.message); } };
 }
 
 function bindAdmins() {

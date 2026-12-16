@@ -6,10 +6,11 @@
 declare(strict_types=1);
 
 // $attachments: [[filnamn, mime-typ, innehåll], …]
-function send_mail(string $to, string $subject, string $text, array $attachments = []): array
+// $smtp: andra SMTP-uppgifter än de sparade (används av testmejlet innan man sparat).
+function send_mail(string $to, string $subject, string $text, array $attachments = [], ?array $smtp = null): array
 {
     $s = DB::$d['settings'];
-    $smtp = $s['smtp'];
+    $smtp ??= $s['smtp'];
     $entry = ['id' => id(), 'to' => $to, 'subject' => $subject, 'text' => $text, 'at' => now_iso(), 'status' => 'ej skickat (SMTP saknas)'] + ($attachments ? ['attachments' => array_map(fn($a) => $a[0], $attachments)] : []);
     if (DEMO) $entry['status'] = 'testversion – skickas inte';
     elseif (!empty($smtp['host']) && !empty($smtp['from'])) {
@@ -63,12 +64,23 @@ function smtp_send(array $cfg, string $fromName, string $to, string $subject, st
         if (!$ssl && stripos($ehlo, 'STARTTLS') !== false) {
             $cmd('STARTTLS', [220]);
             if (!stream_socket_enable_crypto($fp, true, STREAM_CRYPTO_METHOD_TLSv1_2_CLIENT | STREAM_CRYPTO_METHOD_TLSv1_3_CLIENT)) throw new RuntimeException('kunde inte starta kryptering (STARTTLS)');
-            $cmd("EHLO $helo", [250]);
+            $ehlo = $cmd("EHLO $helo", [250]);
         }
         if (!empty($cfg['user'])) {
-            $cmd('AUTH LOGIN', [334]);
-            $cmd(base64_encode((string) $cfg['user']), [334]);
-            $cmd(base64_encode((string) $cfg['pass']), [235]);
+            // Logga in med de sätt servern erbjuder (PLAIN och/eller LOGIN); misslyckas det ena provas det andra.
+            $user = (string) $cfg['user']; $pass = (string) $cfg['pass'];
+            $mechs = preg_match('/^250[ -]AUTH[ =](.*)$/mi', $ehlo, $m) ? preg_split('/\s+/', strtoupper(trim($m[1]))) : [];
+            $tries = array_values(array_filter(['PLAIN', 'LOGIN'], fn($x) => !$mechs || in_array($x, $mechs, true))) ?: ['LOGIN', 'PLAIN'];
+            $err = null;
+            foreach ($tries as $mech) {
+                try {
+                    if ($mech === 'PLAIN') $cmd('AUTH PLAIN ' . base64_encode("\0$user\0$pass"), [235]);
+                    else { $cmd('AUTH LOGIN', [334]); $cmd(base64_encode($user), [334]); $cmd(base64_encode($pass), [235]); }
+                    $err = null;
+                    break;
+                } catch (RuntimeException $e) { $err = $e; }
+            }
+            if ($err) throw new RuntimeException($err->getMessage() . ' – servern godkände inte inloggningen (användarnamn ' . $user . ', lösenordet som användes har ' . mb_strlen($pass) . ' tecken)');
         }
         $cmd("MAIL FROM:<$from>", [250]);
         $cmd("RCPT TO:<$to>", [250, 251]);
