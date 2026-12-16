@@ -386,7 +386,11 @@ function api_routes(string $method, string $p): never
         if (!$x['title']) { remove_image($x['image']); json_out(['error' => 'Ange en rubrik.'], 400); }
         $d['posts'][] = $x; ok(['item' => $x]);
     }
-    if ($is('PUT /posts/(\w+)')) { $i = idx_or_404('posts', $m[1]); apply_post($d['posts'][$i], $b); ok(); }
+    if ($is('PUT /posts/(\w+)')) {
+        $i = idx_or_404('posts', $m[1]);
+        if (($b['orderOnly'] ?? '') === '1') $d['posts'][$i]['order'] = (int) ($b['order'] ?? 0); else apply_post($d['posts'][$i], $b);
+        ok();
+    }
     if ($is('DELETE /posts/(\w+)')) { $i = idx_or_404('posts', $m[1]); remove_image($d['posts'][$i]['image'] ?? null); array_splice($d['posts'], $i, 1); ok(); }
 
     // Startbildspel med bilder från branden

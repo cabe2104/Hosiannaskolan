@@ -303,23 +303,39 @@ function shareLinks(p) {
     <button class="btn btn-ghost btn-sm" data-copy="${esc(url)}">Kopiera länk</button></div>`;
 }
 function renderPosts() {
-  const list = [...S.posts].sort((a, b) => b.date.localeCompare(a.date));
+  const list = [...S.posts].sort(postCmp);
+  const sameDate = (i, j) => list[j] && list[j].date === list[i].date;
   $('#view').innerHTML = `
     <div class="toolbar"><h1>Dagbok</h1><button class="btn btn-sm" id="new-post">+ Nytt inlägg</button></div>
     <div class="table-wrap">${list.length ? `<table><thead><tr><th></th><th>Rubrik</th><th>Datum</th><th>Visas</th><th>Dela</th><th></th></tr></thead><tbody>
-    ${list.map((p) => `<tr>
+    ${list.map((p, i) => `<tr>
       <td>${p.image ? `<img src="${esc(p.image)}" class="thumb thumb-lg" alt="">` : ''}</td>
       <td><strong>${esc(p.title)}</strong>${p.org === 'nkc' ? ' <span class="tag">NKC</span>' : p.org === 'both' ? ' <span class="tag">Båda</span>' : ''}<span class="sub">${esc((p.body || '').slice(0, 90))}…</span></td>
-      <td class="num">${p.date}</td>
+      <td class="num">${p.date}${sameDate(i, i - 1) || sameDate(i, i + 1) ? `<div class="actions post-order">${sameDate(i, i - 1) ? `<button data-pup="${p.id}" title="Visa före inlägget ovanför (samma datum)">↑</button>` : ''}${sameDate(i, i + 1) ? `<button data-pdown="${p.id}" title="Visa efter inlägget nedanför (samma datum)">↓</button>` : ''}</div>` : ''}</td>
       <td><span class="pill ${p.published ? 'aktiv' : 'utgången'}">${p.published ? 'Publicerad' : 'Utkast'}</span></td>
       <td>${p.published ? shareLinks(p) : '<span class="sub">Publicera först</span>'}</td>
       <td><div class="actions"><button data-edit="${p.id}">Redigera</button><button class="danger" data-del="${p.id}">Ta bort</button></div></td>
     </tr>`).join('')}</tbody></table>` : '<p class="empty">Inga inlägg ännu. Skriv det första!</p>'}</div>
-    <p class="help" style="margin-top:14px"><strong>Dela till sociala medier:</strong> Facebook-knappen öppnar Facebooks delningsruta med inläggets rubrik, text och bild. Instagram tillåter inte delning via länk – öppna inlägget på mobilen och tryck <em>Instagram</em> så öppnas delningsmenyn (eller laddas bilden ned och texten kopieras).</p>`;
+    <p class="help" style="margin-top:14px">Inläggen visas med nyaste datum först. Har flera inlägg samma datum kan du ändra ordningen mellan dem med pilarna vid datumet.</p>
+    <p class="help"><strong>Dela till sociala medier:</strong> Facebook-knappen öppnar Facebooks delningsruta med inläggets rubrik, text och bild. Instagram tillåter inte delning via länk – öppna inlägget på mobilen och tryck <em>Instagram</em> så öppnas delningsmenyn (eller laddas bilden ned och texten kopieras).</p>`;
   $('#new-post').onclick = () => postForm();
+  // Byt plats med grannen som har samma datum och numrera om inläggen det datumet.
+  const movePost = async (id, dir) => {
+    const p = list.find((x) => x.id === id);
+    const day = list.filter((x) => x.date === p.date);
+    const i = day.indexOf(p), j = i + dir; [day[i], day[j]] = [day[j], day[i]];
+    for (let k = 0; k < day.length; k++) { const f = new FormData(); f.set('orderOnly', '1'); f.set('order', k + 1); await api('PUT', '/posts/' + day[k].id, f); }
+    load();
+  };
+  document.querySelectorAll('[data-pup]').forEach((b) => (b.onclick = () => movePost(b.dataset.pup, -1)));
+  document.querySelectorAll('[data-pdown]').forEach((b) => (b.onclick = () => movePost(b.dataset.pdown, 1)));
   document.querySelectorAll('[data-edit]').forEach((b) => (b.onclick = () => postForm(S.posts.find((p) => p.id === b.dataset.edit))));
   document.querySelectorAll('[data-del]').forEach((b) => (b.onclick = async () => { if (!confirmDel('inlägget')) return; await api('DELETE', '/posts/' + b.dataset.del); load(); }));
   document.querySelectorAll('[data-copy]').forEach((b) => (b.onclick = async () => { await navigator.clipboard.writeText(b.dataset.copy); toast('Länk kopierad'); }));
+}
+// Samma ordning som på webbplatsen: nyaste datum först, sedan ordningen från pilarna.
+function postCmp(a, b) {
+  return b.date.localeCompare(a.date) || (a.order || 0) - (b.order || 0) || (b.createdAt || '').localeCompare(a.createdAt || '');
 }
 function postForm(p) {
   const isNew = !p; p = p || { date: S.today, published: true, org: 'hosianna' };

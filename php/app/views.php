@@ -375,10 +375,18 @@ function org_filter(string $lang, string $base, string $current): string
     return '<nav class="chips" aria-label="Filter">' . implode('', array_map(fn($o) => '<a href="' . $base . ($o[0] !== '' ? '?org=' . $o[0] : '') . '"' . ($current === $o[0] ? ' aria-current="true"' : '') . '>' . esc($o[1]) . '</a>', $opts)) . '</nav>';
 }
 
+// Nyaste datum först. Inlägg med samma datum i den ordning som valts med pilarna under Admin → Dagbok
+// (lägre 'order' först), annars det senast skapade först.
+function post_cmp(array $a, array $b): int
+{
+    return strcmp((string) $b['date'], (string) $a['date'])
+        ?: ((int) ($a['order'] ?? 0) <=> (int) ($b['order'] ?? 0))
+        ?: strcmp((string) ($b['createdAt'] ?? ''), (string) ($a['createdAt'] ?? ''));
+}
 function published_posts(string $org = ''): array
 {
     $p = array_values(array_filter(DB::$d['posts'], fn($x) => !empty($x['published']) && ($org === '' || for_org($x, $org))));
-    usort($p, fn($a, $b) => strcmp((string) $b['date'], (string) $a['date']));
+    usort($p, 'post_cmp');
     return $p;
 }
 

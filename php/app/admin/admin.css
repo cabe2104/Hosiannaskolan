@@ -125,3 +125,5 @@ details.howto[open] summary { margin-bottom: 10px; }
 
 .stod-status { margin-top: 6px; }
 .stod-status .pill { white-space: nowrap; }
+.post-order { margin-top: 6px; justify-content: flex-end; }
+.post-order button { padding: 2px 8px; }
