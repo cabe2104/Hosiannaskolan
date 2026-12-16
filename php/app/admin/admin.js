@@ -534,14 +534,14 @@ const TPL_INFO = {
 };
 let tplKey = 'orderConfirmation';
 const TPL_FIELDS_BY = {
-  orderConfirmation: [['kontaktperson', 'Kontaktpersonens namn'], ['företag', 'Företagets namn'], ['organisation', 'Hosiannaskolan eller NKC'], ['ordernummer', 'Referensnummer, t.ex. branden 0012'], ['paket', 'Paketet de valt'], ['pris', 'Beställt belopp'], ['betalningsinfo', 'Swish- eller fakturauppgifter'], ['flergångsstödjare', 'Mening om flergångsstöd (tom om de inte kryssat i)'], ['organisationsnummer', 'Organisationsnummer'], ['webbplats', 'Webbplatsens adress']],
+  orderConfirmation: [['kontaktperson', 'Kontaktpersonens namn'], ['företag', 'Företagets namn'], ['organisation', 'Hosiannaskolan eller NKC'], ['ordernummer', 'Referensnummer, t.ex. branden 0012'], ['paket', 'Paketet de valt'], ['pris', 'Beställt belopp'], ['betalningsinfo', 'Swish- eller fakturauppgifter'], ['flergångsstödjare', 'Mening om flergångsstöd (tom om de inte kryssat i)'], ['organisationsnummer', 'Organisationsnummer'], ['webbplats', 'Webbplatsens adress'], ['avsändare', 'E-postadressen mejlen skickas från']],
   economy: [['ordernummer', 'Referensnummer'], ['företag', 'Företagets namn'], ['organisationsnummer', 'Organisationsnummer'], ['kontaktperson', 'Kontaktperson'], ['epost', 'Kontaktens e-post'], ['telefon', 'Telefon'], ['paket', 'Paket'], ['pris', 'Belopp'], ['organisation', 'Vem de stödjer'], ['betalsätt', 'Swish eller Faktura'], ['fakturauppgifter', 'Fakturamejl, adress och referens (tom vid Swish)'], ['betalningsinstruktion', 'Vad ekonomi ska göra med betalningen']],
 };
 const TPL_FIELDS_RECURRING = [
   ['kontaktperson', 'Kontaktpersonens namn'], ['företag', 'Företagets namn'], ['organisation', 'Hosiannaskolan eller NKC'],
   ['startdatum', 'När annonsen publicerades'], ['paket', 'Paketet de har, t.ex. Stora paketet'],
   ['pris', 'Vad de betalade senast'], ['prisalternativ', 'Lista med alla paket och frånpriser'],
-  ['stödlänk', 'Flergångsstödjare: länk till dold sida där de väljer belopp'], ['ordernummer', 'Ordernummer'], ['webbplats', 'Webbplatsens adress'],
+  ['stödlänk', 'Flergångsstödjare: länk till dold sida där de väljer belopp'], ['ordernummer', 'Ordernummer'], ['webbplats', 'Webbplatsens adress'], ['avsändare', 'E-postadressen mejlen skickas från'],
 ];
 TPL_FIELDS_BY.recurring = TPL_FIELDS_RECURRING;
 function renderMail() {

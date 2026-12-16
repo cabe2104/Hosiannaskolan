@@ -83,6 +83,7 @@ function reminder_vars(array $ad): array
         'prisalternativ' => implode("\n", $alts),
         'stödlänk' => base_url() . '/stod/' . $token . ($en ? '?lang=en' : ''),
         'ordernummer' => pay_ref($ad['orderNo'] ?? 0), 'webbplats' => base_url(),
+        'avsändare' => (DB::$d['settings']['smtp']['from'] ?? '') ?: ($o['email'] ?? ''),
         'organisationsnummer' => $ad['orgNumber'] ?? '', 'epost' => $ad['email'] ?? '', 'telefon' => ($ad['phone'] ?? '') ?: '–',
         'betalsätt' => ($ad['payment'] ?? '') === 'faktura' ? ($en ? 'Invoice' : 'Faktura') : 'Swish',
         'betalningsinfo' => payment_text($ad, $en),
