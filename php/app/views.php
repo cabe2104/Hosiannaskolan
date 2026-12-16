@@ -227,7 +227,7 @@ function ad_slideshow(string $lang): string
     }, active_ads('stor'));
     $slides[] = '<li class="slide slide-cta">
       <div class="slide-info"><strong>' . t($lang, 'your_ad_here') . '</strong><span>' . t($lang, 'your_ad_here_text') . '</span>
-      <a class="btn btn-sm" href="/annonser">' . t($lang, 'advertise_cta') . ($minPrice ? ' – ' . t($lang, 'from') . ' ' . kr($minPrice, $lang) : '') . '</a></div>
+      <a class="btn btn-sm" href="/annonser">' . ($minPrice ? rtrim(t($lang, 'advertise_cta'), '!') : t($lang, 'advertise_cta')) . ($minPrice ? ' – ' . t($lang, 'from') . ' ' . kr($minPrice, $lang) : '') . '</a></div>
     </li>';
     return '<section class="slideshow" data-carousel aria-roledescription="carousel" aria-label="' . esc(t($lang, 'sponsors')) . '" data-interval="' . ((int) DB::$d['settings']['slideSeconds'] ?: 5) . '">
     <div class="slideshow-head"><h2>' . t($lang, 'sponsors') . '</h2><span><a href="/sponsorer">' . t($lang, 'sponsors_page_title') . '</a> · <a href="/annonser">' . t($lang, 'become_sponsor') . '</a></span></div>
@@ -541,6 +541,7 @@ function view_tack(array $ctx, array $ad, ?string $qr): string
         ' . (!empty($ad['recurring']) ? '<dt>' . t($lang, 'recurring_badge') . '</dt><dd>' . esc(t($lang, 'recurring_confirm', ['m' => (int) ($s['recurringMonths'] ?? 6)])) . '<span class="heart-preview">' . heart($ad, $lang, 1) . ' ' . t($lang, 'heart_preview') . '</span></dd>' : '') . '
       </dl>' . $payBox . '
     </div>
+    <div class="notice mail-tip"><strong>' . t($lang, 'spam_tip_title') . '</strong> ' . esc(t($lang, 'spam_tip', ['f' => ($s['smtp']['from'] ?? '') ?: $o['email']])) . '</div>
     <p><a href="/">' . t($lang, 'to_start') . '</a></p>
   </div>';
     return layout($ctx, ['title' => t($lang, 'thanks'), 'active' => 'annonser', 'body' => $body]);

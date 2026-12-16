@@ -15,5 +15,5 @@ We need to rebuild new premises for the school and the church – and equip them
 # How You Can Help
 
 **Make a donation via Swish or bank transfer** to the school, the church or both.
-**Purchase an advertising space** if you represent a business.
+**Order an advertising space** if you represent a business.
 **Share this page** with friends and colleagues. That helps too!

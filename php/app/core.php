@@ -20,7 +20,7 @@ const DEMO_PASS = 'hosianna-demo';
 define('DATA_DIR', rtrim($CONFIG['data_dir'], '/\\'));
 define('UPLOAD_DIR', ROOT . '/uploads');
 const ORGS = ['hosianna', 'nkc'];
-const SCHEMA = 13; // höjs när migrate() får nya steg
+const SCHEMA = 14; // höjs när migrate() får nya steg
 
 // Mapparna skapas vid första start. data/ får aldrig visas på webben.
 foreach ([DATA_DIR, DATA_DIR . '/sessions', UPLOAD_DIR] as $dir) if (!is_dir($dir)) mkdir($dir, 0775, true);
@@ -168,15 +168,17 @@ function migrate(array $d): array
         foreach ($d['gallery'] as &$g) if (($g['after'] ?? '') === '/img/galleri/efter-2.jpg') $g['org'] = 'both';
         unset($g);
     }
-    // Schema 13: tips om skräpposten sist i mejlen till företagen.
-    if ($old < 13) {
-        $tips = [];
+    // Schema 14: tipset om skräpposten visas på tacksidan i stället för i mejlen (det lades i mejlen i schema 13),
+    // och "Köp en annonsplats" heter "Beställ en annonsplats" i sidtexterna.
+    if ($old < 14) {
         foreach (['orderConfirmation', 'recurring'] as $k) foreach (['body', 'body_en'] as $f) {
-            $seedBody = $s['mailTemplates'][$k][$f];
-            $tips[$k][$f] = substr($seedBody, strrpos($seedBody, "\n\n────"));
             $cur = $d['mailTemplates'][$k][$f] ?? '';
-            if ($cur !== '' && !str_contains($cur, '{avsändare}')) $d['mailTemplates'][$k][$f] = rtrim($cur) . $tips[$k][$f];
+            $i = strrpos($cur, "\n\n────");
+            if ($i !== false && str_contains(substr($cur, $i), '{avsändare}')) $d['mailTemplates'][$k][$f] = substr($cur, 0, $i);
         }
+        array_walk_recursive($d['sections'], function (&$v) {
+            if (is_string($v)) $v = str_replace(['Köp en annonsplats', 'Purchase an advertising space'], ['Beställ en annonsplats', 'Order an advertising space'], $v);
+        });
     }
     // YouTube-klipp stöds inte längre på startsidan.
     $d['schema'] = SCHEMA;

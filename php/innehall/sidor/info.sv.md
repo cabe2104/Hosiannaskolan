@@ -16,5 +16,5 @@ Vi behöver bygga upp nya lokaler för skolan och församlingen – och fylla de
 # Så kan du hjälpa
 
 **Ge en gåva** med Swish eller bankgiro till skolan, kyrkan eller båda.
-**Köp en annonsplats** om du har ett företag.
+**Beställ en annonsplats** om du har ett företag.
 **Dela sidan** med vänner och kollegor. Det hjälper också!
