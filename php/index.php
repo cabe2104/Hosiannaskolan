@@ -270,6 +270,9 @@ function notify_admin(array $ad): void
     $s = DB::$d['settings'];
     $to = $s['notifyEmail'] ?: (owners()[0]['email'] ?? '');
     if (!$to) return;
+    // Går mejlet till samma adress som ekonomi räcker mejlet till ekonomi (mallen under Utskick).
+    $eco = trim((string) ($s['economyEmail'] ?? ''));
+    if (is_email($eco) && strcasecmp(trim($to), $eco) === 0) return;
     $o = org($ad['org']); $base = base_url();
     $pay = $ad['payment'] === 'faktura' ? 'faktura' : 'Swish';
     send_mail($to,

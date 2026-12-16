@@ -761,7 +761,7 @@ function renderSettings() {
       <label class="check"><input type="checkbox" name="showTierLabel" ${s.showTierLabel ? 'checked' : ''}> Visa paketnamnet (Baspaket, Mellanpaket, Stora paketet) under varje företag på sidan Sponsorer</label>
     </div>
     <div class="panel"><h2>Beställningar</h2>
-      ${inp('notifyEmail', 'E-post för nya beställningar', s.notifyEmail, 'email', 'Hit skickas ett mejl med länk till admin varje gång ett företag beställer, så att du vet att något ska hanteras. Lämna tomt för att skicka till huvudadministratören.')}
+      ${inp('notifyEmail', 'E-post för nya beställningar', s.notifyEmail, 'email', 'Hit skickas ett mejl med länk till admin varje gång ett företag beställer, så att du vet att något ska hanteras. Lämna tomt för att skicka till huvudadministratören. Är det samma adress som E-post till ekonomi skickas bara mejlet till ekonomi.')}
       ${inp('economyEmail', 'E-post till ekonomi', s.economyEmail, 'email', 'Hit skickas företagsnamn, organisationsnummer, kontaktuppgifter och referensnummer vid varje annonsbeställning, så att fakturan kan skapas i bokföringssystemet. Lämna tomt för att inte skicka.')}
       <div class="grid-3">${inp('invoiceDueDays', 'Betalningsvillkor faktura (dagar)', s.invoiceDueDays, 'number')}${inp('recurringMonths', 'Flergångsstödjare – stödmejl var x:e månad', s.recurringMonths || 6, 'number', 'Första mejlet x månader efter startdatum, sedan x månader efter förra mejlet.')}</div>
     </div>
