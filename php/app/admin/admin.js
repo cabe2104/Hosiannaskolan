@@ -430,6 +430,7 @@ function renderGallery() {
   const list = [...S.gallery].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   $('#view').innerHTML = `
     <div class="toolbar"><h1>Galleri</h1><button class="btn btn-sm" id="new-g">+ Lägg till bilder</button></div>
+    ${S.settings.showGallery ? '' : `<div class="notice"><strong>Galleriet är gömt på webbplatsen.</strong> Fliken Galleri och bilderna på sidorna Hosiannaskolan och NKC visas inte. Du kan lägga in bilder här ändå, och visa galleriet när det är klart under ${isOwner() ? '<a href="#settings">Inställningar</a>' : 'Inställningar (huvudadministratören)'}.</div>`}
     ${list.length ? `<div class="cards">${list.map((g) => `
       <div class="card">
         <div class="pair">${g.before ? `<img src="${esc(g.before)}" alt="Före">` : '<span>Ingen före-bild</span>'}${g.after ? `<img src="${esc(g.after)}" alt="Efter">` : '<span>Ingen efter-bild</span>'}</div>
@@ -771,6 +772,7 @@ function renderSettings() {
       ${inp('enDomains', 'Engelska domäner', s.enDomains || '', 'text', 'Besökare på de här adresserna får engelska från början, alla andra svenska. Skriv bara domänen, flera skiljs med komma, t.ex. rebuildgnarp.com. Domänerna måste också vara kopplade till webbhotellet. Besökaren kan alltid byta språk själv.')}
       <div class="grid-3">${inp('slideSeconds', 'Sekunder per annons i bildspelet', s.slideSeconds, 'number')}</div>
       <label class="check"><input type="checkbox" name="showTierLabel" ${s.showTierLabel ? 'checked' : ''}> Visa paketnamnet (Baspaket, Mellanpaket, Stora paketet) under varje företag på sidan Sponsorer</label>
+      <label class="check"><input type="checkbox" name="showGallery" ${s.showGallery ? 'checked' : ''}> Visa galleriet: fliken Galleri och före/efter-bilderna på sidorna Hosiannaskolan och NKC</label>
     </div>
     <div class="panel"><h2>Beställningar</h2>
       ${inp('notifyEmail', 'E-post för nya beställningar', s.notifyEmail, 'email', 'Hit skickas ett mejl med länk till admin varje gång ett företag beställer, så att du vet att något ska hanteras. Lämna tomt för att skicka till huvudadministratören. Är det samma adress som E-post till ekonomi skickas bara mejlet till ekonomi.')}

@@ -99,6 +99,7 @@ if ($method === 'GET' || $method === 'HEAD') {
         if (!$p || (empty($p['published']) && empty($_SESSION['adminId']))) html(view_not_found($ctx), 404);
         html(view_post($ctx, $p));
     }
+    if ($path === '/galleri' && !show_gallery()) redirect('/', 302);
     if ($path === '/galleri') html(view_galleri($ctx, $org_param($_GET['org'] ?? '')));
     if ($path === '/hosiannaskolan') html(view_org($ctx, 'hosianna'));
     if ($path === '/nkc') html(view_org($ctx, 'nkc'));

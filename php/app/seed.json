@@ -156,7 +156,8 @@
       }
     },
     "recurringMonths": 6,
-    "showTierLabel": true
+    "showTierLabel": true,
+    "showGallery": false
   },
   "gallery": [
     {

@@ -439,6 +439,7 @@ function api_routes(string $method, string $p): never
         $s = &$d['settings'];
         foreach (['siteName', 'siteName_en', 'tagline', 'tagline_en', 'baseUrl', 'notifyEmail', 'economyEmail', 'enDomains'] as $k) if (isset($b[$k])) $s[$k] = str($b[$k], 300);
         if (isset($b['showTierLabel'])) $s['showTierLabel'] = truthy($b['showTierLabel']);
+        if (isset($b['showGallery'])) $s['showGallery'] = truthy($b['showGallery']);
         if (isset($b['invoiceDueDays'])) $s['invoiceDueDays'] = max(0, (int) $b['invoiceDueDays'] ?: 30);
         if (isset($b['slideSeconds'])) $s['slideSeconds'] = min(30, max(2, (int) $b['slideSeconds'] ?: 5));
         if (isset($b['recurringMonths'])) $s['recurringMonths'] = min(60, max(1, (int) $b['recurringMonths'] ?: 6));

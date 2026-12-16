@@ -28,6 +28,8 @@ function plain($s, int $n = 160): string
 }
 function ext_url(?string $u): string { $u = (string) $u; return ($u !== '' && !preg_match('#^https?://#', $u)) ? 'https://' . $u : $u; }
 function orgs(): array { return DB::$d['settings']['orgs']; }
+// Galleriet (fliken och bilderna på Hosiannaskolan och NKC) visas bara när det är påslaget under Inställningar.
+function show_gallery(): bool { return !empty(DB::$d['settings']['showGallery']); }
 const ORG_PATH = ['hosianna' => '/hosiannaskolan', 'nkc' => '/nkc'];
 const ORG_LOGO = ['hosianna' => '/img/hosianna-mark.png', 'nkc' => '/img/nkc-logo.png'];
 const NAV = [
@@ -55,7 +57,7 @@ function layout(array $ctx, array $o): string
     $ogImg = $img ? (str_starts_with($img, 'http') ? $img : $base . $img) : $base . '/img/og-default.png';
     $other = $lang === 'en' ? 'sv' : 'en';
     $desc = $meta['description'] ?? L($lang, $s, 'tagline');
-    $nav = implode('', array_map(fn($n) => '<a href="' . $n[0] . '"' . ($n[2] === $active ? ' aria-current="page"' : '') . ' class="tab-' . $n[2] . '">' . t($lang, $n[1]) . '</a>', NAV));
+    $nav = implode('', array_map(fn($n) => '<a href="' . $n[0] . '"' . ($n[2] === $active ? ' aria-current="page"' : '') . ' class="tab-' . $n[2] . '">' . t($lang, $n[1]) . '</a>', array_filter(NAV, fn($n) => $n[2] !== 'galleri' || show_gallery())));
     $footer = '';
     foreach (ORGS as $k) {
         $og = orgs()[$k];
@@ -629,7 +631,7 @@ function view_org(array $ctx, string $key): string
       ' . international_box($lang, $key) . '
     </aside>
   </div>
-  <section class="wrap"><h2>' . t($lang, 'images') . '</h2>' . gallery_items($lang, array_values(array_filter(DB::$d['gallery'], fn($g) => for_org($g, $key))), $key) . '</section>';
+  ' . (show_gallery() ? '<section class="wrap"><h2>' . t($lang, 'images') . '</h2>' . gallery_items($lang, array_values(array_filter(DB::$d['gallery'], fn($g) => for_org($g, $key))), $key) . '</section>' : '');
     return layout($ctx, ['title' => $o['name'], 'active' => $key, 'body' => $body, 'meta' => ['url' => ORG_PATH[$key]]]);
 }
 
