@@ -167,7 +167,9 @@ function page_head(string $lang, string $page, string $fallback): string
 // Paketnivå: 'bas' = bara företagsnamnet på sidan Sponsorer, 'mellan' = loggan på sidan Sponsorer,
 // 'stor' = loggan rullar även på startsidan med länkar. Annonser från före paketen räknas som stora.
 const TIERS = ['bas', 'mellan', 'stor'];
-function ad_tier(array $a): string { return in_array($a['tier'] ?? 'stor', TIERS, true) ? ($a['tier'] ?? 'stor') : 'stor'; }
+// 'none' = manuell annons utan paket: loggan (eller namnet) på sidan Sponsorer, utan paketnamn och inte i bildspelet.
+function ad_tier(array $a): string { if (($a['tier'] ?? '') === 'none') return 'none'; return in_array($a['tier'] ?? 'stor', TIERS, true) ? ($a['tier'] ?? 'stor') : 'stor'; }
+function tier_rank(array $a): int { $r = array_search(ad_tier($a), TIERS, true); return $r === false ? -1 : $r; }
 function active_ads(?string $tier = null): array
 {
     $d = today();
@@ -176,7 +178,7 @@ function active_ads(?string $tier = null): array
     // en logga från någon av beställningarna och hjärta om det har gjort sig förtjänt av det.
     $groups = [];
     foreach ($ads as $a) { $k = org_key($a['orgNumber'] ?? ''); $groups[strlen($k) >= 6 ? $k : 'id:' . $a['id']][] = $a; }
-    $rank = fn($a) => [array_search(ad_tier($a), TIERS, true), (int) $a['price'], (string) ($a['startDate'] ?? '')];
+    $rank = fn($a) => [tier_rank($a), (int) $a['price'], (string) ($a['startDate'] ?? '')];
     $ads = [];
     foreach ($groups as $g) {
         usort($g, fn($x, $y) => $rank($y) <=> $rank($x));
@@ -313,11 +315,12 @@ function sponsor_list(string $lang, array $ads): string
     $label = !empty(DB::$d['settings']['showTierLabel']);
     return '<ul class="sponsor-grid">' . implode('', array_map(function ($a) use ($lang, $label) {
         $tier = ad_tier($a); $hasLogo = $tier !== 'bas' && !empty($a['logo']);
-        return '<li class="sponsor sponsor-' . $tier . '">' . ad_logo($a, $lang, 'sponsor-logo')
+        $cls = $tier === 'none' ? ($hasLogo ? 'sponsor-mellan sponsor-none' : 'sponsor-bas sponsor-none') : 'sponsor-' . $tier;
+        return '<li class="sponsor ' . $cls . '">' . ad_logo($a, $lang, 'sponsor-logo')
             . ($hasLogo ? '<strong class="sponsor-company">' . esc($a['company']) . '</strong>' : '')
             . ($tier === 'stor' && !empty($a['adText']) ? '<span class="sponsor-text">' . esc($a['adText']) . '</span>' : '')
             . '<span class="sponsor-org">' . t($lang, 'supports') . ' ' . esc(org($a['org'] ?? 'hosianna')['name']) . '</span>'
-            . ($label ? '<span class="sponsor-tier tier-' . $tier . '">' . t($lang, 'tier_' . $tier) . '</span>' : '')
+            . ($label && $tier !== 'none' ? '<span class="sponsor-tier tier-' . $tier . '">' . t($lang, 'tier_' . $tier) . '</span>' : '')
             . ($tier === 'stor' ? social_links($a, $lang, 'noopener sponsored') : '') . '</li>';
     }, $ads)) . '</ul>';
 }

@@ -537,7 +537,7 @@ function apply_ad(array &$x, array $b): ?string
     if (!empty($x['paid']) && empty($x['paidAt'])) $x['paidAt'] = now_iso(); // senast betalda visas först på sidan Sponsorer
     if (empty($x['paid'])) $x['paidAt'] = null;
     if (isset($b['recurring'])) $x['recurring'] = truthy($b['recurring']);
-    if (in_array($b['tier'] ?? '', TIERS, true)) $x['tier'] = $b['tier'];
+    if (in_array($b['tier'] ?? '', [...TIERS, 'none'], true)) $x['tier'] = $b['tier'];
     if (in_array($b['status'] ?? '', ['ny', 'aktiv', 'avslutad', 'avböjd'], true)) $x['status'] = $b['status'];
     return null;
 }

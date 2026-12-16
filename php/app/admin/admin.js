@@ -8,10 +8,12 @@ const ORG_OPTS = [['hosianna', 'Hosiannaskolan'], ['nkc', 'Nordanstigs Kristna C
 // Galleribilder kan höra till båda, eftersom skolan och kyrkan har samma byggnad.
 const GALLERY_ORG_OPTS = [['both', 'Båda'], ...ORG_OPTS];
 const isOwner = () => S.me.role === 'owner';
-const TIER_NAMES = { bas: 'Baspaket', mellan: 'Mellanpaket', stor: 'Stora paketet' };
+const TIER_NAMES = { bas: 'Baspaket', mellan: 'Mellanpaket', stor: 'Stora paketet', none: 'Inget paket' };
 const TIER_ORDER = ['bas', 'mellan', 'stor'];
 const TIER_OPTS = [['bas', 'Baspaket – bara företagsnamnet på sidan Sponsorer'], ['mellan', 'Mellanpaket – loggan på sidan Sponsorer'], ['stor', 'Stora paketet – loggan på sidan Sponsorer och i bildspelet på startsidan, med länkar']];
-const tierOf = (a) => (TIER_ORDER.includes(a.tier) ? a.tier : 'stor');
+const tierOf = (a) => (a.tier === 'none' ? 'none' : TIER_ORDER.includes(a.tier) ? a.tier : 'stor');
+// Manuella annonser kan sakna paket.
+const AD_TIER_OPTS = [['none', 'Inget paket – loggan på sidan Sponsorer (namnet om loggan saknas), utan paketnamn'], ...TIER_OPTS];
 const HEART = '<span class="heart-tag" title="Flergångsstödjare">♥</span>';
 // Samma företag = samma organisationsnummer. Hjärtat kommer vid andra betalda beställningen.
 const orgKey = (n) => { const d = String(n || '').replace(/\D/g, ''); return d.length === 12 ? d.slice(2) : d; };
@@ -256,7 +258,7 @@ function adForm(a) {
       { name: 'org', label: 'Stödjer', type: 'select', value: a.org || 'hosianna', options: ORG_OPTS },
       { name: 'company', label: 'Företag *', value: a.company, required: true },
       { type: 'html', html: '<div class="grid-2">' },
-      { name: 'tier', label: 'Paket', type: 'select', value: tierOf(a), options: TIER_OPTS },
+      { name: 'tier', label: 'Paket', type: 'select', value: tierOf(a), options: AD_TIER_OPTS },
       { name: 'recurring', label: 'Flergångsstödjare (hjärta vid loggan)', type: 'checkbox', value: a.recurring },
       { type: 'html', html: '</div>' },
       { name: 'adText', label: 'Annonstext (kort, bara stora paketet)', value: a.adText },
