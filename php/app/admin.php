@@ -547,7 +547,7 @@ function apply_post(array &$x, array $b): void
     $x['title_en'] = str($b['title_en'] ?? '', 200); $x['body_en'] = str($b['body_en'] ?? '', 50000);
     $x['date'] = is_date($b['date'] ?? null) ? $b['date'] : ($x['date'] ?? today());
     $x['published'] = truthy($b['published'] ?? false);
-    $x['org'] = org_of($b['org'] ?? '');
+    $x['org'] = ($b['org'] ?? '') === 'both' ? 'both' : org_of($b['org'] ?? '');
     if ($f = file_field('image')) { remove_image($x['image'] ?? null); $x['image'] = save_image($f); }
     if (($b['removeImage'] ?? '') === '1') { remove_image($x['image'] ?? null); $x['image'] = null; }
 }

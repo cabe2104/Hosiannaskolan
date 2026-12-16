@@ -365,6 +365,9 @@ p { margin: 0 0 1em; }
 .footer-logo-nkc { background: var(--nkc); border-radius: 10px; padding: 14px 16px; }
 .footer-logo-nkc img { width: 70px; }
 .post-card-ph:not(.ph-nkc) img { mix-blend-mode: multiply; }
+/* Inlägg för båda: skolans och kyrkans logga bredvid varandra. */
+.post-card-ph.ph-both { display: flex; justify-content: center; align-items: center; gap: 28px; }
+.post-card-ph.ph-both img.ph-nkc-logo { width: 56px; mix-blend-mode: normal; opacity: .9; background: var(--nkc); padding: 8px; border-radius: 8px; }
 
 /* Ikoner för webbplats, Facebook och Instagram */
 .social { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }

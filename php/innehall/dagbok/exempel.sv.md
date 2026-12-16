@@ -9,7 +9,7 @@ publicerad: nej
   eftersom det står "publicerad: nej" ovan.
 
   datum:         dagen inlägget gäller, ÅÅÅÅ-MM-DD
-  organisation:  hosianna eller nkc
+  organisation:  hosianna, nkc eller båda
   bild:          filnamnet på en bild i mappen innehall/bilder (valfritt)
   publicerad:    ja eller nej
 

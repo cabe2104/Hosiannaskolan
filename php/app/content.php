@@ -89,7 +89,8 @@ function content_import(array &$d): array
         $post['title_en'] = $en['heading'] ?? ''; $post['body_en'] = $en['body'] ?? '';
         $date = $meta['datum'] ?? $meta['date'] ?? '';
         $post['date'] = is_date($date) ? $date : ($post['date'] ?? today());
-        $post['org'] = in_array($meta['organisation'] ?? $meta['org'] ?? '', ['nkc', 'NKC'], true) ? 'nkc' : 'hosianna';
+        $o = mb_strtolower(trim($meta['organisation'] ?? $meta['org'] ?? ''));
+        $post['org'] = $o === 'nkc' ? 'nkc' : (in_array($o, ['båda', 'both'], true) ? 'both' : 'hosianna');
         $post['published'] = !in_array(mb_strtolower($meta['publicerad'] ?? $meta['published'] ?? 'ja'), ['nej', 'no', 'false', '0'], true);
         $img = basename($meta['bild'] ?? $meta['image'] ?? '');
         if ($img !== '' && ($post['imageSource'] ?? '') !== $img) {

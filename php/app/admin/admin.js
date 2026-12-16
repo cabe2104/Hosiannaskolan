@@ -307,7 +307,7 @@ function renderPosts() {
     <div class="table-wrap">${list.length ? `<table><thead><tr><th></th><th>Rubrik</th><th>Datum</th><th>Visas</th><th>Dela</th><th></th></tr></thead><tbody>
     ${list.map((p) => `<tr>
       <td>${p.image ? `<img src="${esc(p.image)}" class="thumb thumb-lg" alt="">` : ''}</td>
-      <td><strong>${esc(p.title)}</strong>${p.org === 'nkc' ? ' <span class="tag">NKC</span>' : ''}<span class="sub">${esc((p.body || '').slice(0, 90))}…</span></td>
+      <td><strong>${esc(p.title)}</strong>${p.org === 'nkc' ? ' <span class="tag">NKC</span>' : p.org === 'both' ? ' <span class="tag">Båda</span>' : ''}<span class="sub">${esc((p.body || '').slice(0, 90))}…</span></td>
       <td class="num">${p.date}</td>
       <td><span class="pill ${p.published ? 'aktiv' : 'utgången'}">${p.published ? 'Publicerad' : 'Utkast'}</span></td>
       <td>${p.published ? shareLinks(p) : '<span class="sub">Publicera först</span>'}</td>
@@ -330,7 +330,7 @@ function postForm(p) {
       { type: 'file', name: 'image', label: 'Bild (visas även när inlägget delas)', current: p.image, removeName: 'removeImage' },
       { type: 'html', html: '<div class="grid-2">' },
       { name: 'date', label: 'Datum', type: 'date', value: p.date },
-      { name: 'org', label: 'Hör till', type: 'select', value: p.org, options: ORG_OPTS },
+      { name: 'org', label: 'Hör till', type: 'select', value: p.org, options: [...ORG_OPTS, ['both', 'Båda (Hosiannaskolan och NKC)']] },
       { type: 'html', html: '</div>' },
       { name: 'published', label: 'Publicerad (synlig på webbplatsen)', type: 'checkbox', value: p.published },
     ],

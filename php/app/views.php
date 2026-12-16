@@ -329,7 +329,7 @@ function visible_givers(): array
 
 function org_tag(?string $org): string
 {
-    if ($org === 'both') return org_tag('hosianna') . ' ' . org_tag('nkc'); // gemensamma bilder i galleriet
+    if ($org === 'both') return org_tag('hosianna') . ' ' . org_tag('nkc'); // gemensamma bilder och inlägg
     return '<span class="tag tag-' . esc($org) . '">' . ($org === 'nkc' ? 'NKC' : 'Hosiannaskolan') . '</span>';
 }
 // Hör bilden till organisationen? Bilder märkta "both" hör till båda.
@@ -341,7 +341,7 @@ function post_cards(string $lang, array $posts): string
     return '<div class="post-grid">' . implode('', array_map(fn($p) => '
     <article class="post-card">
       <a href="/dagbok/' . esc($p['id']) . '">
-        ' . (!empty($p['image']) ? '<img src="' . esc($p['image']) . '" alt="" loading="lazy">' : '<div class="post-card-ph ph-' . esc($p['org']) . '"><img src="' . (ORG_LOGO[$p['org']] ?? ORG_LOGO['hosianna']) . '" alt=""></div>') . '
+        ' . (!empty($p['image']) ? '<img src="' . esc($p['image']) . '" alt="" loading="lazy">' : '<div class="post-card-ph ph-' . esc($p['org']) . '">' . ($p['org'] === 'both' ? '<img src="' . ORG_LOGO['hosianna'] . '" alt=""><img src="' . ORG_LOGO['nkc'] . '" alt="" class="ph-nkc-logo">' : '<img src="' . (ORG_LOGO[$p['org']] ?? ORG_LOGO['hosianna']) . '" alt="">') . '</div>') . '
         <div class="post-card-body">
           <div class="post-meta"><time datetime="' . esc($p['date']) . '">' . fmt_date($lang, $p['date']) . '</time>' . org_tag($p['org']) . '</div>
           <h3>' . esc(L($lang, $p, 'title')) . '</h3>
@@ -372,7 +372,7 @@ function org_filter(string $lang, string $base, string $current): string
 
 function published_posts(string $org = ''): array
 {
-    $p = array_values(array_filter(DB::$d['posts'], fn($x) => !empty($x['published']) && ($org === '' || $x['org'] === $org)));
+    $p = array_values(array_filter(DB::$d['posts'], fn($x) => !empty($x['published']) && ($org === '' || for_org($x, $org))));
     usort($p, fn($a, $b) => strcmp((string) $b['date'], (string) $a['date']));
     return $p;
 }
