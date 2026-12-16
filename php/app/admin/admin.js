@@ -460,7 +460,7 @@ function galleryForm(g) {
 // ---------- Texter ----------
 function renderSections() {
   $('#view').innerHTML = `<div class="toolbar"><h1>Texter på webbplatsen</h1></div>
-    <p class="help">Den första texten på varje sida blir sidans rubrik och ingress. Lägg till fler textblock för att bygga ut sidan.</p>
+    <p class="help">Den första texten på varje sida blir sidans rubrik och ingress, och dess bild visas under ingressen. Lägg till fler textblock för att bygga ut sidan. De stora bilderna högst upp på startsidan ändrar du under <a href="#hero">Bildspel</a>, och bilderna i galleriet under <a href="#gallery">Galleri</a>.</p>
     ${Object.entries(PAGE_NAMES).map(([page, name]) => {
       const list = S.sections.filter((s) => s.page === page).sort((a, b) => a.order - b.order);
       return `<div class="page-group"><h2>${esc(name)} <span><a class="btn btn-ghost btn-sm" href="${({ home: '/', annonser: '/annonser', galleri: '/galleri', hosianna: '/hosiannaskolan', nkc: '/nkc' })[page]}" target="_blank">Visa sidan</a> <button class="btn btn-sm" data-add="${page}">+ Nytt textblock</button></span></h2>

@@ -87,6 +87,9 @@ p { margin: 0 0 1em; }
 .text-section:last-child { border-bottom: 0; }
 .text-section.has-image { display: grid; grid-template-columns: 220px 1fr; gap: 28px; align-items: start; }
 .section-img { border-radius: var(--radius); }
+.head-img { display: block; width: 100%; max-height: 520px; object-fit: cover; border-radius: var(--radius); margin: 24px 0 0; }
+.org-main > .head-img { margin: 0 0 8px; }
+.info-img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: var(--radius); margin-bottom: 14px; }
 @media (max-width: 640px) { .text-section.has-image { grid-template-columns: 1fr; } }
 .prose p:last-child { margin-bottom: 0; }
 

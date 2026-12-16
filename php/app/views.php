@@ -143,10 +143,15 @@ function sections_html(string $lang, string $page, bool $skipFirst = false): str
       <div>' . (L($lang, $x, 'heading') !== '' ? '<h2>' . esc(L($lang, $x, 'heading')) . '</h2>' : '') . '<div class="prose">' . rich_text(L($lang, $x, 'body')) . '</div></div>
     </section>', $list));
 }
+// Bilden som hör till sidans första text (rubrik och ingress) visas under ingressen.
+function head_img(?array $f): string
+{
+    return !empty($f['image']) ? '<img src="' . esc($f['image']) . '" alt="" class="head-img">' : '';
+}
 function page_head(string $lang, string $page, string $fallback): string
 {
     $f = page_sections($page)[0] ?? null;
-    return '<div class="page-head"><div class="wrap narrow"><h1>' . esc(L($lang, $f, 'heading') ?: $fallback) . '</h1>' . ($f ? '<div class="lead prose">' . rich_text(L($lang, $f, 'body')) . '</div>' : '') . '</div></div>';
+    return '<div class="page-head"><div class="wrap narrow"><h1>' . esc(L($lang, $f, 'heading') ?: $fallback) . '</h1>' . ($f ? '<div class="lead prose">' . rich_text(L($lang, $f, 'body')) . '</div>' : '') . head_img($f) . '</div></div>';
 }
 
 // Paketnivå: 'bas' = bara företagsnamnet på sidan Sponsorer, 'mellan' = loggan på sidan Sponsorer,
@@ -227,7 +232,7 @@ function ad_slideshow(string $lang): string
     }, active_ads('stor'));
     $slides[] = '<li class="slide slide-cta">
       <div class="slide-info"><strong>' . t($lang, 'your_ad_here') . '</strong><span>' . t($lang, 'your_ad_here_text') . '</span>
-      <a class="btn btn-sm" href="/annonser">' . ($minPrice ? rtrim(t($lang, 'advertise_cta'), '!') : t($lang, 'advertise_cta')) . ($minPrice ? ' – ' . t($lang, 'from') . ' ' . kr($minPrice, $lang) : '') . '</a></div>
+      <a class="btn btn-sm" href="/annonser">' . t($lang, 'advertise_cta') . ($minPrice ? ' – ' . t($lang, 'from') . ' ' . kr($minPrice, $lang) : '') . '</a></div>
     </li>';
     return '<section class="slideshow" data-carousel aria-roledescription="carousel" aria-label="' . esc(t($lang, 'sponsors')) . '" data-interval="' . ((int) DB::$d['settings']['slideSeconds'] ?: 5) . '">
     <div class="slideshow-head"><h2>' . t($lang, 'sponsors') . '</h2><span><a href="/sponsorer">' . t($lang, 'sponsors_page_title') . '</a> · <a href="/annonser">' . t($lang, 'become_sponsor') . '</a></span></div>
@@ -267,7 +272,7 @@ function hero_intro(string $lang, ?array $f): string
 {
     $text = trim(L($lang, $f, 'body'));
     return '<section class="wrap narrow hero-intro">
-    ' . ($text !== '' ? '<div class="prose lead">' . rich_text($text) . '</div>' : '') . '
+    ' . ($text !== '' ? '<div class="prose lead">' . rich_text($text) . '</div>' : '') . head_img($f) . '
     <div class="hero-cta">
       <a class="btn" href="/ge">' . t($lang, 'give_now') . '</a>
       <a class="btn btn-ghost" href="/annonser">' . t($lang, 'advertise_cta') . '</a>
@@ -370,6 +375,7 @@ function info_boxes(string $lang): string
     $out = '';
     foreach ($list as $i => $x) $out .= '<div class="info-box">
       <span class="info-num">' . ($i + 1) . '</span>
+      ' . (!empty($x['image']) ? '<img src="' . esc($x['image']) . '" alt="" class="info-img">' : '') . '
       ' . (L($lang, $x, 'heading') !== '' ? '<h2>' . esc(L($lang, $x, 'heading')) . '</h2>' : '') . '
       <div class="prose">' . rich_text(L($lang, $x, 'body')) . '</div>
     </div>';
@@ -599,7 +605,7 @@ function view_org(array $ctx, string $key): string
     </div>
   </section>
   <div class="wrap org-layout">
-    <div class="org-main">' . sections_html($lang, $key, true) . '</div>
+    <div class="org-main">' . head_img($f) . sections_html($lang, $key, true) . '</div>
     <aside class="support-box">
       <h2>' . t($lang, 'give_gift') . '</h2>
       ' . ($pay ? '<dl>' . implode('', array_map(fn($x) => '<dt>' . $x[0] . '</dt><dd>' . esc($x[1]) . '</dd>', $pay)) . '</dl>' : '') . '
