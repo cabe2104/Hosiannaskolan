@@ -5,7 +5,9 @@
 
 declare(strict_types=1);
 
-const MAIL_KEYS = ['recurring', 'orderConfirmation', 'economy'];
+const MAIL_KEYS = ['recurring', 'orderConfirmation', 'economy', 'paymentCheck'];
+// Mejlen till ekonomi är alltid på svenska.
+const ECONOMY_KEYS = ['economy', 'paymentCheck'];
 
 // Samma företag känns igen på organisationsnumret (utan bindestreck; 12 siffror kortas till 10).
 function org_key($nr): string
@@ -82,10 +84,12 @@ function reminder_vars(array $ad): array
         'pris' => kr($ad['price'] ?? 0, $lang),
         'prisalternativ' => implode("\n", $alts),
         'stödlänk' => base_url() . '/stod/' . $token . ($en ? '?lang=en' : ''),
-        'ordernummer' => pay_ref($ad['orderNo'] ?? 0), 'webbplats' => base_url(),
+        'ordernummer' => pay_ref($ad['orderNo'] ?? 0), 'beställningsnr' => pay_ref($ad['orderNo'] ?? 0), 'webbplats' => base_url(),
+        'namn' => $ad['company'] ?? '',
+        'typ' => !empty($ad['gift']) ? 'Gåva' : 'Annons – ' . (($pkg['name'] ?? '') ?: ($ad['packageName'] ?? '')),
         'avsändare' => (DB::$d['settings']['smtp']['from'] ?? '') ?: ($o['email'] ?? ''),
         'organisationsnummer' => $ad['orgNumber'] ?? '', 'epost' => $ad['email'] ?? '', 'telefon' => ($ad['phone'] ?? '') ?: '–',
-        'betalsätt' => ($ad['payment'] ?? '') === 'faktura' ? ($en ? 'Invoice' : 'Faktura') : 'Swish',
+        'betalsätt' => match ($ad['payment'] ?? '') { 'faktura' => $en ? 'Invoice' : 'Faktura', 'bankgiro' => 'Bankgiro', 'abroad' => $en ? 'Bank transfer from abroad' : 'Banköverföring från utlandet', default => 'Swish' },
         'betalningsinfo' => payment_text($ad, $en),
         'flergångsstödjare' => !empty($ad['recurring']) ? t($lang, 'recurring_mail', ['m' => (int) (DB::$d['settings']['recurringMonths'] ?? 6)]) : '',
         'fakturauppgifter' => ($ad['payment'] ?? '') === 'faktura'
@@ -93,7 +97,7 @@ function reminder_vars(array $ad): array
                 [['Fakturamejl', $ad['invoiceEmail'] ?? ''], ['Fakturaadress', str_replace("\n", ', ', (string) ($ad['invoiceAddress'] ?? ''))], ['Kundens referens', $ad['invoiceRef'] ?? '']]))
             : '',
         'betalningsinstruktion' => ($ad['payment'] ?? '') === 'faktura'
-            ? 'Skapa fakturan i bokföringssystemet och skriv ' . pay_ref($ad['orderNo'] ?? 0) . ' på fakturan, så att betalningen går att matcha.'
+            ? 'Skapa fakturan i bokföringssystemet.'
             : 'Betalningen kommer via Swish med meddelandet ' . pay_ref($ad['orderNo'] ?? 0) . '.',
     ];
 }
@@ -113,7 +117,7 @@ function fill_tpl($tpl, array $vars): string
 function reminder_mail(array $ad, ?array $tpl = null, string $key = 'recurring'): array
 {
     $tpl ??= DB::$d['mailTemplates'][$key] ?? seed_mail_templates()[$key];
-    if ($key === 'economy') $ad['lang'] = 'sv'; // mejlet till ekonomi är alltid på svenska
+    if (in_array($key, ECONOMY_KEYS, true)) $ad['lang'] = 'sv';
     $en = ($ad['lang'] ?? 'sv') === 'en'; $vars = reminder_vars($ad);
     $subject = ($en && !empty($tpl['subject_en'])) ? $tpl['subject_en'] : $tpl['subject'];
     $body = ($en && !empty($tpl['body_en'])) ? $tpl['body_en'] : $tpl['body'];

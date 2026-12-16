@@ -67,9 +67,15 @@
       "body_en": "Hello {kontaktperson},\n\nThank you for supporting the rebuilding of {organisation}.\n\nOrder: {ordernummer}\nCompany: {företag}\nPackage: {paket}\n\n{betalningsinfo}\n\n{flergångsstödjare}\n\nThe ad will be published on {webbplats} as soon as payment is registered.\n\nKind regards\n{organisation}"
     },
     "economy": {
-      "subject": "Ny annonsbeställning: {ordernummer} {företag}",
+      "subject": "Ny annonsbeställning: {beställningsnr} {företag}",
       "subject_en": "",
-      "body": "Hej!\n\nEn ny annonsbeställning har kommit in på webbplatsen.\n\nBESTÄLLNING\nReferensnummer:       {ordernummer}\nFöretagsnamn:         {företag}\nOrganisationsnummer:  {organisationsnummer}\n\nKONTAKTUPPGIFTER\nKontaktperson:        {kontaktperson}\nE-post:               {epost}\nTelefon:              {telefon}\n\nBETALNING\nPaket:                {paket}\nBelopp:               {pris} (momsfritt)\nStödjer:              {organisation}\nBetalsätt:            {betalsätt}\n{fakturauppgifter}\n\n{betalningsinstruktion}",
+      "body": "Hej!\n\nEn ny annonsbeställning har kommit in på webbplatsen.\n\nBESTÄLLNING\nBeställningsnr:       {beställningsnr}\nFöretagsnamn:         {företag}\nOrganisationsnummer:  {organisationsnummer}\n\nKONTAKTUPPGIFTER\nKontaktperson:        {kontaktperson}\nE-post:               {epost}\nTelefon:              {telefon}\n\nBETALNING\nPaket:                {paket}\nBelopp:               {pris} (momsfritt)\nStödjer:              {organisation}\nBetalsätt:            {betalsätt}\n{fakturauppgifter}\n\n{betalningsinstruktion}",
+      "body_en": ""
+    },
+    "paymentCheck": {
+      "subject": "Branden - kontrollera inbetalning",
+      "subject_en": "",
+      "body": "Hej Emelie,\n\nen gåva eller banköverföring har registrerats via efterbranden.se, företaget/privatpersonen vill synas som en sponsor. Innan aktivering kan ske, kontrollera om betalningen har kommit in.\n\nBeställningsnr:   {beställningsnr}\nGäller:           {typ}\nNamn:             {namn}\nBelopp:           {pris}\nBetalsätt:        {betalsätt}\nStödjer:          {organisation}\n\nNär betalningen är gjord, skicka ett mail med beställningsnumret till efterbranden@hosiannaskolan.se",
       "body_en": ""
     }
   },

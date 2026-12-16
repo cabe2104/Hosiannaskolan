@@ -529,13 +529,16 @@ function packageForm(p) {
 // ---------- Utskick ----------
 const TPL_INFO = {
   orderConfirmation: ['Orderbekräftelse till kunden', () => 'Skickas direkt när ett företag beställer en annons. <code>{betalningsinfo}</code> blir Swish- eller fakturauppgifterna och <code>{flergångsstödjare}</code> en mening om flergångsstöd (tom om de inte kryssat i det).'],
-  economy: ['Mejl till ekonomi', (st) => `Skickas till <strong>${esc(st.economyEmail || 'e-post till ekonomi (fyll i under Inställningar)')}</strong> vid varje annonsbeställning. Alltid på svenska. <code>{fakturauppgifter}</code> är tomt vid Swish.`],
+  economy: ['Mejl till ekonomi', (st) => `Skickas till <strong>${esc(st.economyEmail || 'e-post till ekonomi (fyll i under Inställningar)')}</strong> vid varje annonsbeställning som betalas med faktura. Alltid på svenska.`],
+  paymentCheck: ['Kontrollera inbetalning', (st) => `Skickas till <strong>${esc(st.economyEmail || 'e-post till ekonomi (fyll i under Inställningar)')}</strong> när ett företag beställer en annons och betalar med Swish, och när någon ger en gåva (Swish, bankgiro eller från utlandet) och vill synas som sponsor. Alltid på svenska. Vid en gåva är <code>{namn}</code> givarens namn och <code>{typ}</code> blir Gåva. Förhandsgranskningen visar en annons.`],
   recurring: ['Stödmejl till flergångsstödjare', (st) => `Det enda automatiska mejlet. Det går till företag som kryssat i <em>flergångsstödjare</em> och har betalat: första gången ${esc(st.recurringMonths || 6)} månader efter att annonsen publicerades, och sedan var ${esc(st.recurringMonths || 6)}:e månad igen tills de har stöttat igen via länken. Länken <code>{stödlänk}</code> leder till en dold sida där de själva väljer belopp.`],
 };
 let tplKey = 'orderConfirmation';
+const ECO_TPL = ['economy', 'paymentCheck'];
 const TPL_FIELDS_BY = {
   orderConfirmation: [['kontaktperson', 'Kontaktpersonens namn'], ['företag', 'Företagets namn'], ['organisation', 'Hosiannaskolan eller NKC'], ['ordernummer', 'Referensnummer, t.ex. branden 0012'], ['paket', 'Paketet de valt'], ['pris', 'Beställt belopp'], ['betalningsinfo', 'Swish- eller fakturauppgifter'], ['flergångsstödjare', 'Mening om flergångsstöd (tom om de inte kryssat i)'], ['organisationsnummer', 'Organisationsnummer'], ['webbplats', 'Webbplatsens adress'], ['avsändare', 'E-postadressen mejlen skickas från']],
-  economy: [['ordernummer', 'Referensnummer'], ['företag', 'Företagets namn'], ['organisationsnummer', 'Organisationsnummer'], ['kontaktperson', 'Kontaktperson'], ['epost', 'Kontaktens e-post'], ['telefon', 'Telefon'], ['paket', 'Paket'], ['pris', 'Belopp'], ['organisation', 'Vem de stödjer'], ['betalsätt', 'Swish eller Faktura'], ['fakturauppgifter', 'Fakturamejl, adress och referens (tom vid Swish)'], ['betalningsinstruktion', 'Vad ekonomi ska göra med betalningen']],
+  economy: [['beställningsnr', 'Beställningsnr, t.ex. branden 0012'], ['företag', 'Företagets namn'], ['organisationsnummer', 'Organisationsnummer'], ['kontaktperson', 'Kontaktperson'], ['epost', 'Kontaktens e-post'], ['telefon', 'Telefon'], ['paket', 'Paket'], ['pris', 'Belopp'], ['organisation', 'Vem de stödjer'], ['betalsätt', 'Faktura'], ['fakturauppgifter', 'Fakturamejl, adress och kundens referens'], ['betalningsinstruktion', 'Vad ekonomi ska göra']],
+  paymentCheck: [['beställningsnr', 'Beställningsnr, t.ex. branden 0012'], ['typ', 'Gåva, eller Annons och paketet'], ['namn', 'Företagets eller givarens namn'], ['pris', 'Belopp'], ['betalsätt', 'Swish, Bankgiro eller Banköverföring från utlandet'], ['organisation', 'Vem de stödjer'], ['kontaktperson', 'Kontaktperson (vid gåva: givarens namn)'], ['organisationsnummer', 'Organisationsnummer (tomt vid gåva)'], ['epost', 'Kontaktens e-post (tomt vid gåva)'], ['telefon', 'Telefon']],
 };
 const TPL_FIELDS_RECURRING = [
   ['kontaktperson', 'Kontaktpersonens namn'], ['företag', 'Företagets namn'], ['organisation', 'Hosiannaskolan eller NKC'],
@@ -562,7 +565,7 @@ function renderMail() {
       <form id="tpl-form">
         <label class="field">Ämnesrad<input name="subject" value="${esc(tpl.subject)}" required></label>
         <label class="field">Text<textarea name="body" rows="16" required>${esc(tpl.body)}</textarea></label>
-        <details class="en-fields"${tplKey === 'economy' ? ' hidden' : ''}><summary>Engelska (skickas till dem som beställde på engelska)</summary>
+        <details class="en-fields"${ECO_TPL.includes(tplKey) ? ' hidden' : ''}><summary>Engelska (skickas till dem som beställde på engelska)</summary>
           <label class="field">Subject<input name="subject_en" value="${esc(tpl.subject_en)}"></label>
           <label class="field">Text<textarea name="body_en" rows="16">${esc(tpl.body_en)}</textarea></label>
         </details>
@@ -578,7 +581,7 @@ function renderMail() {
       <h3>Förhandsgranska</h3>
       <div class="tpl-preview-bar">
         <label class="field">Annons<select id="tpl-ad"><option value="">Exempelföretaget AB (påhittat exempel)</option>${ads.map((a) => `<option value="${a.id}">${esc(ref(a.orderNo))} ${esc(a.company)} – ${a.startDate ? 'publicerad ' + esc(a.startDate) : 'ej publicerad'}</option>`).join('')}</select></label>
-        <label class="field"${tplKey === 'economy' ? ' hidden' : ''}>Språk<select id="tpl-lang"><option value="sv">Svenska</option><option value="en">Engelska</option></select></label>
+        <label class="field"${ECO_TPL.includes(tplKey) ? ' hidden' : ''}>Språk<select id="tpl-lang"><option value="sv">Svenska</option><option value="en">Engelska</option></select></label>
         <button class="btn btn-ghost btn-sm" type="button" id="tpl-test">Skicka test till mig</button>
       </div>
       <div class="mail-preview"><div class="mail-subject" id="pv-subject"></div><pre class="mail-text" id="pv-text"></pre></div>
@@ -762,7 +765,7 @@ function renderSettings() {
     </div>
     <div class="panel"><h2>Beställningar</h2>
       ${inp('notifyEmail', 'E-post för nya beställningar', s.notifyEmail, 'email', 'Hit skickas ett mejl med länk till admin varje gång ett företag beställer, så att du vet att något ska hanteras. Lämna tomt för att skicka till huvudadministratören. Är det samma adress som E-post till ekonomi skickas bara mejlet till ekonomi.')}
-      ${inp('economyEmail', 'E-post till ekonomi', s.economyEmail, 'email', 'Hit skickas företagsnamn, organisationsnummer, kontaktuppgifter och referensnummer vid varje annonsbeställning, så att fakturan kan skapas i bokföringssystemet. Lämna tomt för att inte skicka.')}
+      ${inp('economyEmail', 'E-post till ekonomi', s.economyEmail, 'email', 'Hit skickas uppgifterna och beställningsnumret vid varje annonsbeställning med faktura, så att fakturan kan skapas i bokföringssystemet, och mejlet Kontrollera inbetalning vid Swish-annonser och gåvor som ska synas. Texterna ändras under Utskick. Lämna tomt för att inte skicka.')}
       <div class="grid-3">${inp('invoiceDueDays', 'Betalningsvillkor faktura (dagar)', s.invoiceDueDays, 'number')}${inp('recurringMonths', 'Flergångsstödjare – stödmejl var x:e månad', s.recurringMonths || 6, 'number', 'Första mejlet x månader efter startdatum, sedan x månader efter förra mejlet.')}</div>
     </div>
     <div class="panel"><h2>E-post (SMTP)</h2>

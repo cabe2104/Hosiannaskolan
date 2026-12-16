@@ -366,7 +366,7 @@ function api_routes(string $method, string $p): never
         $ad = $i !== null ? $d['ads'][$i] : sample_ad($lang);
         $tpl = clean_tpl($b);
         $ad['lang'] = $lang;
-        $to = $key === 'economy' ? (($d['settings']['economyEmail'] ?? '') ?: '(e-post till ekonomi saknas)') : (($ad['email'] ?? '') ?: '(exempel)');
+        $to = in_array($key, ECONOMY_KEYS, true) ? (($d['settings']['economyEmail'] ?? '') ?: '(e-post till ekonomi saknas)') : (($ad['email'] ?? '') ?: '(exempel)');
         json_out(['to' => $to] + reminder_mail($ad, $tpl['subject'] ? $tpl : null, $key));
     }
     if ($is('POST /mail-template/test')) {

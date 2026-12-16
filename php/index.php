@@ -179,6 +179,7 @@ function register_gift(array $ctx, callable $org_param): never
             DB::$d['gifts'][] = $gift;
             DB::save();
             notify_admin_gift($gift);
+            notify_economy(['gift' => true, 'orderNo' => $gift['orderNo'], 'company' => $name, 'contactName' => $name, 'price' => $amount, 'org' => $k, 'payment' => $method], 'paymentCheck');
             $q['nr'] = $gift['orderNo'];
         }
     }
@@ -257,7 +258,9 @@ function order_ad(array $ctx): never
     $m = reminder_mail($ad, null, 'orderConfirmation');
     send_mail($ad['email'], $m['subject'], $m['text']);
     notify_admin($ad);
-    notify_economy($ad);
+    // Faktura: ekonomi får beställningen för att skapa fakturan. Swish: ekonomi ska kontrollera inbetalningen.
+    if ($ad['payment'] === 'faktura') notify_economy($ad, 'economy');
+    else notify_economy($ad, 'paymentCheck');
     sess_start();
     $_SESSION['lastOrder'] = $ad['id'];
     if ($nonce !== '') $_SESSION['orderNonces'] = array_slice([$nonce => $ad['id']] + ($_SESSION['orderNonces'] ?? []), 0, 20, true);
@@ -267,12 +270,8 @@ function order_ad(array $ctx): never
 // Mejl till den som hanterar beställningar (Inställningar → E-post för nya beställningar).
 function notify_admin(array $ad): void
 {
-    $s = DB::$d['settings'];
-    $to = $s['notifyEmail'] ?: (owners()[0]['email'] ?? '');
+    $to = admin_notify_to();
     if (!$to) return;
-    // Går mejlet till samma adress som ekonomi räcker mejlet till ekonomi (mallen under Utskick).
-    $eco = trim((string) ($s['economyEmail'] ?? ''));
-    if (is_email($eco) && strcasecmp(trim($to), $eco) === 0) return;
     $o = org($ad['org']); $base = base_url();
     $pay = $ad['payment'] === 'faktura' ? 'faktura' : 'Swish';
     send_mail($to,
@@ -285,22 +284,30 @@ function notify_admin(array $ad): void
         . "\nBetalningen ska vara märkt " . pay_ref($ad['orderNo']) . ". Sök på numret i admin. När betalningen har kommit in klickar du på \"Betald – publicera\":\n$base/admin#ads\n");
 }
 
-// Mejl till ekonomi vid varje annonsbeställning (Inställningar → E-post till ekonomi).
-// Fakturan skapas i bokföringssystemet; referensen ska stå på fakturan.
-function notify_economy(array $ad): void
+// Mottagare för aviseringarna till admin. Tomt om det är samma adress som ekonomi:
+// då räcker mejlet till ekonomi (mallarna under Utskick).
+function admin_notify_to(): string
+{
+    $s = DB::$d['settings'];
+    $to = trim((string) (($s['notifyEmail'] ?? '') ?: (owners()[0]['email'] ?? '')));
+    $eco = trim((string) ($s['economyEmail'] ?? ''));
+    return is_email($eco) && strcasecmp($to, $eco) === 0 ? '' : $to;
+}
+
+// Mejl till ekonomi (Inställningar → E-post till ekonomi). Texterna ändras under Admin → Utskick:
+// "Mejl till ekonomi" (annonser med faktura) och "Kontrollera inbetalning" (Swish-annonser och gåvor som ska synas).
+function notify_economy(array $ad, string $key): void
 {
     $to = trim((string) (DB::$d['settings']['economyEmail'] ?? ''));
     if (!is_email($to)) return;
-    // Texten ändras under Admin → Utskick ("Mejl till ekonomi").
-    $m = reminder_mail($ad, null, 'economy');
+    $m = reminder_mail($ad, null, $key);
     send_mail($to, $m['subject'], $m['text']);
 }
 
 // Mejl till admin när en givare vill synas på sidan Sponsorer.
 function notify_admin_gift(array $g): void
 {
-    $s = DB::$d['settings'];
-    $to = $s['notifyEmail'] ?: (owners()[0]['email'] ?? '');
+    $to = admin_notify_to();
     if (!$to) return;
     $ref = pay_ref($g['orderNo']);
     send_mail($to, "Ny givare att kontrollera: $ref {$g['name']}",

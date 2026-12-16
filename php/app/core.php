@@ -20,7 +20,7 @@ const DEMO_PASS = 'hosianna-demo';
 define('DATA_DIR', rtrim($CONFIG['data_dir'], '/\\'));
 define('UPLOAD_DIR', ROOT . '/uploads');
 const ORGS = ['hosianna', 'nkc'];
-const SCHEMA = 14; // höjs när migrate() får nya steg
+const SCHEMA = 15; // höjs när migrate() får nya steg
 
 // Mapparna skapas vid första start. data/ får aldrig visas på webben.
 foreach ([DATA_DIR, DATA_DIR . '/sessions', UPLOAD_DIR] as $dir) if (!is_dir($dir)) mkdir($dir, 0775, true);
@@ -179,6 +179,12 @@ function migrate(array $d): array
         array_walk_recursive($d['sections'], function (&$v) {
             if (is_string($v)) $v = str_replace(['Köp en annonsplats', 'Purchase an advertising space'], ['Beställ en annonsplats', 'Order an advertising space'], $v);
         });
+    }
+    // Schema 15: i mejlen till ekonomi heter referensnumret "Beställningsnr", och det ska inte stå på fakturan.
+    // (Mallen "Kontrollera inbetalning" läggs till av seed-steget ovan.)
+    if ($old < 15) foreach (['subject', 'body'] as $f) {
+        $cur = $d['mailTemplates']['economy'][$f] ?? '';
+        $d['mailTemplates']['economy'][$f] = str_replace(['Referensnummer:       {ordernummer}', '{ordernummer}'], ['Beställningsnr:       {beställningsnr}', '{beställningsnr}'], $cur);
     }
     // YouTube-klipp stöds inte längre på startsidan.
     $d['schema'] = SCHEMA;
