@@ -237,7 +237,7 @@ function ad_slideshow(string $lang): string
       <div class="slide-info">
         <strong>' . esc($a['company']) . '</strong>
         ' . (!empty($a['adText']) ? '<span>' . esc($a['adText']) . '</span>' : '') . '
-        <span class="slide-org">' . t($lang, 'supports') . ' ' . esc($o['name']) . '</span>
+        <span class="slide-org">' . t($lang, 'supports') . ' ' . esc(org_name($a['org'] ?? 'hosianna', $lang)) . '</span>
         ' . social_links($a, $lang, 'noopener sponsored') . '
       </div>
     </li>';
@@ -319,7 +319,7 @@ function sponsor_list(string $lang, array $ads): string
         return '<li class="sponsor ' . $cls . '">' . ad_logo($a, $lang, 'sponsor-logo')
             . ($hasLogo ? '<strong class="sponsor-company">' . esc($a['company']) . '</strong>' : '')
             . ($tier === 'stor' && !empty($a['adText']) ? '<span class="sponsor-text">' . esc($a['adText']) . '</span>' : '')
-            . '<span class="sponsor-org">' . t($lang, 'supports') . ' ' . esc(org($a['org'] ?? 'hosianna')['name']) . '</span>'
+            . '<span class="sponsor-org">' . t($lang, 'supports') . ' ' . esc(org_name($a['org'] ?? 'hosianna', $lang)) . '</span>'
             . ($tier === 'none'
                 ? (trim((string) ($a['packageName'] ?? '')) !== '' ? '<span class="sponsor-tier tier-none">' . esc(trim((string) $a['packageName'])) . '</span>' : '')
                 : ($label ? '<span class="sponsor-tier tier-' . $tier . '">' . t($lang, 'tier_' . $tier) . '</span>' : ''))
@@ -439,7 +439,7 @@ function view_annonser(array $ctx, ?array $renewAd = null, ?string $error = null
     $val = fn($k) => esc($v[$k] ?? '');
     $ids = array_column($pkgs, 'id');
     $selPkg = in_array($v['packageId'] ?? '', $ids, true) ? $v['packageId'] : ($pkgs[count($pkgs) - 1]['id'] ?? '');
-    $selOrg = ($v['org'] ?? '') ?: 'hosianna';
+    $selOrg = isset($O[$v['org'] ?? '']) ? $v['org'] : 'hosianna';
     $pay = ($v['payment'] ?? '') ?: ($O[$selOrg]['swish'] ? 'swish' : 'faktura');
     $recurring = !empty($v['recurring']);
     $orgOpts = implode('', array_map(fn($k) => '

@@ -78,7 +78,7 @@ function reminder_vars(array $ad): array
         array_filter(DB::$d['packages'], fn($p) => ($p['active'] ?? true) !== false));
     $token = $ad['renewToken'] ?? '';
     return [
-        'kontaktperson' => ($ad['contactName'] ?? '') ?: ($ad['company'] ?? ''), 'företag' => $ad['company'] ?? '', 'organisation' => $o['name'],
+        'kontaktperson' => ($ad['contactName'] ?? '') ?: ($ad['company'] ?? ''), 'företag' => $ad['company'] ?? '', 'organisation' => org_name($ad['org'] ?? 'hosianna', $lang),
         'startdatum' => fmt_date($lang, $ad['startDate'] ?? ''),
         'paket' => $pkg ? ($en && !empty($pkg['name_en']) ? $pkg['name_en'] : $pkg['name']) : ($ad['packageName'] ?? ''),
         'pris' => kr($ad['price'] ?? 0, $lang),

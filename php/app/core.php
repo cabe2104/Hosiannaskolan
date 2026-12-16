@@ -289,6 +289,11 @@ function add_months(string $date, int $m): string
     return $x->setDate((int) $x->format('Y'), (int) $x->format('n'), min($day, $last))->format('Y-m-d'); // 31 jan + 1 mån = 28/29 feb
 }
 function org(?string $k): array { $o = DB::$d['settings']['orgs']; return $o[$k] ?? $o['hosianna']; }
+// Namnet som visas för en annons/gåva; 'both' = båda organisationerna (manuella annonser).
+function org_name(?string $k, string $lang = 'sv'): string
+{
+    return $k === 'both' ? org('hosianna')['name'] . ($lang === 'en' ? ' and ' : ' och ') . org('nkc')['name'] : org($k)['name'];
+}
 function owners(): array { return array_values(array_filter(DB::$d['admins'], fn($a) => $a['role'] === 'owner' && $a['status'] === 'active')); }
 // En gemensam nummerserie för företag och för givare som vill synas: 1, 2, 3 …
 // Numret visas som "branden 0001" i beställningen, i Swish, på bankgiro/överföring och på fakturan.

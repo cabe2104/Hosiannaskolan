@@ -219,7 +219,7 @@ function renderAds() {
         return `<tr>
         <td class="num ref">${ref(a.orderNo)}</td>
         <td>${a.logo ? `<img src="${esc(a.logo)}" class="thumb" alt="">` : ''}</td>
-        <td><strong>${esc(a.company)}</strong>${hasHeart(a) ? ' ' + HEART + (heartCount(a) > 1 ? `<span class="muted"> ×${heartCount(a)}</span>` : '') : ''} <span class="tag tag-${a.org}">${a.org === 'nkc' ? 'NKC' : 'Hosianna'}</span><span class="sub">${esc(tierOf(a) === 'none' && a.packageName ? a.packageName : TIER_NAMES[tierOf(a)])}${a.recurring ? ' · vill vara flergångsstödjare' + (hasHeart(a) ? '' : ' (hjärta från andra betalda beställningen)') : ''}${orderOfCompany(a)}</span><span class="sub">${esc(a.contactName)} · ${esc(a.email)}</span></td>
+        <td><strong>${esc(a.company)}</strong>${hasHeart(a) ? ' ' + HEART + (heartCount(a) > 1 ? `<span class="muted"> ×${heartCount(a)}</span>` : '') : ''} <span class="tag tag-${a.org}">${a.org === 'nkc' ? 'NKC' : a.org === 'both' ? 'Båda' : 'Hosianna'}</span><span class="sub">${esc(tierOf(a) === 'none' && a.packageName ? a.packageName : TIER_NAMES[tierOf(a)])}${a.recurring ? ' · vill vara flergångsstödjare' + (hasHeart(a) ? '' : ' (hjärta från andra betalda beställningen)') : ''}${orderOfCompany(a)}</span><span class="sub">${esc(a.contactName)} · ${esc(a.email)}</span></td>
         <td class="num">${a.startDate || '<span class="muted">Ej publicerad</span>'}<span class="sub">${esc(a.packageName)}</span>${stodStatus(a)}</td>
         <td class="num">${kr(a.price)}</td>
         <td>${a.payment === 'faktura' ? `Faktura${a.invoiceEmail ? `<span class="sub">${esc(a.invoiceEmail)}</span>` : ''}` : 'Swish'}<br><span class="pill ${a.paid ? 'paid' : 'unpaid'}">${a.paid ? 'Betald' : 'Ej betald'}</span></td>
@@ -255,7 +255,7 @@ function adForm(a) {
   openForm({
     title: isNew ? 'Ny annons' : `${ref(a.orderNo)} – ${a.company}`,
     fields: [
-      { name: 'org', label: 'Stödjer', type: 'select', value: a.org || 'hosianna', options: ORG_OPTS },
+      { name: 'org', label: 'Stödjer', type: 'select', value: a.org || 'hosianna', options: [...ORG_OPTS, ['both', 'Båda (Hosiannaskolan och NKC)']] },
       { name: 'company', label: 'Företag *', value: a.company, required: true },
       { type: 'html', html: '<div class="grid-2">' },
       { name: 'tier', label: 'Paket', type: 'select', value: tierOf(a), options: AD_TIER_OPTS },

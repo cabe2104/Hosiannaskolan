@@ -533,7 +533,7 @@ function apply_ad(array &$x, array $b): ?string
 {
     foreach (['company', 'contactName', 'email', 'phone', 'website', 'facebook', 'instagram', 'adText', 'orgNumber', 'invoiceAddress', 'invoiceRef', 'invoiceEmail', 'note', 'packageName'] as $k)
         if (isset($b[$k])) $x[$k] = str($b[$k], $k === 'note' || $k === 'invoiceAddress' ? 1000 : 200);
-    if (!empty($b['org'])) $x['org'] = org_of($b['org']);
+    if (!empty($b['org'])) $x['org'] = $b['org'] === 'both' ? 'both' : org_of($b['org']);
     if (!empty($b['payment'])) $x['payment'] = $b['payment'] === 'faktura' ? 'faktura' : 'swish';
     if (isset($b['price'])) $x['price'] = max(0, (int) $b['price']);
     if (is_date($b['startDate'] ?? null)) $x['startDate'] = $b['startDate'];
