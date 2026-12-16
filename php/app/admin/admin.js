@@ -132,8 +132,8 @@ const HOWTO = {
       <li>Kontrollera att beloppet stämmer.</li>
       <li>Klicka <em>Betald – publicera</em>. Annonsen syns direkt på webbplatsen.</li></ol>`],
     ['Faktura', `<ol>
-      <li>Vid varje beställning mejlas företagsnamn, org.nr, kontaktuppgifter och referens till ekonomi (adressen står under <a href="#settings">Inställningar</a>).</li>
-      <li>Ekonomi skapar och skickar fakturan i bokföringssystemet. Skriv referensen, till exempel <strong>branden 0012</strong>, på fakturan.</li>
+      <li>Vid varje beställning mejlas företagsnamn, org.nr, kontaktuppgifter och beställningsnr (t.ex. <strong>branden 0012</strong>) till ekonomi (adressen står under <a href="#settings">Inställningar</a>).</li>
+      <li>Ekonomi skapar och skickar fakturan i bokföringssystemet. Beställningsnumret används bara för att koppla betalningen till rätt annons och behöver inte stå på fakturan.</li>
       <li>När pengarna har kommit klickar du <em>Betald – publicera</em>.</li></ol>`],
     ['Ändra logga, text eller länkar', `<ol>
       <li>Klicka <em>Redigera</em> på annonsen.</li>
@@ -863,7 +863,7 @@ const HELP = [
       <li>Har pengarna kommit? Klicka <em>Betald – publicera</em> (företag) eller <em>Gåvan har kommit – visa</em> (givare). Då syns de direkt på webbplatsen.</li>
     </ol>`],
   ['Referensnummer – så hittar du rätt betalning', `
-    <p>Företag som köper ett paket och givare som vill synas får ett eget nummer, till exempel <strong>branden 0012</strong>. Samma nummer står i beställningen, i Swish-meddelandet, på bankgiro/överföring och på fakturan.</p>
+    <p>Företag som köper ett paket och givare som vill synas får ett eget nummer, till exempel <strong>branden 0012</strong>. Samma nummer står i beställningen, i Swish-meddelandet och på bankgiro/överföring, och i mejlen till ekonomi.</p>
     <p>Vanliga gåvor från personer som inte vill synas har bara meddelandet <strong>branden</strong>. De behöver du inte göra något med.</p>
     <p>Saknas numret i betalningen? Sök på namn, företag eller belopp i stället.</p>`],
   ['Annonser och sponsorer (företag)', `
