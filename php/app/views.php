@@ -541,7 +541,7 @@ function view_tack(array $ctx, array $ad, ?string $qr): string
         ' . (!empty($ad['recurring']) ? '<dt>' . t($lang, 'recurring_badge') . '</dt><dd>' . esc(t($lang, 'recurring_confirm', ['m' => (int) ($s['recurringMonths'] ?? 6)])) . '<span class="heart-preview">' . heart($ad, $lang, 1) . ' ' . t($lang, 'heart_preview') . '</span></dd>' : '') . '
       </dl>' . $payBox . '
     </div>
-    <div class="notice mail-tip"><strong>' . t($lang, 'spam_tip_title') . '</strong> ' . esc(t($lang, 'spam_tip', ['f' => ($s['smtp']['from'] ?? '') ?: $o['email']])) . '</div>
+    <div class="notice mail-tip"><strong>' . t($lang, 'spam_tip_title') . '</strong> ' . esc(t($lang, 'spam_tip')) . '</div>
     <p><a href="/">' . t($lang, 'to_start') . '</a></p>
   </div>';
     return layout($ctx, ['title' => t($lang, 'thanks'), 'active' => 'annonser', 'body' => $body]);
