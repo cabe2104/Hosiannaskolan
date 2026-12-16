@@ -13,7 +13,7 @@ const TIER_ORDER = ['bas', 'mellan', 'stor'];
 const TIER_OPTS = [['bas', 'Baspaket – bara företagsnamnet på sidan Sponsorer'], ['mellan', 'Mellanpaket – loggan på sidan Sponsorer'], ['stor', 'Stora paketet – loggan på sidan Sponsorer och i bildspelet på startsidan, med länkar']];
 const tierOf = (a) => (a.tier === 'none' ? 'none' : TIER_ORDER.includes(a.tier) ? a.tier : 'stor');
 // Manuella annonser kan sakna paket.
-const AD_TIER_OPTS = [['none', 'Inget paket – loggan på sidan Sponsorer (namnet om loggan saknas), utan paketnamn'], ...TIER_OPTS];
+const AD_TIER_OPTS = [['none', 'Inget paket'], ...TIER_OPTS];
 const HEART = '<span class="heart-tag" title="Flergångsstödjare">♥</span>';
 // Samma företag = samma organisationsnummer. Hjärtat kommer vid andra betalda beställningen.
 const orgKey = (n) => { const d = String(n || '').replace(/\D/g, ''); return d.length === 12 ? d.slice(2) : d; };
@@ -219,7 +219,7 @@ function renderAds() {
         return `<tr>
         <td class="num ref">${ref(a.orderNo)}</td>
         <td>${a.logo ? `<img src="${esc(a.logo)}" class="thumb" alt="">` : ''}</td>
-        <td><strong>${esc(a.company)}</strong>${hasHeart(a) ? ' ' + HEART + (heartCount(a) > 1 ? `<span class="muted"> ×${heartCount(a)}</span>` : '') : ''} <span class="tag tag-${a.org}">${a.org === 'nkc' ? 'NKC' : 'Hosianna'}</span><span class="sub">${esc(TIER_NAMES[tierOf(a)])}${a.recurring ? ' · vill vara flergångsstödjare' + (hasHeart(a) ? '' : ' (hjärta från andra betalda beställningen)') : ''}${orderOfCompany(a)}</span><span class="sub">${esc(a.contactName)} · ${esc(a.email)}</span></td>
+        <td><strong>${esc(a.company)}</strong>${hasHeart(a) ? ' ' + HEART + (heartCount(a) > 1 ? `<span class="muted"> ×${heartCount(a)}</span>` : '') : ''} <span class="tag tag-${a.org}">${a.org === 'nkc' ? 'NKC' : 'Hosianna'}</span><span class="sub">${esc(tierOf(a) === 'none' && a.packageName ? a.packageName : TIER_NAMES[tierOf(a)])}${a.recurring ? ' · vill vara flergångsstödjare' + (hasHeart(a) ? '' : ' (hjärta från andra betalda beställningen)') : ''}${orderOfCompany(a)}</span><span class="sub">${esc(a.contactName)} · ${esc(a.email)}</span></td>
         <td class="num">${a.startDate || '<span class="muted">Ej publicerad</span>'}<span class="sub">${esc(a.packageName)}</span>${stodStatus(a)}</td>
         <td class="num">${kr(a.price)}</td>
         <td>${a.payment === 'faktura' ? `Faktura${a.invoiceEmail ? `<span class="sub">${esc(a.invoiceEmail)}</span>` : ''}` : 'Swish'}<br><span class="pill ${a.paid ? 'paid' : 'unpaid'}">${a.paid ? 'Betald' : 'Ej betald'}</span></td>
@@ -272,7 +272,7 @@ function adForm(a) {
       { name: 'startDate', label: 'Publicerad', type: 'date', value: a.startDate || '', help: 'Sätts automatiskt när du publicerar. Stödmejlet räknas från detta datum.' },
       { name: 'price', label: 'Belopp (kr)', type: 'number', min: 0, value: a.price ?? '' },
       { type: 'html', html: '</div>' },
-      { name: 'packageName', label: 'Paket/benämning', value: a.packageName || '' },
+      { name: 'packageName', label: 'Paket/benämning (fritext)', value: a.packageName || '', help: 'Vid Inget paket visas texten under företaget på sidan Sponsorer i stället för ett paketnamn. Lämna tomt så står det inget.' },
       { type: 'html', html: '<div class="grid-2">' },
       { type: 'html', html: '</div><div class="grid-2">' },
       { name: 'contactName', label: 'Kontaktperson', value: a.contactName },

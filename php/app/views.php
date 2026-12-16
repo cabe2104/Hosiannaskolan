@@ -320,7 +320,9 @@ function sponsor_list(string $lang, array $ads): string
             . ($hasLogo ? '<strong class="sponsor-company">' . esc($a['company']) . '</strong>' : '')
             . ($tier === 'stor' && !empty($a['adText']) ? '<span class="sponsor-text">' . esc($a['adText']) . '</span>' : '')
             . '<span class="sponsor-org">' . t($lang, 'supports') . ' ' . esc(org($a['org'] ?? 'hosianna')['name']) . '</span>'
-            . ($label && $tier !== 'none' ? '<span class="sponsor-tier tier-' . $tier . '">' . t($lang, 'tier_' . $tier) . '</span>' : '')
+            . ($tier === 'none'
+                ? (trim((string) ($a['packageName'] ?? '')) !== '' ? '<span class="sponsor-tier tier-none">' . esc(trim((string) $a['packageName'])) . '</span>' : '')
+                : ($label ? '<span class="sponsor-tier tier-' . $tier . '">' . t($lang, 'tier_' . $tier) . '</span>' : ''))
             . ($tier === 'stor' ? social_links($a, $lang, 'noopener sponsored') : '') . '</li>';
     }, $ads)) . '</ul>';
 }
