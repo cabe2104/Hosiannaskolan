@@ -157,3 +157,35 @@ document.querySelectorAll('.gift-card').forEach((card) => {
   show.addEventListener('change', () => { update(); if (show.checked) name.focus(); });
   update();
 });
+
+// Fler bilder i ett dagboksinlägg: klick öppnar bilden stort, pilar/svep byter bild.
+document.querySelectorAll('[data-lightbox]').forEach((grid) => {
+  const links = [...grid.querySelectorAll('a')];
+  const dlg = grid.nextElementSibling;
+  if (!dlg || !dlg.showModal) return;
+  const img = dlg.querySelector('img'), count = dlg.querySelector('.lb-count');
+  let i = 0;
+  const show = (n) => {
+    i = (n + links.length) % links.length;
+    img.src = links[i].getAttribute('href');
+    img.alt = links[i].querySelector('img').alt;
+    if (count) count.textContent = (i + 1) + ' / ' + links.length;
+  };
+  links.forEach((a, n) => a.addEventListener('click', (e) => { e.preventDefault(); show(n); dlg.showModal(); }));
+  dlg.querySelector('.lb-close').addEventListener('click', () => dlg.close());
+  dlg.querySelector('.lb-prev')?.addEventListener('click', () => show(i - 1));
+  dlg.querySelector('.lb-next')?.addEventListener('click', () => show(i + 1));
+  dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+  dlg.addEventListener('keydown', (e) => {
+    if (links.length < 2) return;
+    if (e.key === 'ArrowLeft') show(i - 1);
+    if (e.key === 'ArrowRight') show(i + 1);
+  });
+  let x0 = null;
+  dlg.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, { passive: true });
+  dlg.addEventListener('touchend', (e) => {
+    if (x0 === null || links.length < 2) return;
+    const dx = e.changedTouches[0].clientX - x0; x0 = null;
+    if (Math.abs(dx) > 40) show(dx < 0 ? i + 1 : i - 1);
+  });
+});

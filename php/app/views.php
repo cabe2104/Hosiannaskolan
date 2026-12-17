@@ -348,7 +348,7 @@ function post_cards(string $lang, array $posts): string
     return '<div class="post-grid">' . implode('', array_map(fn($p) => '
     <article class="post-card">
       <a href="/dagbok/' . esc($p['id']) . '">
-        ' . (!empty($p['image']) ? '<img src="' . esc($p['image']) . '" alt="" loading="lazy">' : '<div class="post-card-ph ph-' . esc($p['org']) . '">' . ($p['org'] === 'both' ? '<img src="' . ORG_LOGO['hosianna'] . '" alt=""><img src="' . ORG_LOGO['nkc'] . '" alt="" class="ph-nkc-logo">' : '<img src="' . (ORG_LOGO[$p['org']] ?? ORG_LOGO['hosianna']) . '" alt="">') . '</div>') . '
+        ' . (($cover = ($p['image'] ?? '') ?: ($p['images'][0] ?? '')) ? '<img src="' . esc($cover) . '" alt="" loading="lazy">' : '<div class="post-card-ph ph-' . esc($p['org']) . '">' . ($p['org'] === 'both' ? '<img src="' . ORG_LOGO['hosianna'] . '" alt=""><img src="' . ORG_LOGO['nkc'] . '" alt="" class="ph-nkc-logo">' : '<img src="' . (ORG_LOGO[$p['org']] ?? ORG_LOGO['hosianna']) . '" alt="">') . '</div>') . '
         <div class="post-card-body">
           <div class="post-meta"><time datetime="' . esc($p['date']) . '">' . fmt_date($lang, $p['date']) . '</time>' . org_tag($p['org']) . '</div>
           <h3>' . esc(L($lang, $p, 'title')) . '</h3>
@@ -583,6 +583,19 @@ function view_tack(array $ctx, array $ad, ?string $qr): string
     return layout($ctx, ['title' => t($lang, 'thanks'), 'active' => 'annonser', 'body' => $body]);
 }
 
+// Fler bilder i ett dagboksinlägg: rutnät under texten, klick öppnar bilden stort (js/site.js).
+function post_images(string $lang, array $p): string
+{
+    $imgs = array_values(array_filter($p['images'] ?? []));
+    if (!$imgs) return '';
+    $n = count($imgs);
+    return '<div class="wrap post-images' . ($n === 1 ? ' one' : '') . '" data-lightbox>' . implode('', array_map(fn($src, $i) => '<a href="' . esc($src) . '" class="post-image"><img src="' . esc($src) . '" alt="' . esc(t($lang, 'image_n', ['n' => $i + 1, 't' => $n])) . '" loading="lazy"></a>', $imgs, array_keys($imgs))) . '</div>
+    <dialog class="lightbox" aria-label="' . t($lang, 'images') . '">
+      <img src="" alt="">
+      <button type="button" class="lb-close" aria-label="' . t($lang, 'close') . '">×</button>
+      ' . ($n > 1 ? '<button type="button" class="lb-prev" aria-label="' . t($lang, 'prev') . '">‹</button><button type="button" class="lb-next" aria-label="' . t($lang, 'next') . '">›</button><span class="lb-count"></span>' : '') . '
+    </dialog>';
+}
 function view_post(array $ctx, array $p): string
 {
     $lang = $ctx['lang'];
@@ -599,6 +612,9 @@ function view_post(array $ctx, array $p): string
     ' . (!empty($p['image']) ? '<div class="wrap post-hero"><img src="' . esc($p['image']) . '" alt=""></div>' : '') . '
     <div class="wrap narrow">
       <div class="prose">' . rich_text($text) . '</div>
+    </div>
+    ' . post_images($lang, $p) . '
+    <div class="wrap narrow">
       <div class="share" data-url="' . esc($url) . '" data-title="' . esc($title) . '" data-text="' . esc($shareText) . '" data-image="' . esc($p['image'] ?? '') . '">
         <span>' . t($lang, 'share') . ':</span>
         <a class="share-btn" href="https://www.facebook.com/sharer/sharer.php?u=' . rawurlencode($url) . '" target="_blank" rel="noopener">Facebook</a>

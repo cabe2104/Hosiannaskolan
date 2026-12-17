@@ -310,7 +310,7 @@ function renderPosts() {
     <div class="table-wrap">${list.length ? `<table><thead><tr><th></th><th>Rubrik</th><th>Datum</th><th>Visas</th><th>Dela</th><th></th></tr></thead><tbody>
     ${list.map((p, i) => `<tr>
       <td>${p.image ? `<img src="${esc(p.image)}" class="thumb thumb-lg" alt="">` : ''}</td>
-      <td><strong>${esc(p.title)}</strong>${p.org === 'nkc' ? ' <span class="tag">NKC</span>' : p.org === 'both' ? ' <span class="tag">Båda</span>' : ''}<span class="sub">${esc((p.body || '').slice(0, 90))}…</span></td>
+      <td><strong>${esc(p.title)}</strong>${(p.images || []).length ? ` <span class="muted">+${p.images.length} bilder</span>` : ''}${p.org === 'nkc' ? ' <span class="tag">NKC</span>' : p.org === 'both' ? ' <span class="tag">Båda</span>' : ''}<span class="sub">${esc((p.body || '').slice(0, 90))}…</span></td>
       <td class="num">${p.date}${sameDate(i, i - 1) || sameDate(i, i + 1) ? `<div class="actions post-order">${sameDate(i, i - 1) ? `<button data-pup="${p.id}" title="Visa före inlägget ovanför (samma datum)">↑</button>` : ''}${sameDate(i, i + 1) ? `<button data-pdown="${p.id}" title="Visa efter inlägget nedanför (samma datum)">↓</button>` : ''}</div>` : ''}</td>
       <td><span class="pill ${p.published ? 'aktiv' : 'utgången'}">${p.published ? 'Publicerad' : 'Utkast'}</span></td>
       <td>${p.published ? shareLinks(p) : '<span class="sub">Publicera först</span>'}</td>
@@ -345,7 +345,9 @@ function postForm(p) {
       { name: 'title', label: 'Rubrik *', value: p.title, required: true },
       { name: 'body', label: 'Text', type: 'textarea', rows: 12, value: p.body, help: 'Tom rad = nytt stycke. **fet text** för fetstil. Länkar blir klickbara.' },
       EN_OPEN, { name: 'title_en', label: 'Title', value: p.title_en }, { name: 'body_en', label: 'Text', type: 'textarea', rows: 8, value: p.body_en }, EN_CLOSE,
-      { type: 'file', name: 'image', label: 'Bild (visas även när inlägget delas)', current: p.image, removeName: 'removeImage' },
+      { type: 'file', name: 'image', label: 'Huvudbild (visas i listan på startsidan och när inlägget delas)', current: p.image, removeName: 'removeImage' },
+      { type: 'html', html: (p.images || []).length ? `<div class="field">Fler bilder i inlägget<div class="post-extra-imgs">${p.images.map((src) => `<label class="post-extra-img"><img src="${esc(src)}" alt=""><span class="check"><input type="checkbox" name="removeImages[]" value="${esc(src)}"> ta bort</span></label>`).join('')}</div></div>` : '' },
+      { type: 'file', name: 'images[]', label: (p.images || []).length ? 'Lägg till fler bilder' : 'Fler bilder (visas bara inne i inlägget)', multiple: true, help: 'Du kan välja flera bilder på en gång. De visas under texten när man öppnar inlägget och kan klickas upp i stort format.' },
       { type: 'html', html: '<div class="grid-2">' },
       { name: 'date', label: 'Datum', type: 'date', value: p.date },
       { name: 'org', label: 'Hör till', type: 'select', value: p.org, options: [...ORG_OPTS, ['both', 'Båda (Hosiannaskolan och NKC)']] },

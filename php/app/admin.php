@@ -392,7 +392,7 @@ function api_routes(string $method, string $p): never
         if (($b['orderOnly'] ?? '') === '1') $d['posts'][$i]['order'] = (int) ($b['order'] ?? 0); else apply_post($d['posts'][$i], $b);
         ok();
     }
-    if ($is('DELETE /posts/(\w+)')) { $i = idx_or_404('posts', $m[1]); remove_image($d['posts'][$i]['image'] ?? null); array_splice($d['posts'], $i, 1); ok(); }
+    if ($is('DELETE /posts/(\w+)')) { $i = idx_or_404('posts', $m[1]); remove_image($d['posts'][$i]['image'] ?? null); foreach ($d['posts'][$i]['images'] ?? [] as $src) remove_image($src); array_splice($d['posts'], $i, 1); ok(); }
 
     // Startbildspel med bilder från branden
     if ($is('POST /hero')) {
@@ -555,6 +555,12 @@ function apply_post(array &$x, array $b): void
     $x['org'] = ($b['org'] ?? '') === 'both' ? 'both' : org_of($b['org'] ?? '');
     if ($f = file_field('image')) { remove_image($x['image'] ?? null); $x['image'] = save_image($f); }
     if (($b['removeImage'] ?? '') === '1') { remove_image($x['image'] ?? null); $x['image'] = null; }
+    // Fler bilder: visas bara inne i inlägget, under texten.
+    $imgs = $x['images'] ?? [];
+    $rm = is_array($b['removeImages'] ?? null) ? $b['removeImages'] : [];
+    foreach ($imgs as $k => $src) if (in_array($src, $rm, true)) { remove_image($src); unset($imgs[$k]); }
+    foreach (array_filter(upload_files($_FILES['images'] ?? null), 'is_image_file') as $f) if (count($imgs) < 40) $imgs[] = save_image($f);
+    $x['images'] = array_values($imgs);
 }
 function apply_gallery(array &$x, array $b): void
 {

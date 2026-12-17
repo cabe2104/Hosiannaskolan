@@ -148,3 +148,7 @@ details.howto[open] summary { margin-bottom: 10px; }
 .stat-table { width: 100%; border-collapse: collapse; background: var(--white); border: 1px solid var(--line); }
 .stat-table td { padding: 6px 12px; border-bottom: 1px solid var(--line); }
 .stat-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.post-extra-imgs { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
+.post-extra-img { display: grid; gap: 4px; width: 110px; font-size: .8rem; }
+.post-extra-img img { width: 110px; height: 80px; object-fit: cover; border-radius: 4px; border: 1px solid var(--line); }
+.post-extra-img .check { margin: 0; }
