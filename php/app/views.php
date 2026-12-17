@@ -184,6 +184,8 @@ function active_ads(?string $tier = null): array
         usort($g, fn($x, $y) => $rank($y) <=> $rank($x));
         $best = $g[0];
         if (empty($best['logo'])) foreach ($g as $x) if (!empty($x['logo'])) { $best['logo'] = $x['logo']; break; }
+        // Länkar som bara står i en annan av företagets beställningar följer också med.
+        foreach (['website', 'facebook', 'instagram'] as $k) if (trim((string) ($best[$k] ?? '')) === '') foreach ($g as $x) if (trim((string) ($x[$k] ?? '')) !== '') { $best[$k] = $x[$k]; break; }
         $best['hearts'] = heart_count($best);
         $ads[] = $best;
     }
@@ -323,7 +325,7 @@ function sponsor_list(string $lang, array $ads): string
             . ($tier === 'none'
                 ? (trim((string) ($a['packageName'] ?? '')) !== '' ? '<span class="sponsor-tier tier-none">' . esc(trim((string) $a['packageName'])) . '</span>' : '')
                 : ($label ? '<span class="sponsor-tier tier-' . $tier . '">' . t($lang, 'tier_' . $tier) . '</span>' : ''))
-            . ($tier === 'stor' ? social_links($a, $lang, 'noopener sponsored') : '') . '</li>';
+            . ($tier === 'stor' || $tier === 'none' ? social_links($a, $lang, 'noopener sponsored') : '') . '</li>';
     }, $ads)) . '</ul>';
 }
 // Privatpersoner som valt att visa sitt namn, när gåvan har kommit in.

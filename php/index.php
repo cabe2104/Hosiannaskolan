@@ -12,6 +12,7 @@ require __DIR__ . '/app/content.php';
 require __DIR__ . '/app/ads.php';
 require __DIR__ . '/app/views.php';
 require __DIR__ . '/app/admin.php';
+require __DIR__ . '/app/stats.php';
 
 // Adminpanelen skickar PUT och DELETE som POST med ett huvud, eftersom PHP bara
 // läser uppladdade filer i POST och vissa webbhotell spärrar andra metoder.
@@ -31,7 +32,7 @@ ini_set('session.gc_maxlifetime', '43200');
 ini_set('session.use_strict_mode', '1');
 session_set_cookie_params(['lifetime' => 0, 'path' => '/', 'secure' => $https, 'httponly' => true, 'samesite' => 'Strict']);
 
-function html(string $s, int $status = 200): never { http_response_code($status); header('Content-Type: text/html; charset=utf-8'); echo $s; exit; }
+function html(string $s, int $status = 200): never { if ($status === 200 && isset($GLOBALS['path'])) stats_hit($GLOBALS['path']); http_response_code($status); header('Content-Type: text/html; charset=utf-8'); echo $s; exit; }
 function json_out($data, int $status = 200): never
 {
     http_response_code($status);

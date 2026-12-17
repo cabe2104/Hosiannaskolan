@@ -259,6 +259,7 @@ function api_routes(string $method, string $p): never
     $is = function (string $pattern) use ($route, &$m): bool { return (bool) preg_match('#^' . $pattern . '$#', $route, $m); };
     $d = &DB::$d;
 
+    if ($is('GET /stats')) json_out(stats_summary(in_array((int) ($_GET['days'] ?? 30), [7, 30, 90, 365], true) ? (int) $_GET['days'] : 30));
     if ($is('GET /state')) {
         $isOwner = $me['role'] === 'owner';
         $settings = $d['settings'];

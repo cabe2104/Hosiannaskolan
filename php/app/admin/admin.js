@@ -119,7 +119,7 @@ function render() {
   const g = (S.gifts || []).filter((x) => x.status === 'väntar').length;
   const gb = $('#badge-gifts'); if (gb) { gb.hidden = !g; gb.textContent = g; }
   if (tab !== lastTab) { search = ''; lastTab = tab; }
-  ({ ads: renderAds, posts: renderPosts, hero: renderHero, gallery: renderGallery, sections: renderSections, packages: renderPackages, mail: renderMail, gifts: renderGifts, orgs: renderOrgs, users: renderUsers, settings: renderSettings, help: renderHelp }[tab] || renderAds)();
+  ({ ads: renderAds, posts: renderPosts, hero: renderHero, gallery: renderGallery, sections: renderSections, packages: renderPackages, mail: renderMail, gifts: renderGifts, orgs: renderOrgs, users: renderUsers, settings: renderSettings, stats: renderStats, help: renderHelp }[tab] || renderAds)();
 }
 
 // ---------- Instruktioner överst på flikarna Annonser och Givare ----------
@@ -916,6 +916,44 @@ const HELP = [
       <li>Något som inte fungerar? Skriv ner vad du gjorde och vad som hände, och skicka det till den som sköter webbplatsen.</li>
     </ul>`],
 ];
+// ---------- Statistik ----------
+let statDays = 30;
+const STAT_PAGE_NAMES = { '/': 'Startsidan', '/hosiannaskolan': 'Hosiannaskolan', '/nkc': 'Nordanstigs Kristna Center', '/annonser': 'Bli sponsor (annonser)', '/sponsorer': 'Sponsorer', '/sponsors': 'Sponsorer (engelska)', '/ge': 'Ge en gåva', '/galleri': 'Galleri' };
+function pageName(p) {
+  if (STAT_PAGE_NAMES[p]) return STAT_PAGE_NAMES[p];
+  const m = p.match(/^\/dagbok\/(.+)$/);
+  if (m) { const post = (S.posts || []).find((x) => x.id === m[1]); return 'Dagbok: ' + (post ? post.title : m[1]); }
+  return p;
+}
+async function renderStats() {
+  const v = $('#view');
+  v.innerHTML = '<div class="toolbar"><h1>Statistik</h1></div><p class="muted">Hämtar…</p>';
+  let st;
+  try { st = await api('GET', '/stats?days=' + statDays); } catch (e) { v.innerHTML += `<p class="err">${esc(e.message)}</p>`; return; }
+  if (tab !== 'stats') return;
+  const sum = (k, n) => st.days.slice(-n).reduce((a, d) => a + d[k], 0);
+  const max = Math.max(1, ...st.days.map((d) => d.views));
+  const short = (d) => d.slice(5).replace('-', '/');
+  const list = (rows, name) => rows.length ? `<table class="stat-table">${rows.map((r) => `<tr><td>${esc(name(r.key))}</td><td class="num">${r.n}</td></tr>`).join('')}</table>` : '<p class="muted">Inget ännu.</p>';
+  v.innerHTML = `<div class="toolbar"><h1>Statistik</h1>
+      <label class="field stat-period">Period <select id="stat-days">${[[7, 'Senaste 7 dagarna'], [30, 'Senaste 30 dagarna'], [90, 'Senaste 90 dagarna'], [365, 'Senaste året']].map(([n, l]) => `<option value="${n}" ${n === statDays ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
+    <p class="help">Räknar besök på de publika sidorna. Inga kakor och ingen extern tjänst används. Admins som är inloggade, sökmotorer och andra robotar räknas inte. <strong>Besökare</strong> är ungefärligt antal personer per dag (samma person räknas igen nästa dag). <strong>Besök</strong> är besökarna för varje dag i perioden ihop. <strong>Sidvisningar</strong> är antal öppnade sidor.${st.since ? ' Statistiken började räknas ' + esc(st.since) + '.' : ''}</p>
+    <div class="stat-cards">
+      <div class="stat-card"><span>Besökare i dag</span><strong>${sum('visitors', 1)}</strong></div>
+      <div class="stat-card"><span>Besök, perioden</span><strong>${sum('visitors', statDays)}</strong></div>
+      <div class="stat-card"><span>Sidvisningar, perioden</span><strong>${sum('views', statDays)}</strong></div>
+    </div>
+    <h2>Per dag</h2>
+    <div class="stat-chart" role="img" aria-label="Sidvisningar och besökare per dag">${st.days.map((d) => `<div class="stat-bar" title="${d.date}: ${d.visitors} besökare, ${d.views} sidvisningar"><div class="bar-v" style="height:${(d.views / max) * 100}%"><div class="bar-u" style="height:${d.views ? (d.visitors / d.views) * 100 : 0}%"></div></div></div>`).join('')}</div>
+    <div class="stat-axis"><span>${short(st.days[0].date)}</span><span>${short(st.days[st.days.length - 1].date)}</span></div>
+    <p class="stat-legend"><span class="key key-u"></span> Besökare <span class="key key-v"></span> Sidvisningar · Håll muspekaren över en stapel för siffrorna.</p>
+    <div class="stat-cols">
+      <section><h2>Mest besökta sidor</h2>${list(st.pages, pageName)}</section>
+      <section><h2>Kom från</h2><p class="help">Andra webbplatser som besökarna klickade sig vidare från, t.ex. Facebook. Den som skriver adressen själv syns inte här.</p>${list(st.referrers, (k) => k)}</section>
+    </div>`;
+  $('#stat-days').onchange = (e) => { statDays = +e.target.value; renderStats(); };
+}
+
 function renderHelp() {
   $('#view').innerHTML = `<div class="toolbar"><h1>Hjälp – så administrerar du webbplatsen</h1></div>
     <p class="help">Korta instruktioner. Klicka på en rubrik för att läsa mer.</p>

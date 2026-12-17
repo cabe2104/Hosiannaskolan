@@ -127,3 +127,24 @@ details.howto[open] summary { margin-bottom: 10px; }
 .stod-status .pill { white-space: nowrap; }
 .post-order { margin-top: 6px; justify-content: flex-end; }
 .post-order button { padding: 2px 8px; }
+
+/* Statistik */
+.stat-period { margin: 0; min-width: 200px; }
+.stat-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 16px 0 24px; }
+.stat-card { background: var(--white); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 18px; display: grid; gap: 4px; }
+.stat-card span { font-size: .85rem; color: var(--muted); }
+.stat-card strong { font-size: 1.8rem; line-height: 1.1; }
+.stat-chart { display: flex; align-items: flex-end; gap: 2px; height: 180px; background: var(--white); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px; }
+.stat-bar { flex: 1; height: 100%; display: flex; align-items: flex-end; min-width: 2px; }
+.stat-bar .bar-v { width: 100%; background: #d9d3c7; border-radius: 2px 2px 0 0; display: flex; align-items: flex-end; min-height: 1px; }
+.stat-bar .bar-u { width: 100%; background: var(--ember); border-radius: 2px 2px 0 0; }
+.stat-bar:hover .bar-v { outline: 2px solid var(--ink); }
+.stat-axis { display: flex; justify-content: space-between; font-size: .8rem; color: var(--muted); margin-top: 4px; }
+.stat-legend { font-size: .85rem; color: var(--muted); }
+.stat-legend .key { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin: 0 4px 0 10px; vertical-align: -1px; }
+.stat-legend .key-u { background: var(--ember); margin-left: 0; }
+.stat-legend .key-v { background: #d9d3c7; }
+.stat-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px; margin-top: 16px; }
+.stat-table { width: 100%; border-collapse: collapse; background: var(--white); border: 1px solid var(--line); }
+.stat-table td { padding: 6px 12px; border-bottom: 1px solid var(--line); }
+.stat-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
