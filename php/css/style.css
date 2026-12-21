@@ -119,7 +119,8 @@ p { margin: 0 0 1em; }
 .heart { position: absolute; top: -6px; right: -6px; width: 32px; height: 32px; border-radius: 50%; background: #c8364f; color: #fff; display: grid; place-items: center; font-size: 1.05rem; line-height: 1; box-shadow: 0 2px 6px rgba(0,0,0,.18); }
 .sponsor-logo .heart { top: -10px; right: 0; }
 .receipt .heart { position: static; display: inline-grid; width: 24px; height: 24px; font-size: .8rem; margin-left: 8px; vertical-align: middle; box-shadow: none; }
-.slide-logo.is-recurring, .sponsor-logo.is-recurring img { box-shadow: 0 0 0 2px #c8364f33; }
+.slide-logo.is-recurring { box-shadow: 0 0 0 2px #c8364f33; }
+.sponsor-logo.is-recurring img { filter: drop-shadow(0 0 1.5px #c8364f88); }
 .heart-inline { color: #c8364f; }
 /* Flera hjärtan (ett per beställning efter den första) ligger tätt i en rad i loggans hörn. */
 .hearts { position: absolute; top: -10px; right: -6px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 1px; max-width: calc(100% + 6px); padding: 3px 7px; border-radius: 999px; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.18); }
@@ -542,3 +543,9 @@ aside .intl-box { padding: 16px; margin: 16px 0 0; }
 .support-box .support-abroad { text-align: center; margin-top: 2px; }
 .footer-support { margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--line); }
 .footer-support h3 { margin: 0 0 12px; }
+
+/* Små loggor förstoras så att de fyller rutan bättre, men högst till dubbel storlek så att de inte blir pixliga.
+   --lw/--lh är bildens egen storlek (sätts på sidan). object-fit gör att bilden aldrig förvrängs. */
+.sponsor-logo img, .slide-logo img { --box-h: 80px; min-width: min(calc(var(--lw, 0px) * 2), 80%); min-height: min(calc(var(--lh, 0px) * 2), var(--box-h)); }
+.sponsor-grid-lg .sponsor-logo img, .sponsor-stor .sponsor-logo img { --box-h: 110px; }
+.slide-logo img { --box-h: 104px; min-width: min(calc(var(--lw, 0px) * 2), 100%); }

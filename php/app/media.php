@@ -62,6 +62,7 @@ function save_image_path(string $file, bool $logo = false): string
         if ($rot) { $r = imagerotate($src, $rot, 0); if ($r) { imagedestroy($src); $src = $r; } }
     }
 
+    if ($logo) $src = trim_logo($src);
     [$maxW, $maxH] = $logo ? [600, 300] : [1800, 1800];
     $w = imagesx($src); $h = imagesy($src);
     $scale = min(1, $maxW / $w, $maxH / $h);
@@ -81,6 +82,25 @@ function save_image_path(string $file, bool $logo = false): string
     imagedestroy($dst);
     if (!$ok) throw new UploadError('Bilden kunde inte sparas.');
     return '/uploads/' . $name;
+}
+
+// Tar bort tomma kanter (genomskinliga eller vita) runt en logga, så att själva loggan fyller rutan på sidan.
+function trim_logo($im)
+{
+    if (!function_exists('imagecropauto')) return $im;
+    $c = @imagecropauto($im, IMG_CROP_TRANSPARENT);
+    if ($c && imagesx($c) >= 8 && imagesy($c) >= 8) { imagedestroy($im); $im = $c; }
+    $c = @imagecropauto($im, IMG_CROP_THRESHOLD, 8.0, 0xFFFFFF);
+    if ($c && imagesx($c) >= 8 && imagesy($c) >= 8) { imagedestroy($im); $im = $c; }
+    return $im;
+}
+// Storleken på en uppladdad bild (bredd, höjd), eller null.
+function image_dims(string $url): ?array
+{
+    static $cache = [];
+    if (!str_starts_with($url, '/uploads/')) return null;
+    if (!array_key_exists($url, $cache)) { $i = @getimagesize(UPLOAD_DIR . '/' . basename($url)); $cache[$url] = $i ? [$i[0], $i[1]] : null; }
+    return $cache[$url];
 }
 
 function remove_image(?string $url): void

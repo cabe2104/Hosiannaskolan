@@ -33,8 +33,8 @@ function show_gallery(): bool { return !empty(DB::$d['settings']['showGallery'])
 const ORG_PATH = ['hosianna' => '/hosiannaskolan', 'nkc' => '/nkc'];
 const ORG_LOGO = ['hosianna' => '/img/hosianna-mark.png', 'nkc' => '/img/nkc-logo.png'];
 const NAV = [
-    ['/', 'nav_diary', 'home'], ['/annonser', 'nav_ads', 'annonser'], ['/sponsorer', 'nav_sponsors', 'sponsorer'], ['/galleri', 'nav_gallery', 'galleri'],
-    ['/hosiannaskolan', 'nav_hosianna', 'hosianna'], ['/nkc', 'nav_nkc', 'nkc'], ['/ge', 'nav_give', 'gava'],
+    ['/', 'nav_diary', 'home'], ['/annonser', 'nav_ads', 'annonser'], ['/ge', 'nav_give', 'gava'], ['/sponsorer', 'nav_sponsors', 'sponsorer'],
+    ['/galleri', 'nav_gallery', 'galleri'], ['/hosiannaskolan', 'nav_hosianna', 'hosianna'], ['/nkc', 'nav_nkc', 'nkc'],
 ];
 
 function lang_url(string $path, string $lang): string
@@ -208,7 +208,7 @@ function heart(array $a, string $lang, ?int $n = null): string
 function ad_logo(array $a, string $lang, string $cls): string
 {
     $logo = ad_tier($a) !== 'bas' && !empty($a['logo']);
-    return '<div class="' . $cls . ((($a['hearts'] ?? heart_count($a)) > 0) ? ' is-recurring' : '') . '">' . ($logo ? '<img src="' . esc($a['logo']) . '" alt="' . esc($a['company']) . '">' : '<span class="slide-name">' . esc($a['company']) . '</span>') . heart($a, $lang) . '</div>';
+    return '<div class="' . $cls . ((($a['hearts'] ?? heart_count($a)) > 0) ? ' is-recurring' : '') . '">' . ($logo ? '<img src="' . esc($a['logo']) . '" alt="' . esc($a['company']) . '"' . (($dim = image_dims($a['logo'])) ? ' style="--lw:' . $dim[0] . 'px;--lh:' . $dim[1] . 'px"' : '') . '>' : '<span class="slide-name">' . esc($a['company']) . '</span>') . heart($a, $lang) . '</div>';
 }
 
 function carousel_controls(string $lang, int $n): string

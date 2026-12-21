@@ -20,7 +20,7 @@ const DEMO_PASS = 'hosianna-demo';
 define('DATA_DIR', rtrim($CONFIG['data_dir'], '/\\'));
 define('UPLOAD_DIR', ROOT . '/uploads');
 const ORGS = ['hosianna', 'nkc'];
-const SCHEMA = 18; // höjs när migrate() får nya steg
+const SCHEMA = 19; // höjs när migrate() får nya steg
 
 // Mapparna skapas vid första start. data/ får aldrig visas på webben.
 foreach ([DATA_DIR, DATA_DIR . '/sessions', UPLOAD_DIR] as $dir) if (!is_dir($dir)) mkdir($dir, 0775, true);
@@ -195,6 +195,21 @@ function migrate(array $d): array
     }
     // Schema 18: varje annons har en egen kod till stödlänken (/stod/<kod>).
     if ($old < 18) foreach ($d['ads'] as $i => $a) if (empty($a['renewToken'])) $d['ads'][$i]['renewToken'] = bin2hex(random_bytes(16));
+    // Schema 19: tomma kanter runt befintliga loggor tas bort (nya loggor beskärs redan vid uppladdning).
+    if ($old < 19) {
+        $done = [];
+        foreach ($d['ads'] as $i => $a) {
+            $url = (string) ($a['logo'] ?? '');
+            if ($url === '' || !str_starts_with($url, '/uploads/')) continue;
+            if (!array_key_exists($url, $done)) {
+                $done[$url] = null;
+                try { if (is_file(UPLOAD_DIR . '/' . basename($url))) $done[$url] = save_image_path(UPLOAD_DIR . '/' . basename($url), true); }
+                catch (Throwable $e) { error_log((string) $e); }
+            }
+            if ($done[$url]) $d['ads'][$i]['logo'] = $done[$url];
+        }
+        foreach ($done as $old_url => $new_url) if ($new_url) remove_image($old_url);
+    }
     // YouTube-klipp stöds inte längre på startsidan.
     $d['schema'] = SCHEMA;
     foreach ($d['homeMedia'] as $k => $m) if (($m['type'] ?? '') === 'youtube') $d['homeMedia'][$k] = ['type' => 'image', 'src' => '', 'caption' => '', 'caption_en' => '', 'autoplay' => false];
