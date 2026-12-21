@@ -190,7 +190,9 @@
     "gift_stop_text": "Vill du sluta få mejlet en gång i månaden om att ge en gåva till {o}?",
     "gift_stop_btn": "Ja, avsluta månadsmejlen",
     "gift_stop_done": "Månadsmejlen är avslutade",
-    "gift_stop_done_text": "Du får inga fler månadsmejl från oss. Tack för ditt stöd!"
+    "gift_stop_done_text": "Du får inga fler månadsmejl från oss. Tack för ditt stöd!",
+    "gift_stop_email_text": "Skriv e-postadressen du fick månadsmejlen till, så slutar vi skicka dem direkt.",
+    "gift_stop_email_done": "{e} får inga fler månadsmejl från oss. Tack för ditt stöd!"
   },
   "en": {
     "nav_diary": "Diary",
@@ -383,6 +385,8 @@
     "gift_stop_text": "Do you want to stop getting the monthly email about giving to {o}?",
     "gift_stop_btn": "Yes, stop the monthly emails",
     "gift_stop_done": "The monthly emails have stopped",
-    "gift_stop_done_text": "You will not get any more monthly emails from us. Thank you for your support!"
+    "gift_stop_done_text": "You will not get any more monthly emails from us. Thank you for your support!",
+    "gift_stop_email_text": "Enter the email address you received the monthly emails at, and we will stop sending them right away.",
+    "gift_stop_email_done": "{e} will not get any more monthly emails from us. Thank you for your support!"
   }
 }

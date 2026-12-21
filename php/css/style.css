@@ -549,3 +549,8 @@ aside .intl-box { padding: 16px; margin: 16px 0 0; }
 .sponsor-logo img, .slide-logo img { --box-h: 80px; min-width: min(calc(var(--lw, 0px) * 2), 80%); min-height: min(calc(var(--lh, 0px) * 2), var(--box-h)); }
 .sponsor-grid-lg .sponsor-logo img, .sponsor-stor .sponsor-logo img { --box-h: 110px; }
 .slide-logo img { --box-h: 104px; min-width: min(calc(var(--lw, 0px) * 2), 100%); }
+
+/* Avsluta månadsmejl med e-postadress */
+.stop-form { display: flex; flex-direction: column; gap: 12px; max-width: 420px; margin-top: 16px; }
+.stop-form .field { margin: 0; }
+.stop-form .btn { align-self: flex-start; }

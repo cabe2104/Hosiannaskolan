@@ -118,12 +118,12 @@ if ($method === 'GET' || $method === 'HEAD') {
         if (!$g || empty($g['token']) || !hash_equals((string) $g['token'], (string) ($_GET['k'] ?? ''))) html(view_not_found($ctx), 404);
         html(view_gift_pay($ctx, $g));
     }
-    // Avsluta månadsmejlen: sidan frågar först (mejlprogram öppnar ibland länkar automatiskt).
-    if (preg_match('#^/ge/avsluta/(\w+)$#', $path, $m)) {
+    // Avsluta månadsmejlen. Med en giltig länk från mejlet räcker en knapp (sidan frågar först, eftersom
+    // mejlprogram ibland öppnar länkar automatiskt). Annars skriver givaren in sin e-postadress.
+    if (preg_match('#^/ge/avsluta(?:/(\w*))?$#', $path, $m)) {
         header('X-Robots-Tag: noindex');
-        $g = null; foreach (DB::$d['gifts'] as $x) if (($x['token'] ?? '') !== '' && hash_equals((string) $x['token'], $m[1])) $g = $x;
-        if (!$g) html(view_simple($ctx, t($lang, 'invalid_link'), '<p>' . t($lang, 'invalid_link_text') . '</p>'), 404);
-        html(view_gift_stop($ctx, $g));
+        $g = gift_by_token($m[1] ?? '');
+        html($g && !empty($g['monthly']) && empty($g['monthlyStoppedAt']) ? view_gift_stop($ctx, $g) : view_gift_stop_email($ctx));
     }
     if ($path === '/sponsorer' || $path === '/sponsors') html(view_sponsorer($ctx));
     if ($path === '/gava' || $path === '/give') redirect('/ge', 301);
@@ -162,13 +162,31 @@ if ($method === 'GET' || $method === 'HEAD') {
 
 if ($method === 'POST' && ($path === '/annonser' || $path === '/annonsera')) order_ad($ctx);
 if ($method === 'POST' && $path === '/ge') register_gift($ctx, $org_param);
-if ($method === 'POST' && preg_match('#^/ge/avsluta/(\w+)$#', $path, $m)) {
-    foreach (DB::$d['gifts'] as $i => $x) if (($x['token'] ?? '') !== '' && hash_equals((string) $x['token'], $m[1])) {
-        DB::$d['gifts'][$i]['monthlyStoppedAt'] ??= now_iso();
-        DB::save();
-        html(view_simple($ctx, t($ctx['lang'], 'gift_stop_done'), '<p>' . t($ctx['lang'], 'gift_stop_done_text') . '</p><p><a class="btn" href="/">' . t($ctx['lang'], 'to_start') . '</a></p>'));
+if ($method === 'POST' && preg_match('#^/ge/avsluta(?:/(\w*))?$#', $path, $m)) {
+    $lang = $ctx['lang'];
+    $done = fn(string $text) => html(view_simple($ctx, t($lang, 'gift_stop_done'), '<p>' . $text . '</p><p><a class="btn" href="/">' . t($lang, 'to_start') . '</a></p>'));
+    // Med e-postadress: alla månadsgåvor med den adressen avslutas.
+    if (isset($_POST['epost'])) {
+        $email = mb_strtolower(trim(str($_POST['epost'], 160)));
+        if (!is_email($email)) html(view_gift_stop_email($ctx, t($lang, 'err_email'), $email), 400);
+        if (limited('giftstop:' . client_ip(), 10, 60)) html(view_gift_stop_email($ctx, t($lang, 'err_gift_busy'), $email), 429);
+        $n = 0;
+        foreach (DB::$d['gifts'] as $i => $x) if (!empty($x['monthly']) && empty($x['monthlyStoppedAt']) && mb_strtolower(trim((string) ($x['email'] ?? ''))) === $email) { DB::$d['gifts'][$i]['monthlyStoppedAt'] = now_iso(); $n++; }
+        if ($n) DB::save();
+        // Samma svar oavsett om adressen fanns, så att sidan inte avslöjar vilka som är givare.
+        $done(t($lang, 'gift_stop_email_done', ['e' => '<strong>' . esc($email) . '</strong>']));
     }
-    html(view_simple($ctx, t($ctx['lang'], 'invalid_link'), '<p>' . t($ctx['lang'], 'invalid_link_text') . '</p>'), 404);
+    $g = gift_by_token($m[1] ?? '');
+    if (!$g) html(view_gift_stop_email($ctx), 404);
+    foreach (DB::$d['gifts'] as $i => $x) if ($x['id'] === $g['id']) DB::$d['gifts'][$i]['monthlyStoppedAt'] ??= now_iso();
+    DB::save();
+    $done(t($lang, 'gift_stop_done_text'));
+}
+function gift_by_token(string $tok): ?array
+{
+    if ($tok === '') return null;
+    foreach (DB::$d['gifts'] as $x) if (($x['token'] ?? '') !== '' && hash_equals((string) $x['token'], $tok)) return $x;
+    return null;
 }
 
 // ---------- Admin ----------

@@ -780,6 +780,18 @@ function view_gift_stop(array $ctx, array $g): string
       <form method="post"><button class="btn" type="submit">' . t($lang, 'gift_stop_btn') . '</button></form>');
 }
 
+// Avsluta månadsmejlen genom att skriva in sin e-postadress (när länken saknas eller inte fungerar).
+function view_gift_stop_email(array $ctx, ?string $error = null, string $email = ''): string
+{
+    $lang = $ctx['lang'];
+    return view_simple($ctx, t($lang, 'gift_stop_title'), ($error ? '<div class="notice notice-error" role="alert">' . esc($error) . '</div>' : '')
+        . '<p>' . t($lang, 'gift_stop_email_text') . '</p>
+      <form method="post" action="/ge/avsluta" class="stop-form">
+        <label class="field">' . t($lang, 'gift_email') . ' *<input type="email" name="epost" required maxlength="160" autocomplete="email" value="' . esc($email) . '"></label>
+        <button class="btn" type="submit">' . t($lang, 'gift_stop_btn') . '</button>
+      </form>');
+}
+
 function view_simple(array $ctx, string $title, string $html): string
 {
     return layout($ctx, ['title' => $title, 'body' => '<div class="page-head"><div class="wrap narrow"><h1>' . esc($title) . '</h1>' . $html . '</div></div>']);
