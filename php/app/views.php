@@ -61,13 +61,10 @@ function layout(array $ctx, array $o): string
     $footer = '';
     foreach (ORGS as $k) {
         $og = orgs()[$k];
-        $pay = $og['swish']
-            ? '<p>' . t($lang, 'swish') . ': <strong>' . esc($og['swish']) . '</strong>' . ($og['bankgiro'] ? '<br>' . t($lang, 'bankgiro') . ': <strong>' . esc($og['bankgiro']) . '</strong>' : '') . '</p>'
-            : ($og['bankgiro'] ? '<p>' . t($lang, 'bankgiro') . ': <strong>' . esc($og['bankgiro']) . '</strong></p>' : '');
         $footer .= '<div class="footer-org">
         <a href="' . ORG_PATH[$k] . '" class="footer-logo footer-logo-' . $k . '"><img src="' . ($k === 'hosianna' ? '/img/hosianna-logo.png' : '/img/nkc-logo.png') . '" alt="' . esc($og['name']) . '"></a>
         <p>' . esc($og['address']) . ($og['email'] ? '<br><a href="mailto:' . esc($og['email']) . '">' . esc($og['email']) . '</a>' : '') . '</p>
-        ' . $pay . social_links($og, $lang) . '
+        ' . social_links($og, $lang) . '
       </div>';
     }
     $i18n = json_encode(['link_copied' => t($lang, 'link_copied'), 'ig_copied_share' => t($lang, 'ig_copied_share'), 'ig_downloaded' => t($lang, 'ig_downloaded'), 'ig_noimage' => t($lang, 'ig_noimage'), 'pause' => t($lang, 'pause'), 'play' => t($lang, 'play')], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG);
@@ -107,7 +104,7 @@ function layout(array $ctx, array $o): string
 <main>' . $o['body'] . '</main>
 <footer class="site-footer">
   <div class="wrap footer-inner">' . $footer . '</div>
-  ' . footer_abroad($lang) . '
+  <div class="wrap footer-support"><h3>' . t($lang, 'support_title') . '</h3>' . support_buttons($lang) . '</div>
   <div class="wrap footer-bottom"><span>© ' . date('Y') . ' ' . esc($site) . '</span><span><a href="' . $langHref . '">' . t($lang, 'lang_switch') . '</a> · <a href="/admin">Admin</a></span></div>
 </footer>
 <script>window.I18N=' . $i18n . '</script>
@@ -469,7 +466,6 @@ function view_annonser(array $ctx, ?array $renewAd = null, ?string $error = null
         <label class="field logo-field">' . t($lang, 'logo') . (!empty($renewAd['logo']) ? t($lang, 'logo_keep') : '') . '<input type="file" name="logo" accept="image/png,image/jpeg,image/webp"></label>
         <p class="muted small bas-only">' . t($lang, 'logo_help_bas') . '</p>
         <div class="big-only">
-          <label class="field">' . t($lang, 'ad_text') . '<input name="adText" maxlength="90" placeholder="' . esc(t($lang, 'ad_text_ph')) . '" value="' . $val('adText') . '"></label>
           <p class="field-title">' . t($lang, 'links_title') . '</p>
           <div class="grid-3">
             <label class="field">' . t($lang, 'website') . '<input name="website" maxlength="200" placeholder="www.foretaget.se" value="' . $val('website') . '" autocomplete="url"></label>
@@ -642,7 +638,6 @@ function view_org(array $ctx, string $key): string
     $lang = $ctx['lang'];
     $o = orgs()[$key];
     $f = page_sections($key)[0] ?? null;
-    $pay = array_filter([$o['swish'] ? [t($lang, 'swish'), $o['swish']] : null, $o['bankgiro'] ? [t($lang, 'bankgiro'), $o['bankgiro']] : null]);
     $body = '
   <section class="org-hero org-hero-' . $key . '">
     <div class="wrap org-hero-inner">
@@ -653,13 +648,11 @@ function view_org(array $ctx, string $key): string
   <div class="wrap org-layout">
     <div class="org-main">' . head_img($f) . sections_html($lang, $key, true) . '</div>
     <aside class="support-box">
-      <h2>' . t($lang, 'give_gift') . '</h2>
-      ' . ($pay ? '<dl>' . implode('', array_map(fn($x) => '<dt>' . $x[0] . '</dt><dd>' . esc($x[1]) . '</dd>', $pay)) . '</dl>' : '') . '
-      <p class="support-cta"><a class="btn btn-sm" href="/ge?org=' . $key . '#ge">' . t($lang, 'give_now') . '</a> <a class="btn btn-sm btn-ghost" href="/annonser?org=' . $key . '#bestall">' . t($lang, 'advertise_cta') . '</a></p>
+      <h2>' . t($lang, 'support_title') . '</h2>
+      ' . support_buttons($lang, $key) . '
       <h3>' . t($lang, 'contact') . '</h3>
       <p>' . esc($o['address']) . ($o['email'] ? '<br><a href="mailto:' . esc($o['email']) . '">' . esc($o['email']) . '</a>' : '') . ($o['orgNumber'] ? '<br>' . t($lang, 'org_nr') . ' ' . esc($o['orgNumber']) : '') . '</p>
       ' . social_links($o, $lang) . '
-      ' . international_box($lang, $key) . '
     </aside>
   </div>
   ' . (show_gallery() ? '<section class="wrap"><h2>' . t($lang, 'images') . '</h2>' . gallery_items($lang, array_values(array_filter(DB::$d['gallery'], fn($g) => for_org($g, $key))), $key) . '</section>' : '');
@@ -672,10 +665,7 @@ function swish_link(string $num, int $amount, string $msg): string
 {
     return 'swish://payment?data=' . rawurlencode(json_encode(['version' => 1, 'payee' => ['value' => swish_digits($num)], 'amount' => ['value' => $amount], 'message' => ['value' => $msg, 'editable' => true]], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 }
-const GIFT_AMOUNTS = [100, 250, 500, 1000];
-// Bankuppgifter för gåvor från utlandet. Visas bara på den engelska versionen.
-// Ruta längst ner i sidfoten med uppgifter för betalning från utlandet (Organisationer → Utlandsbetalning).
-// Varje rad "Etikett: värde" visas som etikett och värde.
+const GIFT_AMOUNTS = [100, 250, 500, 1000, 5000];
 // Raderna "Etikett: värde" i uppgifterna för utlandsbetalning som <dt>/<dd>.
 function abroad_rows(string $text): string
 {
@@ -687,114 +677,107 @@ function abroad_rows(string $text): string
     }
     return $rows;
 }
-// Knappen "From abroad" på gåvosidan: bara på engelska och bara om organisationen har uppgifter för utlandsbetalning.
-function can_abroad(string $lang, string $org): bool
+// Knappar som leder till rätt sida i stället för kontonummer: företagsannons, gåva och gåva från utlandet.
+function support_buttons(string $lang, ?string $org = null): string
 {
-    return $lang === 'en' && trim((string) (orgs()[$org]['international'] ?? '')) !== '';
+    $q = $org ? ['org' => $org] : [];
+    return '<div class="support-buttons">
+      <a class="btn" href="/ge' . ($q ? '?' . http_build_query($q) : '') . '#ge">' . t($lang, 'give_now') . '</a>
+      <a class="btn btn-ghost" href="/annonser' . ($q ? '?' . http_build_query($q) : '') . '#bestall">' . t($lang, 'advertise_cta') . '</a>
+      ' . (abroad_info($org ?? 'nkc') !== '' ? '<a class="support-abroad" href="/ge?' . http_build_query($q + ['satt' => 'abroad', 'lang' => 'en']) . '#ge">' . t($lang, 'gift_abroad_link') . ' →</a>' : '') . '
+    </div>';
 }
-function footer_abroad(string $lang): string
-{
-    $out = '';
-    foreach (ORGS as $k) {
-        $x = orgs()[$k];
-        $text = trim((string) ($x['international'] ?? ''));
-        if ($text === '') continue;
-        $out .= '<div class="abroad-org"><h4>' . esc($x['name']) . '</h4><dl>' . abroad_rows($text) . '</dl></div>';
-    }
-    if ($out === '') return '';
-    return '<div class="wrap"><section class="footer-abroad" aria-labelledby="footer-abroad-h">
-    <h3 id="footer-abroad-h">' . t($lang, 'abroad_title') . '</h3>
-    <p class="abroad-note">' . t($lang, 'abroad_note') . '</p>
-    ' . $out . '
-  </section></div>';
-}
-function international_box(string $lang, ?string $only = null): string
-{
-    if ($lang !== 'en') return '';
-    $rows = '';
-    foreach (ORGS as $k) {
-        $x = orgs()[$k];
-        if (($only && $only !== $k) || trim((string) ($x['international'] ?? '')) === '') continue;
-        $rows .= '<div class="intl-org"><h3>' . esc($x['name']) . '</h3><p>' . nl2br(esc(trim($x['international']))) . '</p></div>';
-    }
-    return $rows ? '<section class="intl-box" id="abroad"><h2>' . t($lang, 'intl_title') . '</h2><div class="prose">' . rich_text(t($lang, 'intl_text')) . '</div><div class="intl-grid">' . $rows . '</div></section>' : '';
-}
-function view_gava(array $ctx, ?string $org, ?int $amount, ?string $qr, string $method = 'swish', ?string $notice = null, string $msg = PAY_WORD): string
+
+// Ge en gåva: ett formulär i steg – vem, belopp, betalsätt, uppgifter. Betalningen visas på nästa sida.
+function view_gava(array $ctx, array $v = [], ?string $error = null): string
 {
     $lang = $ctx['lang'];
-    $o = $org ? orgs()[$org] : null;
-    $result = '';
-    if ($method === 'abroad' && (!$org || !can_abroad($lang, $org))) $method = 'bankgiro';
-    if ($o && $amount && $method === 'abroad') {
-        $result = '
-    <div class="gift-result" id="betala">
-      <div>
-        <h2>' . t($lang, 'gift_abroad_title') . '</h2>
-        <div class="prose">' . rich_text(t($lang, 'gift_abroad_text', ['m' => $msg])) . '</div>
-        <dl class="abroad-rows">' . abroad_rows((string) $o['international']) . '<dt>' . t($lang, 'amount') . '</dt><dd>' . kr($amount, $lang) . '</dd><dt>' . t($lang, 'message') . '</dt><dd><strong>' . esc($msg) . '</strong></dd></dl>
-      </div>
-    </div>';
-    } elseif ($o && $amount && $method === 'bankgiro') {
-        $result = '
-    <div class="gift-result" id="betala">
-      <div class="swish-box"><div>
-        <h2>' . t($lang, 'gift_bg_title') . '</h2>
-        ' . ($o['bankgiro'] ? '<div class="prose">' . rich_text(t($lang, 'gift_bg_text', ['bg' => $o['bankgiro'], 'o' => $o['name'], 'm' => $msg])) . '</div>' : '') . '
-        <p class="swish-rows">' . ($o['bankgiro'] ? t($lang, 'bankgiro') . ': <strong>' . esc($o['bankgiro']) . '</strong> (' . esc($o['name']) . ')<br>' : '') . t($lang, 'amount') . ': <strong>' . kr($amount, $lang) . '</strong><br>' . t($lang, 'message') . ': <strong>' . esc($msg) . '</strong></p>
-      </div></div>
-    </div>';
-    } elseif ($o && $amount) {
-        $result = '
-    <div class="gift-result" id="betala">
-      <div class="swish-box">
-        ' . ($qr ? '<img src="' . $qr . '" alt="Swish QR" width="200" height="200">' : '') . '
-        <div>
-          <h2>' . t($lang, 'gift_thanks') . '</h2>
-          <p>' . t($lang, 'gift_scan') . '</p>
-          <p class="swish-rows">' . ($o['swish'] ? t($lang, 'number') . ': <strong>' . esc($o['swish']) . '</strong> (' . esc($o['name']) . ')<br>' : '') . t($lang, 'amount') . ': <strong>' . kr($amount, $lang) . '</strong><br>' . t($lang, 'message') . ': <strong>' . esc($msg) . '</strong></p>
-          ' . ($o['swish'] ? '<a class="btn swish-app" href="' . esc(swish_link($o['swish'], $amount, $msg)) . '">' . t($lang, 'open_swish') . '</a>' : '') . '
-        </div>
-      </div>
-    </div>';
-    }
-    // Betalningen (Swish-kod eller bankgiro) visas under knappen, i kortet man fyllde i.
-    $card = function (string $k) use ($lang, $org, $amount, $method, $result, $notice) {
-        $x = orgs()[$k]; $on = $org === $k;
-        $amt = $on && $amount ? $amount : 250;
-        $preset = in_array($amt, GIFT_AMOUNTS, true);
-        $amts = implode('', array_map(fn($a) => '<label class="amount"><input type="radio" name="belopp" value="' . $a . '"' . ($preset && $a === $amt ? ' checked' : '') . '><span>' . kr($a, $lang) . '</span></label>', GIFT_AMOUNTS));
-        $m = $on ? $method : ($x['swish'] || !$x['bankgiro'] ? 'swish' : 'bankgiro');
-        return '<form class="gift-card' . ($on ? ' is-selected' : '') . '" method="post" action="/ge">
-      <input type="hidden" name="org" value="' . $k . '">
-      <div class="gift-org"><span class="gift-logo gift-logo-' . $k . '"><img src="' . ORG_LOGO[$k] . '" alt=""></span><h2>' . esc($x['name']) . '</h2></div>
-      <fieldset><legend>' . t($lang, 'gift_amount') . '</legend>
+    $O = orgs();
+    $org = $v['org'] ?? null;
+    $amt = $v['amount'] ?? null;
+    $preset = $amt === null || in_array($amt, GIFT_AMOUNTS, true);
+    $selAmt = $amt ?? 500;
+    $method = $v['method'] ?? 'swish';
+    $abroad = $lang === 'en' && abroad_info($org ?? 'nkc') !== '';
+    if ($method === 'abroad' && !$abroad) $method = 'bankgiro';
+    $orgOpts = implode('', array_map(fn($k) => '
+          <label class="org-option">
+            <input type="radio" name="org" value="' . $k . '" required' . ($org === $k ? ' checked' : '') . '>
+            <span class="org-card org-card-' . $k . '"><img src="' . ORG_LOGO[$k] . '" alt=""><strong>' . esc($O[$k]['name']) . '</strong></span>
+          </label>', ORGS));
+    $amts = implode('', array_map(fn($a) => '<label class="amount"><input type="radio" name="belopp" value="' . $a . '"' . ($preset && $a === $selAmt ? ' checked' : '') . '><span>' . kr($a, $lang) . '</span></label>', GIFT_AMOUNTS));
+    $meth = fn($val, $label) => '<label class="amount"><input type="radio" name="satt" value="' . $val . '"' . ($method === $val ? ' checked' : '') . '><span>' . $label . '</span></label>';
+    $body = page_head($lang, 'gava', t($lang, 'give_gift')) . '
+  <div class="wrap narrow" id="ge">
+    ' . ($error ? '<div class="notice notice-error" role="alert">' . esc($error) . '</div>' : '') . '
+    <form class="gift-form" method="post" action="/ge">
+      <fieldset class="gift-step"><legend><span class="step-num">1</span>' . t($lang, 'gift_choose_org') . '</legend>
+        <div class="org-options">' . $orgOpts . '</div>
+      </fieldset>
+      <fieldset class="gift-step"><legend><span class="step-num">2</span>' . t($lang, 'gift_amount') . '</legend>
         <div class="amounts">' . $amts . '
           <label class="amount amount-other"><input type="radio" name="belopp" value="other"' . ($preset ? '' : ' checked') . '><span>' . t($lang, 'gift_other') . '</span></label></div>
-        <label class="field other-field">' . t($lang, 'gift_other') . ' (kr)<input type="number" name="annat" min="1" max="1000000" step="1" inputmode="numeric" value="' . ($preset ? '' : $amt) . '"></label>
+        <label class="field other-field">' . t($lang, 'gift_other') . ' (kr)<input type="number" name="annat" min="1" max="1000000" step="1" inputmode="numeric" value="' . ($preset ? '' : (int) $amt) . '"></label>
       </fieldset>
-      <fieldset><legend>' . t($lang, 'gift_method') . '</legend>
-        <div class="amounts gift-methods">
-          <label class="amount"><input type="radio" name="satt" value="swish"' . ($m === 'swish' ? ' checked' : '') . '><span>Swish</span></label>
-          <label class="amount"><input type="radio" name="satt" value="bankgiro"' . ($m === 'bankgiro' ? ' checked' : '') . '><span>' . t($lang, 'bankgiro') . '</span></label>
-          ' . (can_abroad($lang, $k) ? '<label class="amount"><input type="radio" name="satt" value="abroad"' . ($m === 'abroad' ? ' checked' : '') . '><span>' . t($lang, 'gift_abroad') . '</span></label>' : '') . '
-        </div>
+      <fieldset class="gift-step"><legend><span class="step-num">3</span>' . t($lang, 'gift_method') . '</legend>
+        <div class="amounts gift-methods">' . $meth('swish', 'Swish') . $meth('bankgiro', t($lang, 'bankgiro')) . ($abroad ? $meth('abroad', t($lang, 'gift_abroad')) : '') . '</div>
+        ' . ($lang === 'sv' && abroad_info('nkc') !== '' ? '<p class="muted small gift-abroad-q">' . t($lang, 'gift_abroad_q') . ' <a href="/ge?' . http_build_query(array_filter(['org' => $org, 'satt' => 'abroad', 'lang' => 'en'])) . '#ge">' . t($lang, 'gift_abroad_link') . ' →</a></p>' : '') . '
       </fieldset>
-      <div class="gift-name">
-        <label class="check"><input type="checkbox" name="visa" value="1"> <span>' . t($lang, 'gift_show_name') . '<br><small class="muted">' . t($lang, 'gift_show_name_help') . '</small></span></label>
-        <label class="field gift-name-field">' . t($lang, 'gift_name') . '<input name="namn" maxlength="80" autocomplete="name"></label>
-      </div>
-      <button class="btn" type="submit">' . t($lang, 'gift_show_qr') . '</button>
-      ' . ($on && $result !== ''
-        ? ($notice ? '<div class="notice" role="status">' . esc($notice) . '</div>' : '') . $result
-        : '<p class="muted gift-bg">' . t($lang, 'message') . ': <strong>' . PAY_WORD . '</strong>' . ($x['swish'] ? ' · Swish ' . esc($x['swish']) : '') . ($x['bankgiro'] ? ' · ' . t($lang, 'bankgiro') . ' ' . esc($x['bankgiro']) : '') . '</p>') . '
-    </form>';
-    };
-    $body = page_head($lang, 'gava', t($lang, 'give_gift')) . '
-  <div class="wrap" id="ge">
-    ' . ($notice && $result === '' ? '<div class="notice" role="status">' . esc($notice) . '</div>' : '') . '
-    <div class="gift-grid">' . $card('hosianna') . $card('nkc') . '</div>
+      <fieldset class="gift-step"><legend><span class="step-num">4</span>' . t($lang, 'gift_details') . '</legend>
+        <label class="field">' . t($lang, 'gift_email') . ' *<input type="email" name="epost" required maxlength="160" autocomplete="email" value="' . esc($v['email'] ?? '') . '"><small>' . t($lang, 'gift_email_help') . '</small></label>
+        <label class="field">' . t($lang, 'gift_name') . '<input name="namn" maxlength="80" autocomplete="name" value="' . esc($v['name'] ?? '') . '"></label>
+        <label class="check"><input type="checkbox" name="visa" value="1"' . (!empty($v['show']) ? ' checked' : '') . '> <span>' . t($lang, 'gift_show_name') . '<br><small class="muted">' . t($lang, 'gift_show_name_help') . '</small></span></label>
+        <label class="check"><input type="checkbox" name="manad" value="1"' . (!empty($v['monthly']) ? ' checked' : '') . '> <span>' . t($lang, 'gift_monthly') . '<br><small class="muted">' . t($lang, 'gift_monthly_help') . '</small></span></label>
+      </fieldset>
+      <button class="btn btn-lg" type="submit">' . t($lang, 'gift_submit') . '</button>
+    </form>
   </div>';
     return layout($ctx, ['title' => t($lang, 'give_gift'), 'active' => 'gava', 'body' => $body, 'meta' => ['url' => '/ge']]);
+}
+
+// Sidan efter gåvoformuläret: betalningsinformationen för det valda betalsättet.
+function view_gift_pay(array $ctx, array $g): string
+{
+    $lang = $ctx['lang'];
+    $o = org($g['org']); $amount = (int) $g['amount']; $msg = pay_ref($g['orderNo']);
+    $rows = fn(array $r) => '<dl class="pay-rows">' . implode('', array_map(fn($x) => '<dt>' . $x[0] . '</dt><dd>' . $x[1] . '</dd>', $r)) . '</dl>';
+    $common = [[t($lang, 'gift_to'), esc($o['name'])], [t($lang, 'amount'), '<strong>' . kr($amount, $lang) . '</strong>'], [t($lang, 'message'), '<strong>' . esc($msg) . '</strong>']];
+    if ($g['method'] === 'abroad') {
+        $info = abroad_info($g['org']);
+        $pay = '<h2>' . t($lang, 'gift_abroad_title') . '</h2><div class="prose">' . rich_text(t($lang, 'gift_abroad_text', ['m' => $msg])) . '</div>'
+            . ($info !== '' ? '<dl class="pay-rows abroad-rows">' . abroad_rows($info) . '</dl>' : '') . $rows($common);
+    } elseif ($g['method'] === 'bankgiro') {
+        $pay = '<h2>' . t($lang, 'gift_bg_title') . '</h2>'
+            . ($o['bankgiro'] ? '<div class="prose">' . rich_text(t($lang, 'gift_bg_text', ['bg' => $o['bankgiro'], 'o' => $o['name'], 'm' => $msg])) . '</div>' . $rows(array_merge([[t($lang, 'bankgiro'), '<strong>' . esc($o['bankgiro']) . '</strong>']], $common)) : '<p>' . t($lang, 'gift_no_bg') . '</p>');
+    } else {
+        $num = swish_digits((string) $o['swish']);
+        $qr = $num ? QR::svgDataUrl("C$num;$amount;$msg;0") : null;
+        $pay = $o['swish']
+            ? '<div class="swish-box">' . ($qr ? '<img src="' . $qr . '" alt="Swish QR" width="220" height="220">' : '') . '<div>
+                <h2>' . t($lang, 'gift_swish_title') . '</h2><p>' . t($lang, 'gift_scan') . '</p>'
+                . $rows(array_merge([[t($lang, 'number'), '<strong>' . esc($o['swish']) . '</strong>']], $common))
+                . '<a class="btn swish-app" href="' . esc(swish_link($o['swish'], $amount, $msg)) . '">' . t($lang, 'open_swish') . '</a></div></div>'
+            : '<p>' . t($lang, 'gift_no_swish') . '</p>';
+    }
+    $notes = '<p>' . t($lang, 'gift_mail_sent', ['e' => '<strong>' . esc($g['email'] ?? '') . '</strong>']) . '</p>'
+        . (!empty($g['show']) ? '<p>' . t($lang, 'gift_show_note') . '</p>' : '')
+        . (!empty($g['monthly']) ? '<p>' . t($lang, 'gift_monthly_note') . '</p>' : '');
+    $body = '<div class="page-head"><div class="wrap narrow"><h1>' . t($lang, 'gift_thanks') . '</h1></div></div>
+  <div class="wrap narrow">
+    <div class="gift-result" id="betala">' . $pay . '</div>
+    <div class="prose gift-notes">' . $notes . '</div>
+    <p><a href="/">' . t($lang, 'to_start') . '</a></p>
+  </div>';
+    return layout($ctx, ['title' => t($lang, 'gift_thanks'), 'active' => 'gava', 'body' => $body]);
+}
+
+// Bekräfta att månadsmejlen ska avslutas (knappen skickar POST).
+function view_gift_stop(array $ctx, array $g): string
+{
+    $lang = $ctx['lang'];
+    if (!empty($g['monthlyStoppedAt']) || empty($g['monthly'])) return view_simple($ctx, t($lang, 'gift_stop_done'), '<p>' . t($lang, 'gift_stop_done_text') . '</p>');
+    return view_simple($ctx, t($lang, 'gift_stop_title'), '<p>' . t($lang, 'gift_stop_text', ['o' => esc(org($g['org'])['name'])]) . '</p>
+      <form method="post"><button class="btn" type="submit">' . t($lang, 'gift_stop_btn') . '</button></form>');
 }
 
 function view_simple(array $ctx, string $title, string $html): string

@@ -148,13 +148,15 @@ if (share) {
 }
 
 // Gåva: namnet måste fyllas i om givaren vill synas på sidan Sponsorer.
-document.querySelectorAll('.gift-card').forEach((card) => {
-  const show = card.querySelector('input[name=visa]');
-  const name = card.querySelector('input[name=namn]');
-  if (!show || !name) return;
-  const field = name.closest('.gift-name-field');
-  const update = () => { name.required = show.checked; field.hidden = !show.checked; };
-  show.addEventListener('change', () => { update(); if (show.checked) name.focus(); });
+document.querySelectorAll('.gift-form').forEach((form) => {
+  const show = form.querySelector('input[name=visa]');
+  const name = form.querySelector('input[name=namn]');
+  const other = form.querySelector('input[name=annat]');
+  const update = () => {
+    if (show && name) name.required = show.checked;
+    if (other) other.required = !!form.querySelector('.amount-other input:checked');
+  };
+  form.addEventListener('change', update);
   update();
 });
 

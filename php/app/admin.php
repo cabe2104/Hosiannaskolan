@@ -340,6 +340,7 @@ function api_routes(string $method, string $p): never
         if (isset($b['name'])) $x['name'] = str($b['name'], 80);
         if (isset($b['amount'])) $x['amount'] = max(0, (int) $b['amount']);
         if (!empty($b['org'])) $x['org'] = org_of($b['org']);
+        if (array_key_exists('monthly', $b) && !truthy($b['monthly'])) $x['monthlyStoppedAt'] ??= now_iso(); // avsluta månadsmejlen
         if (in_array($b['status'] ?? '', ['väntar', 'visas', 'dold'], true)) {
             if ($b['status'] === 'visas' && empty($x['paidAt'])) $x['paidAt'] = now_iso();
             $x['status'] = $b['status'];
@@ -361,6 +362,21 @@ function api_routes(string $method, string $p): never
         $d['mailTemplates'][$key] = $tpl; ok();
     }
     if ($is('POST /mail-template/reset')) { $d['mailTemplates'][$key] = seed_mail_templates()[$key]; ok(); }
+    if ($is('POST /mail-template/preview') && in_array($key, GIFT_KEYS, true)) {
+        $lang = ($b['lang'] ?? '') === 'en' ? 'en' : 'sv';
+        $i = find_index($d['gifts'], $b['adId'] ?? null);
+        $g = ($i !== null ? $d['gifts'][$i] : sample_gift()); $g['lang'] = $lang;
+        $tpl = clean_tpl($b);
+        json_out(['to' => ($g['email'] ?? '') ?: '(exempel)'] + gift_mail($g, $key, $tpl['subject'] ? $tpl : null));
+    }
+    if ($is('POST /mail-template/test') && in_array($key, GIFT_KEYS, true)) {
+        $lang = ($b['lang'] ?? '') === 'en' ? 'en' : 'sv';
+        $i = find_index($d['gifts'], $b['adId'] ?? null);
+        $g = ($i !== null ? $d['gifts'][$i] : sample_gift()); $g['lang'] = $lang;
+        $mm = gift_mail($g, $key);
+        $r = send_mail($me['email'], '[Test] ' . $mm['subject'], $mm['text']);
+        json_out(['ok' => true, 'status' => $r['status'], 'to' => $me['email']]);
+    }
     if ($is('POST /mail-template/preview')) {
         $lang = ($b['lang'] ?? '') === 'en' ? 'en' : 'sv';
         $i = find_index($d['ads'], $b['adId'] ?? null);
@@ -583,6 +599,11 @@ function sample_ad(string $lang): array
     $p = null; foreach (DB::$d['packages'] as $x) if (($x['active'] ?? true) !== false) { $p = $x; break; }
     $p ??= ['id' => null, 'name' => 'Sponsor', 'price' => 0];
     return ['org' => 'hosianna', 'lang' => $lang, 'company' => 'Exempelföretaget AB', 'contactName' => 'Anna Andersson', 'email' => 'anna@exempel.se', 'orgNumber' => '556677-8899', 'phone' => '070-123 45 67', 'payment' => 'swish', 'packageId' => $p['id'], 'packageName' => $p['name'], 'price' => max(500, (int) $p['price']), 'orderNo' => 1234, 'recurring' => true, 'renewToken' => 'exempel', 'startDate' => today()];
+}
+// Exempelgåva för förhandsgranskningen av mejlen till givare.
+function sample_gift(): array
+{
+    return ['id' => 'exempel', 'orderNo' => 1234, 'org' => 'hosianna', 'amount' => 500, 'method' => 'swish', 'name' => 'Anna Andersson', 'email' => 'anna@exempel.se', 'show' => false, 'monthly' => true, 'token' => 'exempel', 'createdAt' => now_iso(), 'lang' => 'sv'];
 }
 // Vilka filer som finns i innehall/ (visas under Inställningar).
 function content_status(): array

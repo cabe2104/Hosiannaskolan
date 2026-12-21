@@ -105,16 +105,25 @@ if ($method === 'GET' || $method === 'HEAD') {
     if ($path === '/hosiannaskolan') html(view_org($ctx, 'hosianna'));
     if ($path === '/nkc') html(view_org($ctx, 'nkc'));
 
-    // Ge en gåva: Swish-kod eller bankgiro för vald organisation och belopp. Meddelandet är "branden",
-    // eller "branden 0001" för den som vill synas på sidan Sponsorer (så att betalningen kan matchas).
+    // Ge en gåva: formuläret (organisation, belopp, betalsätt, e-post). Förval via ?org=…&belopp=…&satt=…
     if ($path === '/ge') {
-        [$k, $amount, $method] = gift_params($_GET, $org_param);
-        $gift = null;
-        if (!empty($_GET['nr'])) foreach (DB::$d['gifts'] as $g) if ((int) ($g['orderNo'] ?? 0) === (int) $_GET['nr'] && $g['org'] === $k && (int) $g['amount'] === $amount) $gift = $g;
-        $msg = $gift ? pay_ref($gift['orderNo']) : PAY_WORD;
-        $num = $k ? swish_digits(org($k)['swish']) : '';
-        $qr = $amount && $num && $method === 'swish' ? QR::svgDataUrl("C$num;$amount;$msg;0") : null;
-        html(view_gava($ctx, $k, $amount, $qr, $method, $gift ? t($lang, 'gift_name_saved', ['m' => $msg]) : null, $msg));
+        [$k, $amount, $method] = gift_params($_GET, $org_param, $lang);
+        html(view_gava($ctx, ['org' => $k, 'amount' => $amount, 'method' => $method]));
+    }
+    // Betalningssidan efter formuläret: Swish-kod, bankgiro eller uppgifter för utlandsbetalning.
+    // Länken finns också i mejlet till givaren (koden k skyddar sidan).
+    if (preg_match('#^/ge/tack/(\w+)$#', $path, $m)) {
+        $g = null; foreach (DB::$d['gifts'] as $x) if ($x['id'] === $m[1]) $g = $x;
+        header('X-Robots-Tag: noindex');
+        if (!$g || empty($g['token']) || !hash_equals((string) $g['token'], (string) ($_GET['k'] ?? ''))) html(view_not_found($ctx), 404);
+        html(view_gift_pay($ctx, $g));
+    }
+    // Avsluta månadsmejlen: sidan frågar först (mejlprogram öppnar ibland länkar automatiskt).
+    if (preg_match('#^/ge/avsluta/(\w+)$#', $path, $m)) {
+        header('X-Robots-Tag: noindex');
+        $g = null; foreach (DB::$d['gifts'] as $x) if (($x['token'] ?? '') !== '' && hash_equals((string) $x['token'], $m[1])) $g = $x;
+        if (!$g) html(view_simple($ctx, t($lang, 'invalid_link'), '<p>' . t($lang, 'invalid_link_text') . '</p>'), 404);
+        html(view_gift_stop($ctx, $g));
     }
     if ($path === '/sponsorer' || $path === '/sponsors') html(view_sponsorer($ctx));
     if ($path === '/gava' || $path === '/give') redirect('/ge', 301);
@@ -153,42 +162,59 @@ if ($method === 'GET' || $method === 'HEAD') {
 
 if ($method === 'POST' && ($path === '/annonser' || $path === '/annonsera')) order_ad($ctx);
 if ($method === 'POST' && $path === '/ge') register_gift($ctx, $org_param);
+if ($method === 'POST' && preg_match('#^/ge/avsluta/(\w+)$#', $path, $m)) {
+    foreach (DB::$d['gifts'] as $i => $x) if (($x['token'] ?? '') !== '' && hash_equals((string) $x['token'], $m[1])) {
+        DB::$d['gifts'][$i]['monthlyStoppedAt'] ??= now_iso();
+        DB::save();
+        html(view_simple($ctx, t($ctx['lang'], 'gift_stop_done'), '<p>' . t($ctx['lang'], 'gift_stop_done_text') . '</p><p><a class="btn" href="/">' . t($ctx['lang'], 'to_start') . '</a></p>'));
+    }
+    html(view_simple($ctx, t($ctx['lang'], 'invalid_link'), '<p>' . t($ctx['lang'], 'invalid_link_text') . '</p>'), 404);
+}
 
 // ---------- Admin ----------
 admin_routes($ctx, $method, $path);
 
 html(view_not_found($ctx), 404);
 
-// Organisation, belopp och sätt från gåvoformuläret.
-function gift_params(array $q, callable $org_param): array
+// Organisation, belopp och sätt från gåvoformuläret. Utlandsbetalning finns bara på engelska.
+function gift_params(array $q, callable $org_param, string $lang): array
 {
     $k = $org_param($q['org'] ?? '') ?: null;
     $raw = ($q['belopp'] ?? '') === 'other' ? ($q['annat'] ?? '') : ($q['belopp'] ?? '');
     $raw = str_replace([' ', "\u{00A0}"], '', (string) $raw);
     $n = is_numeric($raw) ? (int) round((float) $raw) : 0;
-    return [$k, $k && $n >= 1 && $n <= 1000000 ? $n : null, in_array($q['satt'] ?? '', ['bankgiro', 'abroad'], true) ? $q['satt'] : 'swish'];
+    $method = in_array($q['satt'] ?? '', ['bankgiro', 'abroad'], true) ? $q['satt'] : 'swish';
+    if ($method === 'abroad' && $lang !== 'en') $method = 'bankgiro';
+    return [$k, $n >= 1 && $n <= 1000000 ? $n : null, $method];
 }
-// Gåvoformuläret skickas med POST. Har givaren kryssat i att namnet ska synas sparas
-// gåvan (namn, organisation, belopp) så att admin kan markera den som inkommen.
-// Annars sparas ingenting. Sedan visas Swish-koden eller bankgirot som vanligt.
+// Gåvoformuläret skickas med POST. Gåvan sparas och givaren får betalningsinformationen
+// på nästa sida och i ett mejl. Vill givaren synas på sidan Sponsorer meddelas admin och ekonomi,
+// som kontrollerar att gåvan har kommit in.
 function register_gift(array $ctx, callable $org_param): never
 {
-    [$k, $amount, $method] = gift_params($_POST, $org_param);
-    $name = str($_POST['namn'] ?? '', 80);
-    $show = truthy($_POST['visa'] ?? false);
-    $q = ['org' => $k, 'satt' => $method] + ($amount ? ['belopp' => $amount] : []);
-    if ($show && $k && $amount) {
-        if ($name === '') html(view_gava($ctx, $k, null, null, $method, t($ctx['lang'], 'err_gift_name')), 400);
-        if (!limited('gift:' . client_ip(), 20, 60)) {
-            $gift = ['id' => id(), 'orderNo' => next_order_no(), 'type' => 'privatperson', 'org' => $k, 'amount' => $amount, 'method' => $method, 'name' => $name, 'status' => 'väntar', 'createdAt' => now_iso(), 'paidAt' => null, 'lang' => $ctx['lang']];
-            DB::$d['gifts'][] = $gift;
-            DB::save();
-            notify_admin_gift($gift);
-            notify_economy(['gift' => true, 'orderNo' => $gift['orderNo'], 'company' => $name, 'contactName' => $name, 'price' => $amount, 'org' => $k, 'payment' => $method], 'paymentCheck');
-            $q['nr'] = $gift['orderNo'];
-        }
+    $lang = $ctx['lang'];
+    [$k, $amount, $method] = gift_params($_POST, $org_param, $lang);
+    $v = ['org' => $k, 'amount' => $amount, 'method' => $method, 'name' => str($_POST['namn'] ?? '', 80), 'email' => str($_POST['epost'] ?? '', 160),
+        'show' => truthy($_POST['visa'] ?? false), 'monthly' => truthy($_POST['manad'] ?? false), 'otherAmount' => ($_POST['belopp'] ?? '') === 'other'];
+    $error = null;
+    if (!$k) $error = t($lang, 'err_gift_org');
+    elseif (!$amount) $error = t($lang, 'err_gift_amount');
+    elseif (!is_email($v['email'])) $error = t($lang, 'err_email');
+    elseif ($v['show'] && $v['name'] === '') $error = t($lang, 'err_gift_name');
+    elseif (limited('gift:' . client_ip(), 20, 60)) $error = t($lang, 'err_gift_busy');
+    if ($error) html(view_gava($ctx, $v, $error), 400);
+    $gift = ['id' => id(), 'orderNo' => next_order_no(), 'type' => 'privatperson', 'org' => $k, 'amount' => $amount, 'method' => $method,
+        'name' => $v['name'], 'email' => $v['email'], 'show' => $v['show'], 'monthly' => $v['monthly'], 'token' => bin2hex(random_bytes(16)),
+        'status' => $v['show'] ? 'väntar' : 'registrerad', 'createdAt' => now_iso(), 'paidAt' => null, 'lang' => $lang];
+    DB::$d['gifts'][] = $gift;
+    DB::save();
+    $m = gift_mail($gift, 'giftConfirmation');
+    send_mail($gift['email'], $m['subject'], $m['text']);
+    if ($gift['show']) {
+        notify_admin_gift($gift);
+        notify_economy(['gift' => true, 'orderNo' => $gift['orderNo'], 'company' => $gift['name'], 'contactName' => $gift['name'], 'price' => $amount, 'org' => $k, 'payment' => $method], 'paymentCheck');
     }
-    redirect('/ge?' . http_build_query($q) . '#betala', 303);
+    redirect('/ge/tack/' . $gift['id'] . '?k=' . $gift['token'], 303);
 }
 
 // Beställning av sponsorpaket från det publika formuläret (även från /stod/<kod>).
@@ -211,7 +237,7 @@ function order_ad(array $ctx): never
         'org' => ($b['org'] ?? '') === 'nkc' ? 'nkc' : 'hosianna',
         'company' => str($b['company'] ?? '', 120), 'contactName' => str($b['contactName'] ?? '', 120), 'email' => str($b['email'] ?? '', 160), 'phone' => str($b['phone'] ?? '', 40),
         'website' => $big ? str($b['website'] ?? '', 200) : '', 'facebook' => $big ? str($b['facebook'] ?? '', 200) : '', 'instagram' => $big ? str($b['instagram'] ?? '', 200) : '',
-        'adText' => $big ? str($b['adText'] ?? '', 90) : '', 'payment' => ($b['payment'] ?? '') === 'faktura' ? 'faktura' : 'swish',
+        'adText' => $big ? (string) ($renewAd['adText'] ?? '') : '', 'payment' => ($b['payment'] ?? '') === 'faktura' ? 'faktura' : 'swish',
         'orgNumber' => str($b['orgNumber'] ?? '', 20), 'invoiceAddress' => str($b['invoiceAddress'] ?? '', 300), 'invoiceRef' => str($b['invoiceRef'] ?? '', 80), 'invoiceEmail' => str($b['invoiceEmail'] ?? '', 160),
         'packageId' => (string) ($b['packageId'] ?? ''),
         'recurring' => truthy($b['recurring'] ?? false), 'amount' => $rawAmount,

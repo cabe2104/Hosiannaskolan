@@ -11,7 +11,7 @@ function stats_skip(string $path): bool
 {
     if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET') return true;
     if (isset($_COOKIE['hs_sid'])) return true; // inloggade admins och den som just beställt
-    if (preg_match('#^/(admin|api|stod|cron|annonser/tack|annonsera/tack)(/|$)#', $path)) return true;
+    if (preg_match('#^/(admin|api|stod|cron|annonser/tack|annonsera/tack|ge/tack|ge/avsluta)(/|$)#', $path)) return true;
     $ua = (string) ($_SERVER['HTTP_USER_AGENT'] ?? '');
     if ($ua === '' || preg_match('/bot|crawl|spider|slurp|preview|monitor|curl|wget|python|php|java|headless|lighthouse|facebookexternalhit|whatsapp|scan/i', $ua)) return true;
     $purpose = strtolower((string) ($_SERVER['HTTP_SEC_PURPOSE'] ?? $_SERVER['HTTP_PURPOSE'] ?? ''));

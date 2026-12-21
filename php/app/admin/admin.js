@@ -158,7 +158,8 @@ const HOWTO = {
     ['Om gåvan aldrig kommer', `<p>Klicka <em>Ta bort</em>. Givaren syns aldrig på webbplatsen förrän du har klickat <em>Gåvan har kommit – visa</em>.</p>`],
     ['Ändra eller dölja ett namn', `<p>Klicka <em>Ändra namn</em> om givaren vill stå på ett annat sätt, till exempel <em>Familjen Andersson</em>. Vill någon inte längre synas klickar du <em>Dölj</em>.</p>`],
     ['Lägga till någon som gett på annat sätt', `<p>Klicka <em>+ Lägg till givare</em>, fyll i namnet och klicka <em>Lägg till</em>. Namnet syns direkt.</p>`],
-    ['Gåvor med bara "branden"', `<p>De kommer från personer som inte vill synas. Du behöver inte göra något med dem här.</p>`],
+    ['Givare som inte vill synas', `<p>De står som <em>Vill inte synas</em>. Du behöver inte göra något med dem, men du ser deras e-post och nummer om du behöver kontakta dem.</p>`],
+    ['Månadsgivare', `<p>Den som kryssat i <em>Jag vill bli månadsgivare</em> får ett mejl en gång i månaden med en länk tillbaka till Ge en gåva. De kan själva avsluta via en länk i mejlet. Du kan också klicka <em>Avsluta månadsmejl</em>.</p>`],
   ],
 };
 function howto(key) {
@@ -561,6 +562,8 @@ const TPL_INFO = {
   orderConfirmation: ['Orderbekräftelse till kunden', () => 'Skickas direkt när ett företag beställer en annons. <code>{betalningsinfo}</code> blir Swish- eller fakturauppgifterna och <code>{flergångsstödjare}</code> en mening om flergångsstöd (tom om de inte kryssat i det).'],
   economy: ['Mejl till ekonomi', (st) => `Skickas till <strong>${esc(st.economyEmail || 'e-post till ekonomi (fyll i under Inställningar)')}</strong> vid varje annonsbeställning som betalas med faktura. Alltid på svenska.`],
   paymentCheck: ['Kontrollera inbetalning', (st) => `Skickas till <strong>${esc(st.economyEmail || 'e-post till ekonomi (fyll i under Inställningar)')}</strong> när ett företag beställer en annons och betalar med Swish, och när någon ger en gåva (Swish, bankgiro eller från utlandet) och vill synas som sponsor. Alltid på svenska. Vid en gåva är <code>{namn}</code> givarens namn och <code>{typ}</code> blir Gåva. Förhandsgranskningen visar en annons.`],
+  giftConfirmation: ['Bekräftelse till givare', () => 'Skickas direkt när någon ger en gåva på sidan Ge en gåva, till den e-post givaren fyllt i. <code>{betalningsinfo}</code> blir Swish-, bankgiro- eller utlandsuppgifterna, <code>{betalningslänk}</code> en länk till sidan med Swish-koden och <code>{månadsgivare}</code> en mening med avsluta-länk (tom om de inte valt att bli månadsgivare).'],
+  monthlyGift: ['Månadsmejl till månadsgivare', () => 'Skickas en gång i månaden till givare som kryssat i <em>Jag vill bli månadsgivare</em>: första gången en månad efter gåvan. <code>{gåvolänk}</code> leder till sidan Ge en gåva med deras organisation och betalsätt förvalda. Ha alltid med <code>{avslutalänk}</code>, så att de kan sluta få mejlet.'],
   recurring: ['Stödmejl till flergångsstödjare', (st) => `Det enda automatiska mejlet. Det går till företag som kryssat i <em>flergångsstödjare</em> och har betalat: första gången ${esc(st.recurringMonths || 6)} månader efter att annonsen publicerades, och sedan var ${esc(st.recurringMonths || 6)}:e månad igen tills de har stöttat igen via länken. Länken <code>{stödlänk}</code> leder till en dold sida där de själva väljer belopp.`],
 };
 let tplKey = 'orderConfirmation';
@@ -577,6 +580,9 @@ const TPL_FIELDS_RECURRING = [
   ['stödlänk', 'Flergångsstödjare: länk till dold sida där de väljer belopp'], ['ordernummer', 'Ordernummer'], ['webbplats', 'Webbplatsens adress'], ['avsändare', 'E-postadressen mejlen skickas från'],
 ];
 TPL_FIELDS_BY.recurring = TPL_FIELDS_RECURRING;
+const GIFT_TPL = ['giftConfirmation', 'monthlyGift'];
+TPL_FIELDS_BY.giftConfirmation = [['hälsning', 'Hej Anna! (eller bara Hej! om namn saknas)'], ['namn', 'Givarens namn (kan vara tomt)'], ['organisation', 'Hosiannaskolan eller NKC'], ['belopp', 'Beloppet'], ['beställningsnr', 'Givarens nummer, t.ex. branden 0012 (meddelande vid betalning)'], ['betalsätt', 'Swish, Bankgiro eller Banköverföring från utlandet'], ['betalningsinfo', 'Betalningsuppgifterna för valt betalsätt'], ['betalningslänk', 'Länk till sidan med betalningsinformation och Swish-kod'], ['månadsgivare', 'Mening med avsluta-länk (tom om de inte är månadsgivare)'], ['webbplats', 'Webbplatsens adress']];
+TPL_FIELDS_BY.monthlyGift = [['hälsning', 'Hej Anna! (eller bara Hej! om namn saknas)'], ['namn', 'Givarens namn (kan vara tomt)'], ['organisation', 'Hosiannaskolan eller NKC'], ['belopp', 'Beloppet de gav första gången'], ['gåvolänk', 'Länk till Ge en gåva med deras val ifyllda'], ['betalningsinfo_utan_belopp', 'Betalningsuppgifterna utan belopp'], ['avslutalänk', 'Länk för att sluta få månadsmejlet'], ['beställningsnr', 'Givarens nummer, t.ex. branden 0012'], ['webbplats', 'Webbplatsens adress']];
 function renderMail() {
   const tpl = S.mailTemplates[tplKey];
   const smtpOk = S.settings.smtp ? !!(S.settings.smtp.host && S.settings.smtp.from) : null;
@@ -585,17 +591,19 @@ function renderMail() {
     : smtpOk === false
       ? `<div class="notice"><strong>Mejl skickas inte ännu.</strong> E-postserver (SMTP) är inte inställd. ${isOwner() ? 'Fyll i den under <a href="#settings">Inställningar</a>.' : 'Be huvudadministratören fylla i den under Inställningar.'} Fram till dess sparas mejlen bara i listan nedan.</div>`
       : '';
+  const isGift = GIFT_TPL.includes(tplKey);
   const ads = tplKey === 'recurring' ? S.ads.filter((a) => a.recurring) : S.ads;
+  const gifts = (S.gifts || []).filter((g) => g.email && (tplKey !== 'monthlyGift' || g.monthly));
   const TPL_FIELDS = TPL_FIELDS_BY[tplKey];
   $('#view').innerHTML = `<div class="toolbar"><h1>Utskick</h1></div>
     ${status}
     <div class="filters tpl-tabs">${Object.keys(TPL_INFO).map((k) => `<button data-tpl="${k}" class="${k === tplKey ? 'on' : ''}">${esc(TPL_INFO[k][0])}</button>`).join('')}</div>
     <div class="panel"><h2>${esc(TPL_INFO[tplKey][0])}</h2>
-      <p class="help">${TPL_INFO[tplKey][1](S.settings)}${tplKey === 'recurring' ? ' Tiden ändras under Inställningar.' : ''} Ord inom klammerparentes, som <code>{företag}</code>, byts mot uppgifterna för varje beställning.</p>
+      <p class="help">${TPL_INFO[tplKey][1](S.settings)}${tplKey === 'recurring' ? ' Tiden ändras under Inställningar.' : ''} Ord inom klammerparentes, som <code>${isGift ? '{organisation}' : '{företag}'}</code>, byts mot uppgifterna för varje ${isGift ? 'gåva' : 'beställning'}.</p>
       <form id="tpl-form">
         <label class="field">Ämnesrad<input name="subject" value="${esc(tpl.subject)}" required></label>
         <label class="field">Text<textarea name="body" rows="16" required>${esc(tpl.body)}</textarea></label>
-        <details class="en-fields"${ECO_TPL.includes(tplKey) ? ' hidden' : ''}><summary>Engelska (skickas till dem som beställde på engelska)</summary>
+        <details class="en-fields"${ECO_TPL.includes(tplKey) ? ' hidden' : ''}><summary>Engelska (skickas till dem som ${isGift ? 'gav' : 'beställde'} på engelska)</summary>
           <label class="field">Subject<input name="subject_en" value="${esc(tpl.subject_en)}"></label>
           <label class="field">Text<textarea name="body_en" rows="16">${esc(tpl.body_en)}</textarea></label>
         </details>
@@ -610,14 +618,16 @@ function renderMail() {
       </form>
       <h3>Förhandsgranska</h3>
       <div class="tpl-preview-bar">
-        <label class="field">Annons<select id="tpl-ad"><option value="">Exempelföretaget AB (påhittat exempel)</option>${ads.map((a) => `<option value="${a.id}">${esc(ref(a.orderNo))} ${esc(a.company)} – ${a.startDate ? 'publicerad ' + esc(a.startDate) : 'ej publicerad'}</option>`).join('')}</select></label>
+        ${isGift
+          ? `<label class="field">Givare<select id="tpl-ad"><option value="">Anna Andersson (påhittat exempel)</option>${gifts.map((g) => `<option value="${g.id}">${esc(ref(g.orderNo))} ${esc(g.name || g.email)}</option>`).join('')}</select></label>`
+          : `<label class="field">Annons<select id="tpl-ad"><option value="">Exempelföretaget AB (påhittat exempel)</option>${ads.map((a) => `<option value="${a.id}">${esc(ref(a.orderNo))} ${esc(a.company)} – ${a.startDate ? 'publicerad ' + esc(a.startDate) : 'ej publicerad'}</option>`).join('')}</select></label>`}
         <label class="field"${ECO_TPL.includes(tplKey) ? ' hidden' : ''}>Språk<select id="tpl-lang"><option value="sv">Svenska</option><option value="en">Engelska</option></select></label>
         <button class="btn btn-ghost btn-sm" type="button" id="tpl-test">Skicka test till mig</button>
       </div>
       <div class="mail-preview"><div class="mail-subject" id="pv-subject"></div><pre class="mail-text" id="pv-text"></pre></div>
     </div>
     <h2>Skickade mejl</h2>
-    <p class="help">Alla mejl webbplatsen skickat: orderbekräftelser, mejl till ekonomi, aviseringar om nya beställningar och stödmejl till flergångsstödjare.</p>
+    <p class="help">Alla mejl webbplatsen skickat: orderbekräftelser, mejl till ekonomi, aviseringar om nya beställningar, stödmejl till flergångsstödjare och mejl till givare.</p>
     <div class="table-wrap">${S.mailLog.length ? `<table><thead><tr><th>Tid</th><th>Till</th><th>Ämne</th><th>Status</th></tr></thead><tbody>
     ${S.mailLog.map((m) => `<tr><td class="num">${new Date(m.at).toLocaleString('sv-SE')}</td><td>${esc(m.to)}</td>
       <td><details><summary>${esc(m.subject)}</summary><div class="mail-text">${esc(m.text)}</div>${m.attachments ? `<span class="sub">Bilaga: ${m.attachments.map(esc).join(", ")}</span>` : ""}</details></td>
@@ -688,28 +698,35 @@ function collect(form) {
 }
 
 // ---------- Givare (privatpersoner som vill synas på sidan Sponsorer) ----------
-const GIFT_STATUS = { väntar: 'Väntar på gåvan', visas: 'Visas', dold: 'Dold' };
+const GIFT_STATUS = { väntar: 'Väntar på gåvan', visas: 'Visas', dold: 'Dold', registrerad: 'Vill inte synas' };
+let giftFilter = 'alla';
+const wantsShow = (g) => g.show !== false; // äldre gåvor sparades bara om givaren ville synas
+const isMonthly = (g) => g.monthly && !g.monthlyStoppedAt;
 function renderGifts() {
-  const list = (S.gifts || []).filter((g) => matches(g, ['name'])).sort((a, b) => (a.status === 'väntar' ? -1 : 0) - (b.status === 'väntar' ? -1 : 0) || String(b.paidAt || b.createdAt).localeCompare(String(a.paidAt || a.createdAt)));
-  const waiting = list.filter((g) => g.status === 'väntar').length;
+  const FILTERS = { alla: ['Alla', () => true], synas: ['Vill synas', wantsShow], manad: ['Månadsgivare', isMonthly] };
+  const list = (S.gifts || []).filter((g) => matches(g, ['name', 'email']) && (search.trim() || FILTERS[giftFilter][1](g))).sort((a, b) => (a.status === 'väntar' ? -1 : 0) - (b.status === 'väntar' ? -1 : 0) || String(b.paidAt || b.createdAt).localeCompare(String(a.paidAt || a.createdAt)));
+  const waiting = (S.gifts || []).filter((g) => g.status === 'väntar').length;
   $('#view').innerHTML = `<div class="toolbar"><h1>Givare</h1><button class="btn btn-sm" id="new-gift">+ Lägg till givare</button></div>
     ${howto('gifts')}
-    <p class="help">Privatpersoner som kryssar i <em>Visa mitt namn på sidan Sponsorer</em> när de ger en gåva hamnar här. Varje givare har en egen referens, till exempel <em>branden 0012</em>, som står som meddelande på Swish eller bankgiro. Sök på numret, kontrollera att gåvan har kommit in och klicka <em>Gåvan har kommit – visa</em>. Den senaste visas först. Gåvor utan kryss sparas inte.</p>
+    <p class="help">Alla som ger en gåva på sidan Ge en gåva hamnar här, med e-post och ett eget nummer, till exempel <em>branden 0012</em>, som de skriver som meddelande när de betalar. För dem som kryssat i <em>Visa mitt namn på sidan Sponsorer</em>: sök på numret, kontrollera att gåvan har kommit in och klicka <em>Gåvan har kommit – visa</em>. <strong>Månadsgivare</strong> får ett mejl en gång i månaden (texten ändras under Utskick).</p>
+    <div class="filters">${Object.entries(FILTERS).map(([k, [l]]) => `<button data-gf="${k}" class="${k === giftFilter && !search.trim() ? 'on' : ''}">${l}</button>`).join('')}</div>
     ${waiting ? `<p class="notice">${waiting} givare väntar på att du kontrollerar gåvan.</p>` : ''}
-    ${searchBox('Sök på referens (t.ex. 0012), namn eller belopp')}
+    ${searchBox('Sök på referens (t.ex. 0012), namn, e-post eller belopp')}
     <div class="table-wrap">${list.length ? `<table><thead><tr><th>Referens</th><th>Namn</th><th>Till</th><th>Belopp</th><th>Datum</th><th>Status</th><th></th></tr></thead><tbody>${list.map((g) => `<tr>
       <td class="num ref">${ref(g.orderNo)}</td>
-      <td><strong>${esc(g.name)}</strong><span class="sub">Privatperson</span></td>
+      <td><strong>${esc(g.name || 'Utan namn')}</strong>${g.email ? `<span class="sub">${esc(g.email)}</span>` : ''}${g.monthly ? `<span class="sub">${g.monthlyStoppedAt ? 'Månadsgivare – avslutad ' + esc(String(g.monthlyStoppedAt).slice(0, 10)) : '<span class="pill aktiv">Månadsgivare</span>' + (g.monthlySentAt ? ' senaste mejl ' + esc(String(g.monthlySentAt).slice(0, 10)) : '')}</span>` : ''}</td>
       <td><span class="tag tag-${g.org}">${g.org === 'nkc' ? 'NKC' : 'Hosianna'}</span><span class="sub">${g.method === 'bankgiro' ? 'Bankgiro' : g.method === 'abroad' ? 'Från utlandet' : g.method === 'swish' ? 'Swish' : 'Manuellt'}</span></td>
       <td class="num">${kr(g.amount)}</td>
       <td class="num">${new Date(g.paidAt || g.createdAt).toLocaleDateString('sv-SE')}</td>
       <td><span class="pill ${g.status === 'visas' ? 'aktiv' : g.status === 'väntar' ? 'ny' : 'utgången'}">${GIFT_STATUS[g.status] || esc(g.status)}</span></td>
       <td><div class="actions">
-        ${g.status !== 'visas' ? `<button class="primary" data-g="visas" data-id="${g.id}">Gåvan har kommit – visa</button>` : `<button data-g="dold" data-id="${g.id}">Dölj</button>`}
-        <button data-g="edit" data-id="${g.id}">Ändra namn</button>
+        ${!wantsShow(g) ? '' : g.status !== 'visas' ? `<button class="primary" data-g="visas" data-id="${g.id}">Gåvan har kommit – visa</button>` : `<button data-g="dold" data-id="${g.id}">Dölj</button>`}
+        ${wantsShow(g) ? `<button data-g="edit" data-id="${g.id}">Ändra namn</button>` : ''}
+        ${isMonthly(g) ? `<button data-g="stopmonthly" data-id="${g.id}">Avsluta månadsmejl</button>` : ''}
         <button class="danger" data-g="del" data-id="${g.id}">Ta bort</button>
       </div></td></tr>`).join('')}</tbody></table>` : '<p class="empty">Inga givare ännu.</p>'}</div>`;
   bindSearch(renderGifts); bindHowto();
+  document.querySelectorAll('[data-gf]').forEach((b) => (b.onclick = () => { giftFilter = b.dataset.gf; search = ''; renderGifts(); }));
   $('#new-gift').onclick = () => openForm({
     title: 'Lägg till givare', json: true, submitLabel: 'Lägg till',
     fields: [{ name: 'name', label: 'Namn som visas', required: true }, { name: 'org', label: 'Gåva till', type: 'select', value: 'hosianna', options: ORG_OPTS }, { name: 'amount', label: 'Belopp (kr, visas inte på sidan)', type: 'number', value: '' }],
@@ -719,7 +736,8 @@ function renderGifts() {
     const g = S.gifts.find((x) => x.id === b.dataset.id);
     try {
       if (b.dataset.g === 'edit') { const name = prompt('Namn som visas på sidan Sponsorer', g.name); if (name == null || !name.trim()) return; await api('PUT', '/gifts/' + g.id, { name: name.trim() }); }
-      else if (b.dataset.g === 'del') { if (!confirmDel(`givaren ${g.name}`)) return; await api('DELETE', '/gifts/' + g.id); }
+      else if (b.dataset.g === 'stopmonthly') { if (!confirm(`Avsluta månadsmejlen till ${g.email}?`)) return; await api('PUT', '/gifts/' + g.id, { monthly: false }); }
+      else if (b.dataset.g === 'del') { if (!confirmDel(`givaren ${g.name || g.email}`)) return; await api('DELETE', '/gifts/' + g.id); }
       else await api('PUT', '/gifts/' + g.id, { status: b.dataset.g });
       toast('Sparat'); load();
     } catch (e) { alert(e.message); }
@@ -739,7 +757,7 @@ function renderOrgs() {
     return `<div class="panel"><h2>${esc(ORG_NAMES[k])}</h2>
       <h3>Gåvor och betalning</h3>
       <div class="grid-3">${inp(n('swish'), 'Swishnummer', o.swish, 'text', 'Visas i sidfoten och används för QR-koderna för gåvor och annonser.', '123 456 78 90')}${inp(n('bankgiro'), 'Bankgiro', o.bankgiro, 'text', 'Visas på sidan Ge en gåva.', '123-4567')}${inp(n('orgNumber'), 'Organisationsnummer', o.orgNumber)}</div>
-      <label class="field">Bankuppgifter för gåvor från utlandet<textarea name="${n('international')}" rows="5" placeholder="Account holder: …&#10;IBAN: …&#10;BIC: …">${esc(o.international || '')}</textarea><small>Visas i rutan Utlandsbetalningar längst ner på alla sidor, och på den engelska versionen av sidan Ge en gåva. Skriv en uppgift per rad, till exempel <em>IBAN: SE03…</em>. Lämna tomt för att dölja.</small></label>
+      <label class="field">Bankuppgifter för gåvor från utlandet<textarea name="${n('international')}" rows="5" placeholder="Account holder: …&#10;IBAN: …&#10;BIC: …">${esc(o.international || '')}</textarea><small>Visas när någon väljer <em>From abroad</em> på den engelska versionen av sidan Ge en gåva (knappen <em>Ge från utlandet</em> leder dit), och i mejlet till givaren. Är uppgifterna bara ifyllda för den ena organisationen används de för båda. Skriv en uppgift per rad, till exempel <em>IBAN: SE03…</em>.</small></label>
       <h3>Kontakt</h3>
       <div class="grid-2">${inp(n('email'), 'E-post för kontakt', o.email, 'email', 'Visas i sidfoten och på organisationens sida.')}${inp(n('address'), 'Adress', o.address)}</div>
       <h3>Länkar (visas som ikoner)</h3>

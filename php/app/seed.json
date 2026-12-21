@@ -77,6 +77,18 @@
       "subject_en": "",
       "body": "Hej Emelie,\n\nen gåva eller banköverföring har registrerats via efterbranden.se, företaget/privatpersonen vill synas som en sponsor. Innan aktivering kan ske, kontrollera om betalningen har kommit in.\n\nBeställningsnr:   {beställningsnr}\nGäller:           {typ}\nNamn:             {namn}\nBelopp:           {pris}\nBetalsätt:        {betalsätt}\nStödjer:          {organisation}\n\nNär betalningen är gjord, skicka ett mail med beställningsnumret till efterbranden@hosiannaskolan.se",
       "body_en": ""
+    },
+    "giftConfirmation": {
+      "subject": "Tack för din gåva – {beställningsnr}",
+      "subject_en": "Thank you for your gift – {beställningsnr}",
+      "body": "{hälsning}\n\nTack för att du vill stödja återuppbyggnaden av {organisation} efter branden.\n\nGåva till: {organisation}\nBelopp: {belopp}\n\n{betalningsinfo}\n\nBetalningsinformationen och Swish-koden finns också här:\n{betalningslänk}\n\n{månadsgivare}\n\nVarma hälsningar\nHosiannaskolan och Nordanstigs Kristna Center",
+      "body_en": "{hälsning}\n\nThank you for supporting the rebuilding of {organisation} after the fire.\n\nGift to: {organisation}\nAmount: {belopp}\n\n{betalningsinfo}\n\nYou can also find the payment details and the Swish code here:\n{betalningslänk}\n\n{månadsgivare}\n\nKind regards\nHosiannaskolan and Nordanstigs Kristna Center"
+    },
+    "monthlyGift": {
+      "subject": "Vill du ge en gåva igen den här månaden?",
+      "subject_en": "Would you like to give again this month?",
+      "body": "{hälsning}\n\nTack för att du är månadsgivare och stödjer återuppbyggnaden av {organisation} efter branden. Varje gåva gör skillnad.\n\nVill du ge igen den här månaden väljer du själv belopp här:\n{gåvolänk}\n\nDu kan också betala direkt:\n{betalningsinfo_utan_belopp}\n\nVill du inte få fler månadsmejl? Avsluta här:\n{avslutalänk}\n\nVarma hälsningar\nHosiannaskolan och Nordanstigs Kristna Center",
+      "body_en": "{hälsning}\n\nThank you for being a monthly giver and supporting the rebuilding of {organisation} after the fire. Every gift makes a difference.\n\nIf you would like to give again this month, choose your amount here:\n{gåvolänk}\n\nYou can also pay directly:\n{betalningsinfo_utan_belopp}\n\nDon’t want any more monthly emails? Stop them here:\n{avslutalänk}\n\nKind regards\nHosiannaskolan and Nordanstigs Kristna Center"
     }
   },
   "packages": [

@@ -5,7 +5,9 @@
 
 declare(strict_types=1);
 
-const MAIL_KEYS = ['recurring', 'orderConfirmation', 'economy', 'paymentCheck'];
+const MAIL_KEYS = ['recurring', 'orderConfirmation', 'economy', 'paymentCheck', 'giftConfirmation', 'monthlyGift'];
+// Mejlen till givare (privatpersoner) byggs från gåvan, inte från en annons.
+const GIFT_KEYS = ['giftConfirmation', 'monthlyGift'];
 // Mejlen till ekonomi är alltid på svenska.
 const ECONOMY_KEYS = ['economy', 'paymentCheck'];
 
@@ -49,7 +51,96 @@ function check_ads(bool $force = false): void
 
     $today = today();
     foreach (array_keys(DB::$d['ads']) as $i) if (recurring_due(DB::$d['ads'][$i], $today)) send_ad_mail($i, 'recurring');
+    foreach (array_keys(DB::$d['gifts']) as $i) if (monthly_due(DB::$d['gifts'][$i], $today)) send_gift_mail($i, 'monthlyGift');
     DB::save();
+}
+
+// ---------- Gåvor från privatpersoner ----------
+// Uppgifter för betalning från utlandet. Samma uppgifter gäller båda organisationerna:
+// finns de bara ifyllda för den ena används de även för den andra.
+function abroad_info(string $org): string
+{
+    $o = orgs();
+    $own = trim((string) ($o[$org]['international'] ?? ''));
+    if ($own !== '') return $own;
+    foreach (ORGS as $k) if (trim((string) ($o[$k]['international'] ?? '')) !== '') return trim($o[$k]['international']);
+    return '';
+}
+// Nästa månadsmejl: en månad efter gåvan, sedan en månad efter förra mejlet.
+function monthly_next(array $g): ?string
+{
+    if (empty($g['monthly']) || !empty($g['monthlyStoppedAt']) || empty($g['email'])) return null;
+    return add_months(substr((string) (($g['monthlySentAt'] ?? '') ?: $g['createdAt']), 0, 10), 1);
+}
+function monthly_due(array $g, string $today): bool
+{
+    $next = monthly_next($g);
+    if ($next === null || $next > $today) return false;
+    $last = $g['monthlyLast'] ?? null;
+    return !($last && empty($last['ok']) && time() - strtotime((string) $last['at']) < 86400);
+}
+function gift_method_name(string $m, bool $en): string
+{
+    return match ($m) { 'bankgiro' => 'Bankgiro', 'abroad' => $en ? 'Bank transfer from abroad' : 'Banköverföring från utlandet', 'manuell' => $en ? 'Manual' : 'Manuellt', default => 'Swish' };
+}
+// Betalningsuppgifterna som text (i mejlen). Utan belopp i månadsmejlet, där givaren väljer själv.
+function gift_pay_text(array $g, bool $en, bool $withAmount = true): string
+{
+    $o = org($g['org']); $ref = pay_ref($g['orderNo'] ?? 0);
+    $amt = $withAmount ? ($en ? 'Amount: ' : 'Belopp: ') . kr($g['amount'], $en ? 'en' : 'sv') . "
+" : '';
+    $msg = ($en ? 'Message: ' : 'Meddelande: ') . $ref;
+    return match ($g['method']) {
+        'bankgiro' => ($en ? "Pay by bank giro to {$o['bankgiro']} ({$o['name']}).
+" : "Betala med bankgiro till {$o['bankgiro']} ({$o['name']}).
+") . $amt . $msg,
+        'abroad' => ($en ? "Make a bank transfer with these details:
+" : "Gör en banköverföring med de här uppgifterna:
+") . abroad_info($g['org']) . "
+" . $amt . $msg,
+        default => ($en ? "Pay by Swish to {$o['swish']} ({$o['name']}).
+" : "Betala med Swish till {$o['swish']} ({$o['name']}).
+") . $amt . $msg,
+    };
+}
+function gift_vars(array $g): array
+{
+    $en = ($g['lang'] ?? 'sv') === 'en'; $lang = $en ? 'en' : 'sv'; $o = org($g['org'] ?? 'hosianna');
+    $name = trim((string) ($g['name'] ?? ''));
+    $q = ['org' => $g['org'], 'satt' => $g['method'] === 'manuell' ? 'swish' : $g['method']] + ($en ? ['lang' => 'en'] : []);
+    return [
+        'hälsning' => ($en ? 'Hello' : 'Hej') . ($name !== '' ? ' ' . $name : '') . ($en ? ',' : '!'),
+        'namn' => $name, 'organisation' => $o['name'], 'belopp' => kr($g['amount'] ?? 0, $lang),
+        'beställningsnr' => pay_ref($g['orderNo'] ?? 0), 'betalsätt' => gift_method_name((string) ($g['method'] ?? ''), $en),
+        'betalningsinfo' => gift_pay_text($g, $en),
+        'betalningsinfo_utan_belopp' => gift_pay_text($g, $en, false),
+        'betalningslänk' => base_url() . '/ge/tack/' . $g['id'] . '?k=' . ($g['token'] ?? ''),
+        'gåvolänk' => base_url() . '/ge?' . http_build_query($q) . '#ge',
+        'avslutalänk' => base_url() . '/ge/avsluta/' . ($g['token'] ?? ''),
+        'månadsgivare' => !empty($g['monthly']) ? t($lang, 'gift_monthly_mail', ['l' => base_url() . '/ge/avsluta/' . ($g['token'] ?? '')]) : '',
+        'webbplats' => base_url(),
+        'avsändare' => (DB::$d['settings']['smtp']['from'] ?? '') ?: ($o['email'] ?? ''),
+    ];
+}
+function gift_mail(array $g, string $key, ?array $tpl = null): array
+{
+    $tpl ??= DB::$d['mailTemplates'][$key] ?? seed_mail_templates()[$key];
+    $en = ($g['lang'] ?? 'sv') === 'en'; $vars = gift_vars($g);
+    $subject = ($en && !empty($tpl['subject_en'])) ? $tpl['subject_en'] : $tpl['subject'];
+    $body = ($en && !empty($tpl['body_en'])) ? $tpl['body_en'] : $tpl['body'];
+    return ['subject' => trim(fill_tpl($subject, $vars)), 'text' => trim(preg_replace("/\n{3,}/", "\n\n", fill_tpl($body, $vars)))];
+}
+function send_gift_mail(int $i, string $key): array
+{
+    $g = DB::$d['gifts'][$i];
+    $m = gift_mail($g, $key);
+    $r = send_mail($g['email'], $m['subject'], $m['text']);
+    $ok = $r['status'] === 'skickat' || DEMO;
+    if ($key === 'monthlyGift') {
+        DB::$d['gifts'][$i]['monthlyLast'] = ['at' => now_iso(), 'status' => $r['status'], 'ok' => $ok];
+        if ($ok) DB::$d['gifts'][$i]['monthlySentAt'] = now_iso();
+    }
+    return $r;
 }
 
 // Nästa datum för mejlet till en flergångsstödjare: x månader efter startdatum, eller efter förra mejlet.
